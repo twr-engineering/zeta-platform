@@ -2,7 +2,7 @@
 
 import { create } from 'zustand'
 
-import type { BootstrapJSON, DealJSON, LocationJSON, TypeJSON } from './data'
+import type { BootstrapJSON, CityJSON, DealJSON, LocationJSON, TypeJSON } from './data'
 import { DEFAULT_BAR, type BarState, type Fx, type SortDir, type SortKey } from './filters'
 import type { TrendBy } from './rates'
 import { DEFAULT_CMA_SETTINGS, type CmaSettings } from './cma'
@@ -18,6 +18,8 @@ export type LoadStatus = 'loading' | 'error' | 'ready'
 type DataState = {
   status: LoadStatus
   user: BootstrapJSON['user'] | null
+  /** Cities in forms, used for comps or holding a place, each with its barangays (v2 part 03 §3). */
+  cities: CityJSON[]
   locations: LocationJSON[]
   types: TypeJSON[]
   deals: DealJSON[]
@@ -197,6 +199,7 @@ async function fetchBootstrap(): Promise<BootstrapJSON> {
 export const useData = create<DataState>()((set, get) => ({
   status: 'loading',
   user: null,
+  cities: [],
   locations: [],
   types: [],
   deals: [],

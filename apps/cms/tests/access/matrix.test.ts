@@ -57,7 +57,10 @@ const COLLECTIONS: Record<string, Row> = {
     update: { anon: 'none', editor: 'self', comps: 'self', admin: 'all' },
     delete: { anon: 'none', editor: 'none', comps: 'none', admin: 'all' },
   },
+  'comps-cities': COMPS_ONLY,
+  'comps-barangays': COMPS_ONLY,
   'comps-locations': COMPS_ONLY,
+  'comps-phases': COMPS_ONLY,
   'comps-property-types': COMPS_ONLY,
   // delete without data = permanent delete (admin only); trash is covered in its own test below.
   'comps-deals': { ...COMPS_ONLY, delete: { anon: 'none', editor: 'none', comps: 'none', admin: 'all' } },

@@ -37,9 +37,13 @@ describe('comps data layer', () => {
   let typeId: number
   let deal: CompsDeal
 
+  // The comps v2 migration makes the Cagayan de Oro City row (PSGC 104305000) on every database.
+  const cdoId = async () => (await payload.find({ collection: 'comps-cities', where: { psgcCode: { equals: '104305000' } }, limit: 1, overrideAccess: true })).docs[0].id
+
   it('creates settings rows with audit stamps from the signed-in user', async () => {
-    const loc = await payload.create({ collection: 'comps-locations', data: { name: `Test Estates ${run}`, kind: 'Subdivision', lat: 8.489, lng: 124.662, sortOrder: 9001, hidden: false }, ...as(comps) })
-    const typ = await payload.create({ collection: 'comps-property-types', data: { name: `Test lot ${run}`, form: 'lot', category: 'Residential', sortOrder: 9001, hidden: false }, ...as(comps) })
+    const city = await cdoId()
+    const loc = await payload.create({ collection: 'comps-locations', data: { name: `Test Estates ${run}`, kind: 'Subdivision', city, lat: 8.489, lng: 124.662, sortOrder: 9001, hidden: false, version: 1 }, ...as(comps) })
+    const typ = await payload.create({ collection: 'comps-property-types', data: { name: `Test lot ${run}`, form: 'lot', category: 'Residential', sortOrder: 9001, hidden: false, version: 1 }, ...as(comps) })
     created.push({ collection: 'comps-locations', id: loc.id }, { collection: 'comps-property-types', id: typ.id })
     locationId = loc.id
     typeId = typ.id
@@ -50,7 +54,7 @@ describe('comps data layer', () => {
 
   it('refuses a second location whose name differs only by case (R17 backstop)', async () => {
     await expect(
-      payload.create({ collection: 'comps-locations', data: { name: `TEST ESTATES ${run}`, kind: 'Zone', lat: 8.48, lng: 124.66, sortOrder: 9002, hidden: false }, ...as(comps) }),
+      payload.create({ collection: 'comps-locations', data: { name: `TEST ESTATES ${run}`, kind: 'Zone', city: await cdoId(), lat: 8.48, lng: 124.66, sortOrder: 9002, hidden: false, version: 1 }, ...as(comps) }),
     ).rejects.toThrow()
   })
 
@@ -70,7 +74,7 @@ describe('comps data layer', () => {
     ['fractional peso price', 'price', '21500000.6'],
     ['price per sqm under 100', 'price', '1000'],
     ['date before 2000', 'date_sold', "'1999-12-31'"],
-    ['pin outside CDO', 'lat', '9.5'],
+    ['pin outside the Philippines', 'lat', '21.5'],
     ['lower-case listing code', 'code', "'ztp815'"],
   ])('the database rejects %s (DATA-001)', async (_label, column, value) => {
     await expect(raw(sql.raw(`UPDATE "cms"."comps_deals" SET "${column}" = ${value} WHERE "id" = ${deal.id}`))).rejects.toThrow()

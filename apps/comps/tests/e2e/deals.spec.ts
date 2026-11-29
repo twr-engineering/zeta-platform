@@ -57,6 +57,8 @@ test('placeholders read as examples on the add form and both Settings dialogs (R
   const allowed = [
     'Optional', 'Search block and lot, code or place', 'ZTP777 or a listing link', 'Block and lot, such as B22 L27', 'Unit number, such as Tower 2, 14B',
     'Street or landmark, such as corner of Tiano and Hayes', 'Anything that helps the team compare, such as beside the clubhouse or road widening planned',
+    // v2 part 09 Settings: the phases box.
+    'One per line, such as Phase 1A',
   ]
   const check = async () => {
     for (const p of await page.locator('[placeholder]').evaluateAll((els) => els.map((e) => e.getAttribute('placeholder') ?? ''))) {
@@ -134,7 +136,7 @@ test('the preview warns in red over 35% off a middle of 5 or more, on phones too
 type Row = { name: string; selects?: [string, string][]; fills?: [string, string][]; field: string; message: string }
 const ROWS: Row[] = [
   { name: '1 pin does not parse', fills: [['aPin', 'abc']], field: 'aPin', message: 'Enter the pin as latitude, longitude, for example 8.48930, 124.66200, or click the map.' },
-  { name: '2 pin outside CDO', fills: [['aPin', '124.662, 8.4893']], field: 'aPin', message: 'That pin is outside Cagayan de Oro. Check that latitude comes first and longitude second.' },
+  { name: '2 pin outside the Philippines', fills: [['aPin', '124.662, 8.4893']], field: 'aPin', message: 'That pin is outside the Philippines. Check that latitude comes first and longitude second.' },
   { name: '3 no location', selects: [['aLoc', '']], field: 'aLoc', message: 'Choose the subdivision or area.' },
   { name: '4 condo details', selects: [['aType', 'Condo unit']], fills: [['aBL', '']], field: 'aBL', message: 'Enter the property details, such as the tower and unit number.' },
   { name: '4 lot details', fills: [['aBL', '']], field: 'aBL', message: 'Enter the property details, such as the block and lot. It is how you trace the deal back to ERP213 and spot a deal entered twice.' },

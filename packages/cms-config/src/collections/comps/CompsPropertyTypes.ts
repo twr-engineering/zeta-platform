@@ -2,6 +2,7 @@ import type { CollectionConfig } from 'payload'
 
 import { isCompsStaff } from '../../access'
 import { auditFields, stampAudit } from './audit'
+import { versionField } from './version'
 
 /**
  * Zeta Comps: Settings "Property types" (app PRD §13.2 `property_types`, §7.5.6).
@@ -35,8 +36,15 @@ export const CompsPropertyTypes: CollectionConfig = {
       defaultValue: 'Residential',
       options: ['Residential', 'Commercial', 'Industrial', 'Agricultural'],
     },
+    {
+      // v2 PRD part 05 §9. Empty means "follows the category and pricing form" (defaultIcon).
+      name: 'icon',
+      type: 'select',
+      options: ['lot', 'house', 'townhouse', 'condo', 'office', 'store', 'warehouse', 'factory', 'farm', 'beach', 'view', 'tree', 'bed', 'parking', 'key', 'fence'],
+    },
     { name: 'hidden', type: 'checkbox', required: true, defaultValue: false },
     { name: 'sortOrder', type: 'number', required: true, index: true },
+    versionField,
     ...auditFields(),
   ],
 }

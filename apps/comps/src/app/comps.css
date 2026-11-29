@@ -692,3 +692,38 @@ tr[tabindex="0"]:focus-visible { outline: 2px solid var(--ring); outline-offset:
   .zmap.leaflet-container .leaflet-control-attribution a { position: relative; }
   .zmap.leaflet-container .leaflet-control-attribution a::before { content: ""; position: absolute; inset: -12px -4px; }
 }
+
+/* ---------- v2 Settings (PRD v2 part 06f) ---------- */
+.frow2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 560px) { .frow2 { grid-template-columns: 1fr; } }
+.phases .phrow { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; }
+.phases .phrow input { flex: 1; min-width: 0; }
+.ticon { width: 20px; height: 20px; color: var(--muted); margin-right: 8px; vertical-align: -5px; flex: none; }
+.icongrid { display: grid; grid-template-columns: repeat(8, minmax(40px, 1fr)); gap: 6px; }
+@media (max-width: 560px) { .icongrid { grid-template-columns: repeat(6, minmax(40px, 1fr)); } }
+.icongrid label { position: relative; display: grid; place-items: center; aspect-ratio: 1; min-height: 40px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); cursor: pointer; }
+@media (pointer: coarse) { .icongrid label { min-height: 44px; } }
+.icongrid label svg { width: 24px; height: 24px; }
+.icongrid label input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.icongrid label:has(input:checked) { border: 2px solid var(--ink); background: var(--hl); }
+.icongrid label:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
+.pill.switch { border: 0; cursor: pointer; font: inherit; font-size: 11px; font-weight: 600; min-height: 28px; }
+.pill.switch.on { background: var(--hi-soft); color: var(--hi); }
+.pill.switch.off { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); }
+.citysearch { position: relative; max-width: 420px; margin-bottom: 14px; }
+.citysearch input { width: 100%; }
+.citysearch ul { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); max-height: 300px; overflow: auto; }
+.citysearch li { padding: 8px 10px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+.citysearch li[aria-selected="true"], .citysearch li:hover { background: var(--hl); }
+.citysearch li .muted { font-size: 12px; }
+/* v2: seven place columns. Tablets keep every column (part 06f §8): tighter cells, headers may wrap. */
+@container tbl (min-width: 561px) and (max-width: 880px) {
+  .settable th, .settable td { padding-left: 10px; padding-right: 10px; }
+  .settable th { white-space: normal; }
+}
+/* Phones: the barangay (with " · {n} phases") joins line 2; the city is in the dialog. */
+@container tbl (max-width: 560px) {
+  .settable .s-city { display: none; }
+  .settable .s-brgy { order: 6; font-size: 13px; color: var(--muted); }
+  table.tstack .s-brgy::before { content: "\00b7"; color: var(--muted); padding-right: 8px; }
+}

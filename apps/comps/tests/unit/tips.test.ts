@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { TIPS, tipLabel } from '@/lib/tips'
 
 describe('TIPS (app PRD Appendix B)', () => {
-  it('has the 30 tooltips', () => expect(Object.keys(TIPS)).toHaveLength(30))
+  it('has the 33 tooltips (v1.2 30 plus v2 brgy, phase, usecomps)', () => expect(Object.keys(TIPS)).toHaveLength(33))
   it('uses the production wording for status (never "saved deals")', () => {
     expect(TIPS.status[1]).toContain('closed deals')
     for (const [, text] of Object.values(TIPS)) expect(text).not.toContain('saved deals')

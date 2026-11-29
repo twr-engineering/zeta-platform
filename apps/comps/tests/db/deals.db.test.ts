@@ -58,7 +58,7 @@ describe('POST /api/deals', () => {
 
   const rows: [string, DealInput, string, string][] = [
     ['1', { pin: 'abc' }, 'pin', DEAL_COPY.pinParse],
-    ['2', { pin: '9.1, 124.6' }, 'pin', DEAL_COPY.pinOut],
+    ['2', { pin: '124.6, 9.1' }, 'pin', DEAL_COPY.pinOut],
     ['3', { locationId: null }, 'locationId', DEAL_COPY.noLocation],
     ['3 (unknown id)', { locationId: 999999 }, 'locationId', DEAL_COPY.noLocation],
     ['4', { details: '' }, 'details', DEAL_COPY.detailsOther],

@@ -11,6 +11,7 @@ import * as migration_20261124_143116_crm_location_tree from './20261124_143116_
 import * as migration_20261125_023744_listing_agent from './20261125_023744_listing_agent';
 import * as migration_20261125_025939_location_guide from './20261125_025939_location_guide';
 import * as migration_20261125_070920_crm_sync_cursor from './20261125_070920_crm_sync_cursor';
+import * as migration_20261129_084737_comps_v2_settings from './20261129_084737_comps_v2_settings';
 
 export const migrations = [
   {
@@ -76,6 +77,11 @@ export const migrations = [
   {
     up: migration_20261125_070920_crm_sync_cursor.up,
     down: migration_20261125_070920_crm_sync_cursor.down,
-    name: '20261125_070920_crm_sync_cursor'
+    name: '20261125_070920_crm_sync_cursor',
+  },
+  {
+    up: migration_20261129_084737_comps_v2_settings.up,
+    down: migration_20261129_084737_comps_v2_settings.down,
+    name: '20261129_084737_comps_v2_settings'
   },
 ];

@@ -4,7 +4,8 @@ import { useEffect, useLayoutEffect, useRef } from 'react'
 
 import { SETTINGS_COPY } from '@/lib/settings'
 
-export type RowMenuTarget = { kind: 'loc' | 'type'; id: number; name: string; hidden: boolean; dealCount: number; button: HTMLButtonElement }
+/** `usedCount`: closed deals and listings (not deleted) that use the row (v2 part 06f §4). */
+export type RowMenuTarget = { kind: 'loc' | 'type'; id: number; name: string; hidden: boolean; usedCount: number; button: HTMLButtonElement }
 
 /**
  * The row action menu (app PRD §7.5.4): 6 px below the kebab, right-aligned (or above it when
@@ -25,7 +26,7 @@ export function RowMenu({
   onDelete: () => void
 }) {
   const ref = useRef<HTMLDivElement>(null)
-  const used = target.dealCount > 0
+  const used = target.usedCount > 0
 
   useLayoutEffect(() => {
     const m = ref.current!
@@ -89,7 +90,7 @@ export function RowMenu({
         }}
       >
         Delete
-        {used && <span className="why">{SETTINGS_COPY.usedBy(target.dealCount)}</span>}
+        {used && <span className="why">{SETTINGS_COPY.usedBy(target.usedCount)}</span>}
       </button>
     </div>
   )

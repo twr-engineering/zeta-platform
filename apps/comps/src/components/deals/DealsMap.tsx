@@ -248,7 +248,7 @@ export function DealsMap() {
   useEffect(() => {
     live.current.onClick = (p: LatLng) => {
       if (!pinOk(p)) {
-        toast('That spot is outside Cagayan de Oro.')
+        toast('That spot is outside the Philippines.')
         return
       }
       setPin(p)

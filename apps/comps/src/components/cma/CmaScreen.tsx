@@ -37,7 +37,7 @@ import { CmaMap } from './CmaMap'
 const n = (x: number) => x.toLocaleString('en-US')
 const num = (v: string) => Math.max(0, parseFloat(v) || 0)
 const int = (v: string) => (v === '' ? null : parseInt(v, 10))
-const BAD_PIN = 'That pin is not valid. Use latitude, longitude inside Cagayan de Oro.'
+const BAD_PIN = 'That pin is not valid. Use latitude, longitude inside the Philippines.'
 
 /** The starting subject (R11): first shown place and type, nothing filled, the pin at the place's center. */
 function startForm(locations: LocationJSON[], types: TypeJSON[], deals: Parameters<typeof locCenter>[1]): CmaForm | null {

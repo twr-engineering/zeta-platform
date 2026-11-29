@@ -121,7 +121,7 @@ export const commas = (s: string): string => {
 
 export const DEAL_COPY = {
   pinParse: 'Enter the pin as latitude, longitude, for example 8.48930, 124.66200, or click the map.',
-  pinOut: 'That pin is outside Cagayan de Oro. Check that latitude comes first and longitude second.',
+  pinOut: 'That pin is outside the Philippines. Check that latitude comes first and longitude second.',
   noLocation: 'Choose the subdivision or area.',
   detailsCondo: 'Enter the property details, such as the tower and unit number.',
   detailsOther: 'Enter the property details, such as the block and lot. It is how you trace the deal back to ERP213 and spot a deal entered twice.',

@@ -47,12 +47,14 @@ if (process.argv.includes('--reset')) {
 }
 await ensureDefaultSettings(payload, admin)
 
-// D.2 test entries: added once, then left as they are.
+// D.2 test entries: added once, then left as they are. They sit in Cagayan de Oro City; a
+// Subdivision here has no barangay, which v2 allows for places made before barangays (P23).
+const cdo = (await payload.find({ collection: 'comps-cities', where: { psgcCode: { equals: '104305000' } }, limit: 1, ...opts })).docs[0]
 const locs = await payload.find({ collection: 'comps-locations', pagination: false, ...opts })
 let sort = locs.docs.reduce((m, l) => Math.max(m, l.sortOrder), 0)
 for (const l of fixture.settings.locations) {
   if (locs.docs.some((x) => x.name.toLowerCase() === l.name.toLowerCase())) continue
-  await payload.create({ collection: 'comps-locations', data: { ...l, kind: l.kind as 'Subdivision' | 'Zone', sortOrder: ++sort }, ...opts })
+  await payload.create({ collection: 'comps-locations', data: { ...l, kind: l.kind as 'Subdivision' | 'Zone', city: cdo.id, version: 1, sortOrder: ++sort }, ...opts })
 }
 const types = await payload.find({ collection: 'comps-property-types', pagination: false, ...opts })
 sort = types.docs.reduce((m, t) => Math.max(m, t.sortOrder), 0)
@@ -60,7 +62,7 @@ for (const t of fixture.settings.types) {
   if (types.docs.some((x) => x.name.toLowerCase() === t.name.toLowerCase())) continue
   await payload.create({
     collection: 'comps-property-types',
-    data: { ...t, form: t.form as 'lot' | 'house' | 'condo', category: t.category as 'Commercial', sortOrder: ++sort },
+    data: { ...t, form: t.form as 'lot' | 'house' | 'condo', category: t.category as 'Commercial', version: 1, sortOrder: ++sort },
     ...opts,
   })
 }

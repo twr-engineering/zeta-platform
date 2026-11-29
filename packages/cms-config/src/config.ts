@@ -25,8 +25,11 @@ import { Shorts } from './collections/Shorts'
 import { Tags } from './collections/Tags'
 import { TestimonialCategories, Testimonials } from './collections/Testimonials'
 import { Users } from './collections/Users'
+import { CompsBarangays } from './collections/comps/CompsBarangays'
+import { CompsCities } from './collections/comps/CompsCities'
 import { CompsDeals } from './collections/comps/CompsDeals'
 import { CompsLocations } from './collections/comps/CompsLocations'
+import { CompsPhases } from './collections/comps/CompsPhases'
 import { CompsPropertyTypes } from './collections/comps/CompsPropertyTypes'
 import { anyone, isAdmin, isStaff } from './access'
 import { syncRespacio } from './crm/respacio/sync'
@@ -76,7 +79,10 @@ export function createConfig(options: CreateConfigOptions = {}): Promise<import(
       Media,
       Users,
       // Zeta Comps (apps/comps, client-apps/comps.md)
+      CompsCities,
+      CompsBarangays,
       CompsLocations,
+      CompsPhases,
       CompsPropertyTypes,
       CompsDeals,
     ],

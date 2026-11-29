@@ -13,5 +13,5 @@ export const PAGE_HEADS = {
   cma: { title: 'Comparative Market Analysis', sub: 'Price a property from nearby closed deals of the same type.' },
   add: { title: 'Add a closed deal', sub: 'Only enter a sold price you know is accurate. Leave out names and title numbers.' },
   edit: { title: 'Edit closed deal', sub: 'Changes replace the saved deal. Who entered it stays the same.' },
-  settings: { title: 'Settings', sub: 'The subdivisions, areas and property types your team uses.' },
+  settings: { title: 'Settings', sub: 'The cities, subdivisions, areas and property types your team uses, for listings and closed deals.' },
 } as const

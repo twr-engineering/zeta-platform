@@ -85,7 +85,7 @@ for (const size of [{ width: 390, height: 844 }, WIDE]) {
   })
 }
 
-test('drop a pin: card "Near Centrio", Escape removes it; outside CDO toasts (MAP-005)', async ({ page }) => {
+test('drop a pin: card "Near Centrio", Escape removes it; outside the Philippines toasts (MAP-005, MAP-014)', async ({ page }) => {
   await open(page)
   await page.locator('#fLoc').selectOption({ label: 'Centrio' })
   // 300 m south of Centrio's center: its deals are the nearest saved pins, 159 m away.
@@ -101,11 +101,11 @@ test('drop a pin: card "Near Centrio", Escape removes it; outside CDO toasts (MA
   await page.mouse.click(p.x, p.y)
   await card.getByRole('button', { name: 'Remove the pin' }).click()
   await expect(card).toHaveCount(0)
-  // Outside the CDO bounds.
-  await page.locator('#dealMap').evaluate((el) => (el as HTMLElement & { __map: { setView: (c: [number, number], z: number) => void } }).__map.setView([9.1, 124.6], 13))
+  // The sea west of Palawan, beyond 116.0° E (MAP-014).
+  await page.locator('#dealMap').evaluate((el) => (el as HTMLElement & { __map: { setView: (c: [number, number], z: number) => void } }).__map.setView([10.5, 115.5], 13))
   const box = (await page.locator('#dealMap').boundingBox())!
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
-  await expect(page.locator('#toast')).toHaveText('That spot is outside Cagayan de Oro.')
+  await expect(page.locator('#toast')).toHaveText('That spot is outside the Philippines.')
   await expect(card).toHaveCount(0)
 })
 
@@ -142,14 +142,11 @@ test('wheel zoom stays off until the map is clicked or focused (MAP-006)', async
   await expect.poll(() => zoom(page)).toBeGreaterThan(z0)
 })
 
-test('attribution is visible on the deals map, the pin map and the dialog map (MAP-007)', async ({ page }) => {
+test('attribution is visible on the deals map and the pin map (MAP-007)', async ({ page }) => {
   await open(page)
   await expect(page.locator('#dealMap .leaflet-control-attribution')).toContainText('OpenStreetMap contributors')
   await page.goto('/deals/new')
   await expect(page.getByTestId('pinmap').locator('.leaflet-control-attribution')).toContainText('OpenStreetMap contributors')
-  await page.goto('/settings')
-  await page.getByRole('button', { name: '+ Add subdivision or area' }).click()
-  await expect(page.getByRole('dialog').getByTestId('pinmap').locator('.leaflet-control-attribution')).toBeVisible()
 })
 
 test('dark mode filters the tiles only (MAP-008)', async ({ page }) => {
@@ -174,28 +171,4 @@ test('no deals to show: place labels and the map message (§9.2.6)', async ({ pa
   })
   await page.goto('/deals')
   await expect(page.locator('.mapmsg')).toHaveText('No closed deals yet. Click the map to add one.')
-})
-
-test('the Settings place dialog map sets and follows the center (SET-009)', async ({ page }) => {
-  await page.setViewportSize(WIDE)
-  await page.goto('/settings')
-  await page.getByRole('button', { name: '+ Add subdivision or area' }).click()
-  const dlg = page.getByRole('dialog', { name: 'Add a subdivision or area' })
-  const map = dlg.getByTestId('pinmap')
-  await expect(map).toHaveAttribute('aria-label', 'Click to set the map center')
-  await expect(map.locator('.leaflet-tile-pane')).toBeAttached()
-  await expect(dlg.locator('.mplace span').first()).toBeAttached()
-  const box = (await map.boundingBox())!
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
-  await expect(page.locator('#nlPin')).toHaveValue(/^8\.\d{5}, 124\.\d{5}$/)
-  await expect(map.locator('.pinicon')).toHaveCount(1)
-  await page.locator('#nlPin').fill('9.5, 124.6')
-  await expect(map.locator('.pinicon')).toHaveCount(0) // outside CDO: no marker
-  await page.keyboard.press('Escape')
-  // Editing a place opens centered on its center at zoom 16.
-  await page.getByRole('button', { name: 'More actions for Centrio' }).click()
-  await page.getByRole('menuitem', { name: 'Edit' }).click()
-  const edit = page.getByRole('dialog', { name: 'Edit Centrio' })
-  await expect(edit.getByTestId('pinmap').locator('.pinicon')).toHaveCount(1)
-  await expect.poll(() => edit.getByTestId('pinmap').evaluate((el) => (el as HTMLElement & { __map: { getZoom: () => number } }).__map.getZoom())).toBe(16)
 })
