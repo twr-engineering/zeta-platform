@@ -14,7 +14,7 @@ import type { CompsDeal } from '@zeta/cms-config/types'
 
 import fixture from './fixtures/sample-deals.json' with { type: 'json' }
 import { createDeal, ensureDefaultSettings, isFail } from '../src/lib/data'
-import type { DealInput } from '../src/lib/deals'
+import { propertyKey, type DealInput } from '../src/lib/deals'
 import { resolveSeedDate, type SeedDate } from '../src/lib/seed-dates'
 
 if (process.env.APP_ENV === 'production' || !process.env.APP_ENV) {
@@ -124,6 +124,8 @@ for (const d of fixture.deals as FixtureDeal[]) {
   if (locationId) data.location = locationId
   if (typeIdOf) data.propertyType = typeIdOf
   data.dateSold = dateSold
+  data.propertyKey = propertyKey(d.details as string | null) || null
+  data.version = 1
   await payload.create({ collection: 'comps-deals', data: data as Omit<CompsDeal, 'id' | 'createdAt' | 'updatedAt'>, ...opts })
   direct++
 }

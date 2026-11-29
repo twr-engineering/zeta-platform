@@ -15,7 +15,7 @@ import {
 } from '@/lib/filters'
 import { shownDeals } from '@/components/deals/useShownDeals'
 import { SegButtons } from '@/components/SegButtons'
-import { useData } from '@/lib/store'
+import { useCompsDeals, useData } from '@/lib/store'
 
 /**
  * The Filters sheet (app PRD §7.1.6): only the filters that fit the type, sliders first, then
@@ -27,7 +27,7 @@ export function FiltersSheet({ open, countSearch, onClose }: { open: boolean; co
   const title = useRef<HTMLHeadingElement>(null)
   const bar = useData((s) => s.bar)
   const types = useData((s) => s.types)
-  const deals = useData((s) => s.deals)
+  const deals = useCompsDeals()
   const query = useData((s) => s.query)
   const setFx = useData((s) => s.setFx)
   const resetFx = useData((s) => s.resetFx)

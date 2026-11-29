@@ -6,7 +6,8 @@ import { Icon } from '@/components/Icon'
 import { refKey } from '@/lib/deals'
 import { DEFAULT_PERIOD, PERIODS, badgeCount, filtersOn } from '@/lib/filters'
 import { CATEGORIES } from '@/lib/settings'
-import { useData } from '@/lib/store'
+import { useCompsDeals, useCompsPlaces, useData } from '@/lib/store'
+import { placeGroups } from '@/lib/pool'
 
 import { FiltersSheet } from './FiltersSheet'
 
@@ -17,9 +18,10 @@ import { FiltersSheet } from './FiltersSheet'
  */
 export function FilterBar({ countSearch }: { countSearch: boolean }) {
   const bar = useData((s) => s.bar)
-  const locations = useData((s) => s.locations)
+  const locations = useCompsPlaces()
+  const cities = useData((s) => s.cities)
   const types = useData((s) => s.types)
-  const deals = useData((s) => s.deals)
+  const deals = useCompsDeals()
   const setBarField = useData((s) => s.setBarField)
   const clearFilters = useData((s) => s.clearFilters)
   const [open, setOpen] = useState(false)
@@ -36,18 +38,15 @@ export function FilterBar({ countSearch }: { countSearch: boolean }) {
         <span className="srl">Subdivision or area</span>
         <select id="fLoc" className={bar.fLoc ? 'on' : undefined} value={bar.fLoc} onChange={(e) => setBarField('fLoc', e.target.value)}>
           <option value="">Any location</option>
-          {(['Subdivision', 'Zone'] as const).map((k) => {
-            const ls = locations.filter((l) => l.kind === k)
-            return ls.length ? (
-              <optgroup key={k} label={k === 'Subdivision' ? 'Subdivisions and projects' : 'Areas outside subdivisions'}>
-                {ls.map((l) => (
-                  <option key={l.id} value={refKey(l)}>
-                    {l.name}
-                  </option>
-                ))}
-              </optgroup>
-            ) : null
-          })}
+          {placeGroups(locations, cities).map((g) => (
+            <optgroup key={g.key} label={g.label}>
+              {g.places.map((l) => (
+                <option key={l.id} value={refKey(l)}>
+                  {l.name}
+                </option>
+              ))}
+            </optgroup>
+          ))}
           {oddLocs.length > 0 && (
             <optgroup label="Not in Settings">
               {oddLocs.map((name) => (

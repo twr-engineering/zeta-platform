@@ -18,7 +18,7 @@ export function route<P = Record<string, string>>(
     if (!user) return apiError('unauthenticated')
     try {
       const out = await fn({ req, ctx: { payload: await payload(), user: user.raw }, params: await params })
-      return out instanceof Response ? out : apiError(out.error, out.message, out.field)
+      return out instanceof Response ? out : apiError(out.error, out.message, out.field, out.current)
     } catch (e) {
       console.error(`[comps] ${req.method} ${new URL(req.url).pathname} failed:`, e instanceof Error ? `${e.name}: ${e.message}` : e)
       return apiError('server')

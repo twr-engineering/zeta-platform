@@ -203,7 +203,7 @@ describe('places', () => {
     const created = (await createLocation(ctx, { name: 'Db Trash Place', kind: 'Zone', cityId: await cdo(), center: '8.47, 124.65', phases: ['Phase 1'] })) as { location: LocationJSON }
     const deal = await payload.create({
       collection: 'comps-deals',
-      data: { location: created.location.id, propertyType: await idOf('comps-property-types', 'Residential lot'), area: 300, price: 9_000_000, dateSold: '2025-01-15', lat: 8.47, lng: 124.65, details: 'B1 L1', corner: false },
+      data: { location: created.location.id, propertyType: await idOf('comps-property-types', 'Residential lot'), area: 300, price: 9_000_000, dateSold: '2025-01-15', lat: 8.47, lng: 124.65, details: 'B1 L1', corner: false, version: 1 },
       user: ctx.user,
       overrideAccess: true,
     })

@@ -30,7 +30,8 @@ import { confReason } from '@/lib/filters'
 import { distanceLabel, fmtDate, fmtMonth, manilaISO, peso, pesoShort, pinText } from '@/lib/format'
 import { CATEGORIES, parsePin, pinOk } from '@/lib/settings'
 import { MIN_DEALS } from '@/lib/stats'
-import { useData, type CmaForm } from '@/lib/store'
+import { useCompsDeals, useCompsPlaces, useData, type CmaForm } from '@/lib/store'
+import { placeGroups } from '@/lib/pool'
 
 import { CmaMap } from './CmaMap'
 
@@ -88,8 +89,9 @@ function toSubject(f: CmaForm, t: TypeJSON | undefined): Subject {
 export function CmaScreen() {
   const toast = useToast()
   const status = useData((s) => s.status)
-  const deals = useData((s) => s.deals)
-  const locations = useData((s) => s.locations)
+  const deals = useCompsDeals()
+  const locations = useCompsPlaces()
+  const cities = useData((s) => s.cities)
   const types = useData((s) => s.types)
   const form = useData((s) => s.cma)
   const setCma = useData((s) => s.setCma)
@@ -107,10 +109,10 @@ export function CmaScreen() {
     }
     const loc = locations.find((l) => `id:${l.id}` === f.loc)
     const type = types.find((t) => `id:${t.id}` === f.type)
-    // Deleted, or hidden since it was last seen shown: fall back to the first shown one.
-    // (A hidden one picked by hand stays: hiding only affects the add form.)
-    const locGone = !loc || (loc.hidden && f.locShown)
-    const typeGone = !type || (type.hidden && f.typeShown)
+    // Only a deleted place or type (or a place whose city left the comps) falls back to the
+    // first shown one; a hidden one stays listed and selected (v2 K19, CMA-012).
+    const locGone = !loc
+    const typeGone = !type
     const start = locGone || typeGone ? startForm(locations, types, deals) : null
     const next: CmaForm = {
       ...f,
@@ -157,18 +159,15 @@ export function CmaScreen() {
                   set({ loc: e.target.value, lat: c.lat, lng: c.lng, pin: pinText(c.lat, c.lng), locShown: !!picked && !picked.hidden })
                 }}
               >
-                {(['Subdivision', 'Zone'] as const).map((k) => {
-                  const ls = locations.filter((l) => l.kind === k)
-                  return ls.length ? (
-                    <optgroup key={k} label={k === 'Subdivision' ? 'Subdivisions and projects' : 'Areas outside subdivisions'}>
-                      {ls.map((l) => (
-                        <option key={l.id} value={`id:${l.id}`}>
-                          {l.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ) : null
-                })}
+                {placeGroups(locations, cities).map((g) => (
+                  <optgroup key={g.key} label={g.label}>
+                    {g.places.map((l) => (
+                      <option key={l.id} value={`id:${l.id}`}>
+                        {l.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
               </select>
             </label>
             <label className="f full" htmlFor="sType">

@@ -1,21 +1,20 @@
 import { idParam, readBody } from '@/lib/api'
 import { route } from '@/lib/route'
-import { isFail, trashDeal, updateDeal } from '@/lib/data'
-import { DEAL_INPUT_KEYS, type DealInput } from '@/lib/deals'
+import { DEAL_PATCH_KEYS, isFail, trashDeal, updateDeal } from '@/lib/data'
 
 type P = { id: string }
 
-/** PUT /api/deals/{id} (§14.3): replace; keeps createdAt/createdBy. 404 for unknown or deleted. */
-export const PUT = route<P>(async ({ req, ctx, params }) => {
+/** PATCH /api/deals/{id} (v2 part 03 §7): `{ version, changes, overwrite? }`. 404 unknown or deleted; 409 version_conflict. */
+export const PATCH = route<P>(async ({ req, ctx, params }) => {
   const id = idParam(params.id)
   if (id === null) return { error: 'not_found' }
-  const body = await readBody(req, DEAL_INPUT_KEYS)
+  const body = await readBody(req, DEAL_PATCH_KEYS)
   if (!body) return { error: 'bad_request' }
-  const out = await updateDeal(ctx, id, body as DealInput)
+  const out = await updateDeal(ctx, id, body)
   return isFail(out) ? out : Response.json(out)
 })
 
-/** DELETE /api/deals/{id} (§14.3): soft delete, 200 { id }. */
+/** DELETE /api/deals/{id} (§14.3): soft delete, 200 { id, listing }. */
 export const DELETE = route<P>(async ({ ctx, params }) => {
   const id = idParam(params.id)
   if (id === null) return { error: 'not_found' }

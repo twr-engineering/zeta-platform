@@ -8,7 +8,7 @@ import {
   digits,
   inputShapeOk,
   nearestPlace,
-  normBL,
+  propertyKey,
   preview,
   suggestionHint,
   type CheckCtx,
@@ -107,12 +107,18 @@ describe('record builder (§8.6.4)', () => {
 })
 
 describe('parsing and helpers', () => {
-  it('digits, commas, normBL (§17.4)', () => {
+  it('digits, commas (§17.4)', () => {
     expect(digits('₱21,500,000')).toBe(21_500_000)
     expect(digits('')).toBeNaN()
     expect(commas('21500000')).toBe('21,500,000')
     expect(commas('abc')).toBe('abc')
-    expect(['B22 L27', 'b22-l27', 'Blk 22, Lot 27'].map(normBL)).toEqual(['b22l27', 'b22l27', 'blk22lot27'])
+  })
+  it('propertyKey reads block and lot, units and addresses as one key (v2 04 §5)', () => {
+    const same = ['B5 L6', 'Blk 5 Lot 6', 'Block 5, Lot 6', 'b5-l6', 'B5/L6', 'Block5 Lot6', 'BLK5LOT6', 'B05 L06', 'Lot 6 Block 5', 'L6 B5']
+    expect(same.map(propertyKey)).toEqual(same.map(() => 'b5l6'))
+    expect(['B5 L16', 'B15 L6', 'Block 5 Lot 6A', 'Lot 5 Block 6', '5-6'].map(propertyKey)).toEqual(['b5l16', 'b15l6', 'b5l6a', 'b6l5', '56'])
+    expect(['Unit 12A', '#12A', '12-A'].map(propertyKey)).toEqual(['12a', '12a', '12a'])
+    expect(['Blk 40 Lot 1', 'B40 L1'].map(propertyKey)).toEqual(['b40l1', 'b40l1'])
   })
   it('zetaCode and listingUrl', () => {
     expect(zetaCode('https://zetagroup.ph/r/ztp815/')).toBe('ZTP815')

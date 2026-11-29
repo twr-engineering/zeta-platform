@@ -43,6 +43,7 @@ import {
 import { manilaISO, peso, pinText } from '@/lib/format'
 import { CATEGORIES, SETTINGS_COPY, parsePin, pinOk } from '@/lib/settings'
 import { metres } from '@/lib/stats'
+import { compsDeals, compsPlaceIds, placeGroups } from '@/lib/pool'
 import { api, draftHasText, emptyDraft, useData, type DealDraft } from '@/lib/store'
 
 import { useDeleteDeal } from './useDeleteDeal'
@@ -76,6 +77,9 @@ const FIELD_ID: Record<string, string> = {
 /** Inputs inside "More details": an error there opens it. */
 const IN_MORE = new Set(['dom', 'asking', 'year', 'floor', 'codeOrLink'])
 
+
+/** Event-time clock for the save shield (only called from handlers). */
+const clock = () => Date.now()
 
 const s = (v: number | string | null | undefined) => (v === null || v === undefined ? '' : String(v))
 
@@ -126,6 +130,8 @@ export function DealScreen({ editId }: { editId?: number }) {
   const locations = useData((x) => x.locations)
   const types = useData((x) => x.types)
   const deals = useData((x) => x.deals)
+  const cities = useData((x) => x.cities)
+  const compsPlaces = useMemo(() => compsPlaceIds(cities, locations), [cities, locations])
   const lastView = useData((x) => x.lastView)
   const ready = status === 'ready'
   const isEdit = editId !== undefined
@@ -142,9 +148,13 @@ export function DealScreen({ editId }: { editId?: number }) {
   const bannerRef = useRef<HTMLDivElement>(null)
 
   // ----- edit: wait for the bootstrap, then fill from the deal (adjusted while rendering) or leave (§5 routes) -----
+  // The draft and version the edit started from: a PATCH sends only what changed (v2 part 03 §7).
+  const [base, setBase] = useState<{ draft: DealDraft; version: number } | null>(null)
   if (isEdit && ready && !loaded && editDeal) {
+    const start = draftFromDeal(editDeal)
     setLoaded(true)
-    setD(draftFromDeal(editDeal))
+    setD(start)
+    setBase({ draft: start, version: editDeal.version })
   }
   useEffect(() => {
     if (isEdit && ready && !loaded && !editDeal) {
@@ -276,7 +286,7 @@ export function DealScreen({ editId }: { editId?: number }) {
   // ----- location suggestion (§7.4.2) -----
   const suggest = (p: LatLng | null, base: DealDraft): DealDraft => {
     if (!p || base.locManual || isEdit) return base
-    const h = suggestFor(p, locations, deals, metres)
+    const h = suggestFor(p, locations.filter((l) => compsPlaces.has(l.id)), compsDeals(deals, compsPlaces), metres)
     return { ...base, loc: h.key, hint: h.hint, hintWarn: h.warn }
   }
 
@@ -340,29 +350,67 @@ export function DealScreen({ editId }: { editId?: number }) {
   }
 
   // ----- saving (§7.4.6) -----
-  const toInput = (): DealInput => ({
-    locationId: place ? place.id : null,
-    legacyLocationName: legacyLoc,
-    typeId: typeRow ? typeRow.id : null,
-    legacyTypeName: legacyType,
-    pin: d.pin, details: d.details, area: d.area, lotArea: d.lotArea, frontage: d.frontage, price: d.price, date: d.date,
-    codeOrLink: d.codeOrLink, note: d.note, corner: d.corner, ridgeView: d.ridge, terrain: d.terrain, cond: d.cond, year: d.year,
-    floor: d.floor, furn: d.furn, beds: d.beds, baths: d.baths, parking: d.parking, parkIncl: d.parkIncl, storeys: d.storeys,
-    fin: d.fin, asking: d.asking, dom: d.dom,
-  })
+  const inputOf = (x: DealDraft): DealInput => {
+    const pl = /^\d+$/.test(x.loc) ? (locations.find((l) => String(l.id) === x.loc) ?? null) : null
+    const ty = types.find((t) => String(t.id) === x.type) ?? null
+    return {
+      locationId: pl ? pl.id : null,
+      legacyLocationName: x.loc === LEGACY && editDeal ? editDeal.location.name : null,
+      typeId: ty ? ty.id : null,
+      legacyTypeName: x.type === LEGACY && editDeal ? editDeal.type.name : null,
+      pin: x.pin, details: x.details, area: x.area, lotArea: x.lotArea, frontage: x.frontage, price: x.price, date: x.date,
+      codeOrLink: x.codeOrLink, note: x.note, corner: x.corner, ridgeView: x.ridge, terrain: x.terrain, cond: x.cond, year: x.year,
+      floor: x.floor, furn: x.furn, beds: x.beds, baths: x.baths, parking: x.parking, parkIncl: x.parkIncl, storeys: x.storeys,
+      fin: x.fin, asking: x.asking, dom: x.dom,
+    }
+  }
+  const toInput = () => inputOf(d)
 
-  const save = async (another: boolean) => {
+  /** The fields that differ from where the edit started; a place or type travels with its legacy name. */
+  const changedFields = (input: DealInput): Partial<DealInput> => {
+    if (!base) return input
+    const was = inputOf(base.draft)
+    const out: Partial<DealInput> = {}
+    for (const k of Object.keys(input) as (keyof DealInput)[]) {
+      if (String(input[k] ?? '') !== String(was[k] ?? '')) Object.assign(out, { [k]: input[k] })
+    }
+    if ('locationId' in out || 'legacyLocationName' in out) Object.assign(out, { locationId: input.locationId, legacyLocationName: input.legacyLocationName })
+    if ('typeId' in out || 'legacyTypeName' in out) Object.assign(out, { typeId: input.typeId, legacyTypeName: input.legacyTypeName })
+    return out
+  }
+
+  // A second click within 900 ms of a save, or while saving, does nothing (v2 06c §5.5).
+  const lastSave = useRef(0)
+  const save = async (another: boolean, overwrite = false) => {
     if (saving || !ready) return
+    if (!overwrite && clock() - lastSave.current < 900) return
+    lastSave.current = clock()
     const input = toInput()
     const others = deals.map((x) => ({ id: x.id, locKey: refKey(x.location), details: x.details, price: x.price }))
     const e = checkDeal(input, { kind, type, locKey, others, editId: editId ?? null, today: manilaISO() })
     if (e) return showErr(e)
     setErr(null)
     setSaving(true)
-    const res = isEdit ? await api<{ deal: DealJSON }>(`/api/deals/${editId}`, 'PUT', input) : await api<{ deal: DealJSON }>('/api/deals', 'POST', input)
+    const res = isEdit
+      ? await api<{ deal: DealJSON }>(`/api/deals/${editId}`, 'PATCH', { version: base?.version ?? 1, changes: changedFields(input), ...(overwrite ? { overwrite: true } : {}) })
+      : await api<{ deal: DealJSON }>('/api/deals', 'POST', input)
     setSaving(false)
     if (!res.ok) {
       if (res.status === 422 && res.message) return showErr({ field: res.field, message: res.message })
+      if (isEdit && res.status === 409 && res.code === 'version_conflict') {
+        return ask(
+          'Someone else changed this deal',
+          'It was changed while you were editing it. Saving puts your version of the details over theirs. Save anyway?',
+          'Save anyway',
+          () => void save(another, true),
+        )
+      }
+      if (isEdit && res.status === 404) {
+        toast(DEAL_COPY.missing)
+        useData.getState().removeDeal(editId!)
+        leave(() => router.push('/deals'))
+        return
+      }
       return showErr({ message: DEAL_COPY.saveFailed })
     }
     const deal = res.data.deal
@@ -386,6 +434,18 @@ export function DealScreen({ editId }: { editId?: number }) {
     }
   }
 
+  // Reload or closing the tab with unsaved typing: the browser's own prompt (v2 06c §5.6, K10).
+  const unsaved = isEdit ? () => dirty.current : () => draftHasText(useData.getState().draft)
+  useEffect(() => {
+    const onUnload = (ev: BeforeUnloadEvent) => {
+      if (leaving.current || !unsaved()) return
+      ev.preventDefault()
+      ev.returnValue = ''
+    }
+    window.addEventListener('beforeunload', onUnload)
+    return () => window.removeEventListener('beforeunload', onUnload)
+  })
+
   // ----- select options -----
   const placeOpt = (l: LocationJSON) => (
     <option key={l.id} value={String(l.id)}>
@@ -393,8 +453,8 @@ export function DealScreen({ editId }: { editId?: number }) {
     </option>
   )
   const listed = (l: { hidden: boolean; id: number }, cur: string) => !l.hidden || isEdit || String(l.id) === cur
-  const subs = locations.filter((l) => l.kind === 'Subdivision' && listed(l, d.loc))
-  const zones = locations.filter((l) => l.kind === 'Zone' && listed(l, d.loc))
+  // The shown places of cities used for comps (v2 06c §5.2), plus hidden ones when editing and the picked one.
+  const pickable = locations.filter((l) => (compsPlaces.has(l.id) && listed(l, d.loc)) || String(l.id) === d.loc)
   const typeGroups = CATEGORIES.map((c) => [c, types.filter((t) => t.category === c && listed(t, d.type))] as const).filter(([, ts]) => ts.length)
 
   const fieldErr = (key: string) =>
@@ -490,8 +550,11 @@ export function DealScreen({ editId }: { editId?: number }) {
                     </span>
                     <select ref={locRef} id="aLoc" value={d.loc} onChange={(e) => onLocChange(e.target.value)} {...fieldErr('locationId')}>
                       <option value="">Choose a location</option>
-                      {subs.length > 0 && <optgroup label="Subdivisions and projects">{subs.map(placeOpt)}</optgroup>}
-                      {zones.length > 0 && <optgroup label="Areas outside subdivisions">{zones.map(placeOpt)}</optgroup>}
+                      {placeGroups(pickable, cities).map((g) => (
+                        <optgroup key={g.key} label={g.label}>
+                          {g.places.map(placeOpt)}
+                        </optgroup>
+                      ))}
                       {editDeal?.location.id === null && <option value={LEGACY}>{editDeal.location.name}</option>}
                       <optgroup label="Not on the list?">
                         <option value={NEW_PLACE}>+ Add a new subdivision or area</option>

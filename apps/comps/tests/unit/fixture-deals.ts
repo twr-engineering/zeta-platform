@@ -32,7 +32,7 @@ export function fixtureDeals(now = new Date('2026-11-04T04:00:00Z')): (DealJSON 
       view: s('view') as 'Ridge view' | null, terrain: s('terrain') as 'Flat' | null, cond: s('cond') as 'Good' | null, year: n('year'), floor: n('floor'),
       furn: s('furn') as 'Furnished' | null, beds: n('beds'), baths: n('baths'), parking: n('parking'), parkIncl: s('parkIncl') as 'Included' | null,
       storeys: n('storeys'), fin: s('fin') as 'Cash' | null, asking: n('asking'), dom: n('dom'),
-      createdAt: '2026-11-04T04:00:00.000Z', createdBy: 1, updatedAt: '2026-11-04T04:00:00.000Z', updatedBy: 1,
+      createdAt: '2026-11-04T04:00:00.000Z', createdBy: 1, updatedAt: '2026-11-04T04:00:00.000Z', updatedBy: 1, version: 1,
     }
   })
 }

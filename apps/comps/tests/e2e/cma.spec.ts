@@ -193,7 +193,7 @@ test('the comps table stacks on a phone with "frontage" words', async ({ page })
 })
 
 test.describe.serial('Settings changes', { tag: '@write' }, () => {
-  test('a renamed place follows; a hidden one falls back to the first shown place (CMA-010)', async ({ page }) => {
+  test('a renamed place follows; a hidden one stays selected (CMA-010, v2 CMA-012)', async ({ page }) => {
     await open(page)
     await page.locator('#sLoc').selectOption({ label: 'Centrio' })
     await page.getByRole('button', { name: 'Your account' }).click()
@@ -208,14 +208,14 @@ test.describe.serial('Settings changes', { tag: '@write' }, () => {
     await edit('Centrio', 'Centrio Towers')
     await page.getByRole('link', { name: 'CMA' }).click()
     await expect(page.locator('#sLoc option:checked')).toHaveText('Centrio Towers')
-    // Hide it: the CMA falls back to the first shown place.
+    // Hide it: v2 keeps a hidden place listed and selected (K19).
     await page.getByRole('button', { name: 'Your account' }).click()
     await page.getByRole('menuitem', { name: 'Settings' }).click()
     await page.getByRole('button', { name: 'More actions for Centrio Towers' }).click()
     await page.getByRole('menuitem', { name: 'Hide from the add form' }).click()
     await expect(page.locator('#toast')).toHaveText('Centrio Towers hidden from the add form')
     await page.getByRole('link', { name: 'CMA' }).click()
-    await expect(page.locator('#sLoc option:checked')).toHaveText('Xavier Estates')
+    await expect(page.locator('#sLoc option:checked')).toHaveText('Centrio Towers')
     // Put it back.
     await page.getByRole('button', { name: 'Your account' }).click()
     await page.getByRole('menuitem', { name: 'Settings' }).click()

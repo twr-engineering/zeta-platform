@@ -3,7 +3,7 @@
 import { filtered, searched } from '@/lib/filters'
 import { manilaISO } from '@/lib/format'
 import type { DealJSON } from '@/lib/data'
-import { useData } from '@/lib/store'
+import { useCompsDeals, useData } from '@/lib/store'
 
 type Shown = { inFilters: DealJSON[]; list: DealJSON[] }
 
@@ -25,7 +25,7 @@ export function shownDeals(deals: DealJSON[], types: Parameters<typeof filtered>
 }
 
 export function useShownDeals(): Shown {
-  const deals = useData((s) => s.deals)
+  const deals = useCompsDeals()
   const types = useData((s) => s.types)
   const bar = useData((s) => s.bar)
   const query = useData((s) => s.query)
