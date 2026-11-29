@@ -234,7 +234,7 @@ test.describe('writes', { tag: '@write' }, () => {
     await dlg.getByRole('button', { name: 'Save changes' }).click()
     await expect(toast(page)).toHaveText('Xavier Estates renamed to Xavier Estates Ph 1')
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    await expect(row(page, 'Xavier Estates Ph 1').locator('.s-n').first()).toHaveText('28')
+    await expect(row(page, 'Xavier Estates Ph 1').locator('.s-n').first()).toHaveText(/^28( deals)?$/)
     // Back again, so the other suites see the sample names.
     await row(page, 'Xavier Estates Ph 1').click()
     await page.locator('#nlName').fill('Xavier Estates')

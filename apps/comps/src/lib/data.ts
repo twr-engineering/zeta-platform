@@ -226,7 +226,7 @@ export async function loadSettings(ctx: Ctx, deals?: CompsDeal[], req?: Req) {
     depth: 0,
     pagination: false,
     sort: ['sortOrder', 'name'],
-    where: { or: [{ inForms: { equals: true } }, { usedForComps: { equals: true } }, { id: { in: placeCities } }] },
+    where: { or: [{ inForms: { equals: true } }, { usedForComps: { equals: true } }, ...(placeCities.length ? [{ id: { in: placeCities } }] : [])] },
     ...as(ctx, req),
   })
   const brgys = cities.docs.length

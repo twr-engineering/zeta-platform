@@ -341,6 +341,11 @@ test.describe.serial('saving', { tag: '@write' }, () => {
     await expect(dlg).toContainText('The map center is set to your pin. Move it to the middle of the subdivision or area if you can.')
     await expect(page.locator('#nlPin')).toHaveValue('8.45000, 124.70000')
     await page.locator('#nlName').fill('Test Place')
+    // v2: the nearest place's city is picked; a Subdivision needs its barangay (SET-007).
+    await expect(page.locator('#nlCity option:checked')).toHaveText('Cagayan de Oro City')
+    await dlg.getByRole('button', { name: 'Add subdivision or area' }).click()
+    await expect(dlg.getByRole('alert')).toHaveText('Choose the barangay the subdivision is in. If it spans two, pick the main one.')
+    await page.locator('#nlBrgy').selectOption({ label: 'Carmen' })
     await dlg.getByRole('button', { name: 'Add subdivision or area' }).click()
     await expect(dlg).toBeHidden()
     await expect(page.locator('#aLoc option:checked')).toHaveText('Test Place')
@@ -349,6 +354,6 @@ test.describe.serial('saving', { tag: '@write' }, () => {
     await expect(page.locator('#aBL')).toHaveValue('B1 L2')
     await expect(page.locator('#aArea')).toHaveValue('250')
     const place = (await boot(request)).locations.find((l) => l.name === 'Test Place')!
-    await request.delete(`/api/locations/${place.id}`, { headers: { origin: baseURL! } })
+    await request.delete(`/api/places/${place.id}`, { headers: { origin: baseURL! } })
   })
 })
