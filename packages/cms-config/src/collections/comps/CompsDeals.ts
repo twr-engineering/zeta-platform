@@ -2,6 +2,7 @@ import type { CollectionConfig } from 'payload'
 
 import { compsTrashOrAdminDelete, isCompsStaff } from '../../access'
 import { auditFields, stampAudit } from './audit'
+import { versionField } from './version'
 
 /**
  * Zeta Comps: closed (sold) deals (app PRD §13.2 `deals`).
@@ -40,8 +41,11 @@ export const CompsDeals: CollectionConfig = {
     { name: 'lat', type: 'number', required: true, min: 4.4, max: 21.3 },
     { name: 'lng', type: 'number', required: true, min: 116.0, max: 127.0 },
 
-    { name: 'details', type: 'text', maxLength: 40 },
-    { name: 'code', type: 'text', maxLength: 400 },
+    // v2: the form caps details at 40; deals made from listings carry up to 120 (02 §7).
+    { name: 'details', type: 'text', maxLength: 120 },
+    // propertyKey(details) (v2 04 §5), set by the app on every write; the "entered twice" index uses it.
+    { name: 'propertyKey', type: 'text', maxLength: 120 },
+    { name: 'code', type: 'text', maxLength: 20 },
     { name: 'link', type: 'text', maxLength: 400 },
     { name: 'note', type: 'text', maxLength: 300 },
 
@@ -53,19 +57,25 @@ export const CompsDeals: CollectionConfig = {
     // Houses and buildings
     select('cond', ['Brand new', 'Good', 'Needs repair']),
     { name: 'yearBuilt', type: 'number', min: 1900, max: 2100 },
-    { name: 'storeys', type: 'number', min: 1, max: 4 },
+    { name: 'storeys', type: 'number', min: 1, max: 50 },
     // Condos
     { name: 'floor', type: 'number', min: 1, max: 100 },
-    select('furn', ['Furnished', 'Semi-furnished', 'Unfurnished']),
+    select('furn', ['Furnished', 'Semi-furnished', 'Unfurnished', 'Bare']),
     select('parkIncl', ['Included', 'Separate']),
     // Rooms and parking
-    { name: 'beds', type: 'number', min: 0, max: 5 },
-    { name: 'baths', type: 'number', min: 1, max: 5 },
-    { name: 'parking', type: 'number', min: 0, max: 3 },
+    // v2 widens the stored ranges so a real "7 bedrooms" is kept; the form lists stay as they were.
+    { name: 'beds', type: 'number', min: 0, max: 50 },
+    { name: 'baths', type: 'number', min: 0, max: 50 },
+    { name: 'parking', type: 'number', min: 0, max: 50 },
     // Sale
     select('fin', ['Cash', 'Bank loan', 'Pag-IBIG', 'In-house or developer financing', 'Other']),
     { name: 'asking', type: 'number', min: 1 },
     { name: 'dom', type: 'number', min: 0, max: 3650 },
+    // Copied from the listing for deals made from one (v2 02 §7; Listings come in L1).
+    { name: 'phase', type: 'relationship', relationTo: 'comps-phases' },
+    // Why a deal is in the trash: deleted by hand, or its listing was reopened (v2 02 §1).
+    select('deletedReason', ['deleted', 'reopened']),
+    versionField,
 
     ...auditFields(true),
   ],

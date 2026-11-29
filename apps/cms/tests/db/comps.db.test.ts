@@ -61,7 +61,7 @@ describe('comps data layer', () => {
   it('creates a deal and stamps it', async () => {
     deal = await payload.create({
       collection: 'comps-deals',
-      data: { location: locationId, propertyType: typeId, area: 580, price: 21_500_000, dateSold: '2025-02-19', lat: 8.48994, lng: 124.662545, details: 'B22 L27', corner: true },
+      data: { location: locationId, propertyType: typeId, area: 580, price: 21_500_000, dateSold: '2025-02-19', lat: 8.48994, lng: 124.662545, details: 'B22 L27', corner: true, version: 1 },
       ...as(comps),
     })
     created.push({ collection: 'comps-deals', id: deal.id })
@@ -76,6 +76,8 @@ describe('comps data layer', () => {
     ['date before 2000', 'date_sold', "'1999-12-31'"],
     ['pin outside the Philippines', 'lat', '21.5'],
     ['lower-case listing code', 'code', "'ztp815'"],
+    ['listing code over 20 characters', 'code', "'ZTP1234567890123456789'"],
+    ['date sold after today (deals_guard)', 'date_sold', "'2999-01-01'"],
   ])('the database rejects %s (DATA-001)', async (_label, column, value) => {
     await expect(raw(sql.raw(`UPDATE "cms"."comps_deals" SET "${column}" = ${value} WHERE "id" = ${deal.id}`))).rejects.toThrow()
   })

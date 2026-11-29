@@ -9,7 +9,7 @@ import type { Payload, PayloadRequest, Where } from 'payload'
 import type { CompsCity, CompsDeal, CompsLocation, CompsPropertyType, User } from '@zeta/cms-config/types'
 
 import type { ApiErrorCode } from './api-codes'
-import { LEGACY_TYPE, buildRecord, checkDeal, inputShapeOk, refKey, type DealInput, type DupCandidate, type TypeInfo } from './deals'
+import { DEAL_INPUT_KEYS, LEGACY_TYPE, buildRecord, checkDeal, inputShapeOk, refKey, type DealInput, type DupCandidate, type TypeInfo } from './deals'
 import { manilaISO } from './format'
 import { SAMPLE_DIR, importPsgc, looseName, readPsgcDir } from './psgc'
 import {
@@ -90,7 +90,8 @@ export type BootstrapJSON = {
 }
 
 /** A failed rule: the API answers with this code, exact UI copy and (for 422) the field. */
-export type Fail = { error: ApiErrorCode; message?: string; field?: string }
+/** `current`: the row as saved now, sent with a deal's 409 `version_conflict` (v2 part 03 §7). */
+export type Fail = { error: ApiErrorCode; message?: string; field?: string; current?: unknown }
 export const isFail = (x: unknown): x is Fail => !!x && typeof x === 'object' && 'error' in x
 
 type Req = Partial<PayloadRequest>
@@ -185,6 +186,7 @@ export function serializeDeal(d: CompsDeal, locs: Map<number, LocationJSON>, typ
     createdBy: relId(d.createdBy),
     updatedAt: d.editedAt ?? d.updatedAt,
     updatedBy: relId(d.editedBy),
+    version: Number(d.version ?? 1),
   }
 }
 
@@ -315,7 +317,7 @@ const nextSort = (rows: { sortOrder: number }[]) => rows.reduce((m, r) => Math.m
 // ---------- version locks (v2 part 03 §9, PLATFORM.md P19) ----------
 
 type Drz = { execute: (q: string) => Promise<{ rows: Record<string, unknown>[] }> }
-type VersionedTable = 'comps_locations' | 'comps_property_types' | 'comps_cities'
+type VersionedTable = 'comps_locations' | 'comps_property_types' | 'comps_cities' | 'comps_deals'
 
 /**
  * Locks the row for the rest of the transaction (`select … for update` on the transaction's own
@@ -806,18 +808,69 @@ export async function createDeal(ctx: Ctx, body: DealInput): Promise<DealOut | F
   return inTx(ctx.payload, async (req) => {
     const p = await prepareDeal(ctx, req, body, null)
     if ('fail' in p) return p.fail!
-    const doc = await ctx.payload.create({ collection: 'comps-deals', data: p.data, depth: 0, ...as(ctx, req) })
+    const doc = await ctx.payload.create({ collection: 'comps-deals', data: { ...p.data, version: 1 }, depth: 0, ...as(ctx, req) })
     return { deal: serializeDeal(doc, p.L, p.T) }
   })
 }
 
-/** PUT /api/deals/{id}: replaces every value; keeps createdAt/createdBy (ADD-012). */
-export async function updateDeal(ctx: Ctx, id: number, body: DealInput): Promise<DealOut | Fail> {
-  if (!inputShapeOk(body)) return bad
+/** A saved deal as deal input, so a PATCH can lay only the changed fields over it. */
+export function dealToInput(d: CompsDeal): DealInput {
+  return {
+    locationId: relId(d.location),
+    legacyLocationName: d.legacyLocationName ?? null,
+    typeId: relId(d.propertyType),
+    legacyTypeName: d.legacyTypeName ?? null,
+    pin: `${Number(d.lat)}, ${Number(d.lng)}`,
+    details: d.details ?? null,
+    area: d.area,
+    lotArea: d.lotArea ?? null,
+    frontage: d.frontage ?? null,
+    price: d.price,
+    date: d.dateSold,
+    codeOrLink: d.code || d.link || null,
+    note: d.note ?? null,
+    corner: !!d.corner,
+    ridgeView: d.view === 'Ridge view',
+    terrain: d.terrain ?? null,
+    cond: d.cond ?? null,
+    year: d.yearBuilt ?? null,
+    floor: d.floor ?? null,
+    furn: d.furn ?? null,
+    beds: d.beds ?? null,
+    baths: d.baths ?? null,
+    parking: d.parking ?? null,
+    parkIncl: d.parkIncl ?? null,
+    storeys: d.storeys ?? null,
+    fin: d.fin ?? null,
+    asking: d.asking ?? null,
+    dom: d.dom ?? null,
+  }
+}
+
+export const DEAL_PATCH_KEYS = ['version', 'changes', 'overwrite'] as const
+
+/**
+ * PATCH /api/deals/{id} (v2 part 03 §7, §9): `{ version, changes, overwrite? }`. The changed
+ * fields are laid over the saved deal and the whole result runs the same checks as a new deal.
+ * The row is locked and its version compared inside the transaction: an older version answers
+ * 409 `version_conflict` with the deal as saved now, unless `overwrite` is true ("Save anyway").
+ * Keeps createdAt/createdBy (ADD-012).
+ */
+export async function updateDeal(ctx: Ctx, id: number, body: Body): Promise<DealOut | Fail> {
+  const version = versionOf(body.version)
+  const changes = obj(body.changes)
+  if (!version || !changes || !onlyKeys(changes, [...DEAL_INPUT_KEYS]) || (body.overwrite !== undefined && typeof body.overwrite !== 'boolean')) return bad
+  if (!inputShapeOk(changes)) return bad
   return inTx(ctx.payload, async (req) => {
-    const current = await findLive(ctx, req, id)
+    const saved = await lockVersion(ctx.payload, req, 'comps_deals', id)
+    const current = saved === null ? null : await findLive(ctx, req, id)
     if (!current) return { error: 'not_found' }
-    const p = await prepareDeal(ctx, req, body, current)
+    if (saved !== version && body.overwrite !== true) {
+      const { locations, types } = await loadSettings(ctx, [], req)
+      return { error: 'version_conflict', current: serializeDeal(current, new Map(locations.map((l) => [l.id, l])), new Map(types.map((t) => [t.id, t]))) }
+    }
+    const input: DealInput = { ...dealToInput(current), ...(changes as DealInput) }
+    const p = await prepareDeal(ctx, req, input, current)
     if ('fail' in p) return p.fail!
     const doc = await ctx.payload.update({ collection: 'comps-deals', id, data: p.data, depth: 0, ...as(ctx, req) })
     return { deal: serializeDeal(doc, p.L, p.T) }
@@ -830,24 +883,25 @@ async function findLive(ctx: Ctx, req: Req, id: number): Promise<CompsDeal | nul
 }
 
 /** DELETE /api/deals/{id}: soft delete (Payload trash; the hook stamps deletedBy). */
-export async function trashDeal(ctx: Ctx, id: number): Promise<{ id: number } | Fail> {
+export async function trashDeal(ctx: Ctx, id: number): Promise<{ id: number; listing: null } | Fail> {
   return inTx(ctx.payload, async (req) => {
     if (!(await findLive(ctx, req, id))) return { error: 'not_found' }
-    await ctx.payload.update({ collection: 'comps-deals', id, data: { deletedAt: new Date().toISOString() }, depth: 0, ...as(ctx, req) })
-    return { id }
+    await ctx.payload.update({ collection: 'comps-deals', id, data: { deletedAt: new Date().toISOString(), deletedReason: 'deleted' }, depth: 0, ...as(ctx, req) })
+    // `listing`: the listing the deal came from (v2 part 03 §7); deals get listings in L1.
+    return { id, listing: null }
   })
 }
 
 /** POST /api/deals/{id}/restore: Undo. Clears deletedAt/deletedBy; the edit stamps stay as they were (DATA-003). */
-export async function restoreDeal(ctx: Ctx, id: number): Promise<DealOut | Fail> {
+export async function restoreDeal(ctx: Ctx, id: number): Promise<(DealOut & { listing: null }) | Fail> {
   return inTx(ctx.payload, async (req) => {
     const res = await ctx.payload.find({ collection: 'comps-deals', where: { id: { equals: id } }, trash: true, depth: 0, limit: 1, ...as(ctx, req) })
     const cur = res.docs[0]
     if (!cur) return { error: 'not_found' }
     const doc = cur.deletedAt
-      ? await ctx.payload.update({ collection: 'comps-deals', id, data: { deletedAt: null }, trash: true, depth: 0, ...as(ctx, req) })
+      ? await ctx.payload.update({ collection: 'comps-deals', id, data: { deletedAt: null, deletedReason: null }, trash: true, depth: 0, ...as(ctx, req) })
       : cur
     const { locations, types } = await loadSettings(ctx, [], req)
-    return { deal: serializeDeal(doc, new Map(locations.map((l) => [l.id, l])), new Map(types.map((t) => [t.id, t]))) }
+    return { deal: serializeDeal(doc, new Map(locations.map((l) => [l.id, l])), new Map(types.map((t) => [t.id, t]))), listing: null }
   })
 }

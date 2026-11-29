@@ -301,7 +301,9 @@ test.describe.serial('writes', { tag: '@write' }, () => {
     await expect(toast(page)).toHaveText('Deal restored')
     await expect(rows(page).first()).toHaveAttribute('aria-expanded', 'true')
     const after = (await (await request.get('/api/deals')).json()).deals.find((d: { id: number }) => d.id === before.id)
-    expect(after).toEqual(before)
+    // The same row with the same values; delete and restore each raise its version (v2 03 §9).
+    expect({ ...after, version: 0 }).toEqual({ ...before, version: 0 })
+    expect(after.version).toBe(before.version + 2)
   })
 
   test('edit from the details returns to the list with the deal open; long details clamp to 2 lines (CD-016)', async ({ page, request, baseURL }) => {

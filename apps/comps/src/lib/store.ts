@@ -1,11 +1,14 @@
 'use client'
 
+import { useMemo } from 'react'
 import { create } from 'zustand'
 
 import type { BootstrapJSON, CityJSON, DealJSON, LocationJSON, TypeJSON } from './data'
 import { DEFAULT_BAR, type BarState, type Fx, type SortDir, type SortKey } from './filters'
 import type { TrendBy } from './rates'
 import { DEFAULT_CMA_SETTINGS, type CmaSettings } from './cma'
+import type { Furn } from './deals'
+import { compsPool } from './pool'
 
 /**
  * The one client store for the browser tab (app PRD §5.1). M2 holds the bootstrap data
@@ -101,7 +104,7 @@ export type CmaForm = {
   cond: '' | 'Brand new' | 'Good' | 'Needs repair'
   year: string
   floor: string
-  furn: '' | 'Furnished' | 'Semi-furnished' | 'Unfurnished'
+  furn: '' | Furn
   asking: string
   /** The pin field as typed; lat/lng are the subject's applied point. */
   pin: string
@@ -291,4 +294,21 @@ export async function api<T>(path: string, method: string, body?: unknown): Prom
   if (res.ok) return { ok: true, status: res.status, data: json as T }
   const err = (json as { error?: { code?: string; message?: string; field?: string } } | null)?.error
   return { ok: false, status: res.status, code: err?.code ?? 'server', message: err?.message, field: err?.field }
+}
+
+/** Deals in cities used for comps (lib/pool): what Closed deals, Market rates and the CMA count. */
+export function useCompsDeals(): DealJSON[] {
+  const deals = useData((s) => s.deals)
+  const locations = useData((s) => s.locations)
+  const cities = useData((s) => s.cities)
+  return compsPool(deals, locations, cities).out
+}
+
+/** Places in cities used for comps (hidden ones too). */
+export function useCompsPlaces(): LocationJSON[] {
+  const locations = useData((s) => s.locations)
+  const cities = useData((s) => s.cities)
+  const deals = useData((s) => s.deals)
+  const { places } = compsPool(deals, locations, cities)
+  return useMemo(() => locations.filter((l) => places.has(l.id)), [locations, places])
 }

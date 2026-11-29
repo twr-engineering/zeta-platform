@@ -15,7 +15,8 @@ import { peso, pinText } from '@/lib/format'
 import { kPerSqm, makeShader, typeColors } from '@/lib/mapColors'
 import { pinOk } from '@/lib/settings'
 import { metres } from '@/lib/stats'
-import { draftHasText, emptyDraft, useData } from '@/lib/store'
+import { draftHasText, emptyDraft, useCompsDeals, useCompsPlaces, useData } from '@/lib/store'
+import { compsPool } from '@/lib/pool'
 
 import { useShownDeals } from './useShownDeals'
 
@@ -38,9 +39,9 @@ export function DealsMap() {
   const toast = useToast()
   const ask = useConfirm()
   const status = useData((s) => s.status)
-  const deals = useData((s) => s.deals)
+  const deals = useCompsDeals()
   const types = useData((s) => s.types)
-  const locations = useData((s) => s.locations)
+  const locations = useCompsPlaces()
   const selDeal = useData((s) => s.selDeal)
   const hovDeal = useData((s) => s.hovDeal)
   const { list, fType } = useMapView()
@@ -275,7 +276,8 @@ export function DealsMap() {
     if (!pin) return
     const go = () => {
       const st0 = useData.getState()
-      const h = suggestFor(pin, st0.locations, st0.deals, metres)
+      const pool = compsPool(st0.deals, st0.locations, st0.cities)
+      const h = suggestFor(pin, st0.locations.filter((l) => pool.places.has(l.id)), pool.out, metres)
       st0.setDraft({ ...emptyDraft(), pin: pinText(pin.lat, pin.lng), loc: h.key, hint: h.hint, hintWarn: h.warn })
       setPin(null)
       router.push('/deals/new')
@@ -375,7 +377,7 @@ function useMapView() {
 
 /** The legend under the map (§9.2.4): type swatches, or the price shades for one type. */
 export function MapLegend() {
-  const deals = useData((s) => s.deals)
+  const deals = useCompsDeals()
   const types = useData((s) => s.types)
   const { list, fType } = useMapView()
   const tc = useMemo(() => typeColors(deals, types), [deals, types])

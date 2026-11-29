@@ -14,7 +14,7 @@ import { LIMIT, SORT_OPTS, confidence, isSplit, searched, sortList, typeInfoOf, 
 import { fmtDate, fmtMonth, peso, sqm } from '@/lib/format'
 import { linkLabel } from '@/lib/listing'
 import { median } from '@/lib/stats'
-import { useData } from '@/lib/store'
+import { useCompsDeals, useData } from '@/lib/store'
 
 import { shownDeals } from './useShownDeals'
 
@@ -25,7 +25,7 @@ import { shownDeals } from './useShownDeals'
  */
 export function DealList() {
   const status = useData((s) => s.status)
-  const deals = useData((s) => s.deals)
+  const deals = useCompsDeals()
   const types = useData((s) => s.types)
   const bar = useData((s) => s.bar)
   const query = useData((s) => s.query)

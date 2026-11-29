@@ -4,7 +4,7 @@
  */
 import type { DealJSON } from './data'
 import { bedsLabel } from './details'
-import { refKey, type TypeInfo } from './deals'
+import { refKey, type Furn, type TypeInfo } from './deals'
 import { confidence, periodCutoff, type Confidence } from './filters'
 import { distanceLabel } from './format'
 import { median, metres, MIN_DEALS, pct } from './stats'
@@ -28,7 +28,7 @@ export type Subject = {
   cond: '' | 'Brand new' | 'Good' | 'Needs repair'
   year: number | null
   floor: number | null
-  furn: '' | 'Furnished' | 'Semi-furnished' | 'Unfurnished'
+  furn: '' | Furn
   asking: number
   lat: number
   lng: number
@@ -151,7 +151,8 @@ export function featureNotes(s: Subject, comps: DealJSON[]): string[] {
 }
 
 const COND_RANK = { 'Needs repair': 1, Good: 2, 'Brand new': 3 } as const
-const FURN_RANK = { Unfurnished: 1, 'Semi-furnished': 2, Furnished: 3 } as const
+// v2 04 §2.15: Bare 1, Unfurnished 2, Semi-furnished 3, Furnished 4.
+const FURN_RANK = { Bare: 1, Unfurnished: 2, 'Semi-furnished': 3, Furnished: 4 } as const
 const LOW = ' so this estimate may be low for this one.'
 const HIGH = ' so this estimate may be high for this one.'
 

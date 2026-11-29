@@ -62,8 +62,11 @@ export const FIN_OPTS: Opt[] = [
 export const FURN_OPTS: Opt[] = [
   ['Furnished', 'Fully furnished'],
   ['Semi-furnished', 'Semi-furnished'],
-  ['Unfurnished', 'Bare'],
+  ['Unfurnished', 'Unfurnished'],
+  ['Bare', 'Bare'],
 ]
+/** Stored furnishing values (v2 K2: four, stored as named; `Furnished` shows as "Fully furnished"). */
+export type Furn = 'Furnished' | 'Semi-furnished' | 'Unfurnished' | 'Bare'
 export const COND_OPTS: Opt[] = [
   ['Brand new', 'Brand new'],
   ['Good', 'Good'],
@@ -108,8 +111,22 @@ const blank = (v: unknown) => v === null || v === undefined || String(v).trim() 
 const int = (v: unknown): number | null => (blank(v) ? null : typeof v === 'number' ? Math.trunc(v) : parseInt(String(v), 10))
 const text = (v: unknown) => (v === null || v === undefined ? '' : String(v))
 
-/** `normBL()`: lower case, only a to z and 0 to 9. "B22 L27" and "b22-l27" → "b22l27". */
-export const normBL = (s: unknown): string => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')
+/**
+ * `propertyKey()` (v2 part 04 §5): one key for block and lot, unit numbers and street addresses.
+ * "Blk 40 Lot 1", "B40 L1" and "Lot 1 Block 40" all give "b40l1"; "Unit 12A" and "#12A" give "12a".
+ * The server stores it on every write (`propertyKey` column) for the "entered twice" index.
+ */
+export function propertyKey(bl: string | null | undefined): string {
+  const k = String(bl || '').toLowerCase()
+    .replace(/(^|[^a-z])(?:block|blk|bl|b)\.?\s*0*(\d)/g, '$1b$2')
+    .replace(/(^|[^a-z]|\d)(?:lot|lt|l)\.?\s*0*(\d)/g, '$1l$2')
+    .replace(/\bblock\b|\bblk\b|\bbl\b/g, 'b')
+    .replace(/\blot\b|\blt\b/g, 'l')
+    .replace(/\bunit\b|\bno\b\.?|#/g, '')
+    .replace(/[^a-z0-9]/g, '')
+  const sw = /^l(\d+[a-z]?)b(\d+[a-z]?)$/.exec(k)
+  return sw ? 'b' + sw[2] + 'l' + sw[1] : k
+}
 
 /** "21,500,000" (whole pesos with commas), or the text unchanged when it has no amount (on blur). */
 export const commas = (s: string): string => {
@@ -193,11 +210,13 @@ export function checkDeal(input: DealInput, ctx: CheckCtx): DealError | null {
   const price = digits(input.price)
   if (!(price > 0)) return fail('price', DEAL_COPY.priceMissing)
   if (details) {
-    const key = normBL(details)
+    const key = propertyKey(details)
     const whole = Math.round(price)
-    const dup = ctx.others.some(
-      (d) => String(d.id) !== String(ctx.editId ?? '') && d.locKey === ctx.locKey && !!d.details && normBL(d.details) === key && d.price === whole,
-    )
+    const dup =
+      !!key &&
+      ctx.others.some(
+        (d) => String(d.id) !== String(ctx.editId ?? '') && d.locKey === ctx.locKey && !!d.details && propertyKey(d.details) === key && d.price === whole,
+      )
     if (dup) return fail('details', DEAL_COPY.duplicate(details))
   }
   const date = text(input.date).trim()
@@ -243,6 +262,7 @@ export type DealRecord = {
   code: string | null
   link: string | null
   details: string | null
+  propertyKey: string | null
   note: string | null
   fin: 'Cash' | 'Bank loan' | 'Pag-IBIG' | 'In-house or developer financing' | 'Other' | null
   frontage: number | null
@@ -253,7 +273,7 @@ export type DealRecord = {
   cond: 'Brand new' | 'Good' | 'Needs repair' | null
   yearBuilt: number | null
   floor: number | null
-  furn: 'Furnished' | 'Semi-furnished' | 'Unfurnished' | null
+  furn: Furn | null
   lotArea: number | null
   storeys: number | null
   beds: number | null
@@ -296,6 +316,7 @@ export function buildRecord(input: DealInput, type: TypeInfo): DealRecord {
     code,
     link,
     details: text(input.details).trim() || null,
+    propertyKey: propertyKey(text(input.details).trim()) || null,
     note: note || null,
     fin: pick(input.fin),
     frontage: lot && front > 0 ? front : null,

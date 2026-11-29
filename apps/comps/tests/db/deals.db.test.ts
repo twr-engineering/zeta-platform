@@ -100,52 +100,102 @@ describe('POST /api/deals', () => {
   })
 })
 
-describe('PUT, DELETE and restore', () => {
+describe('PATCH, DELETE and restore', () => {
   let deal: DealJSON
+  const patch = (d: DealJSON, changes: Partial<DealInput>, overwrite?: boolean) =>
+    updateDeal(ctx, d.id, { version: d.version, changes, ...(overwrite === undefined ? {} : { overwrite }) })
   beforeAll(async () => {
     const out = await createDeal(ctx, { ...base(), details: 'B91 L1' })
     if (isFail(out)) throw new Error(JSON.stringify(out))
     deal = out.deal
   })
 
-  it('replaces values, drops fields that no longer apply, keeps the created stamps (ADD-012)', async () => {
+  it('stores the property key and starts at version 1', async () => {
+    expect(deal.version).toBe(1)
+    const raw = await payload.findByID({ collection: 'comps-deals', id: deal.id, overrideAccess: true, depth: 0 })
+    expect(raw.propertyKey).toBe('b91l1')
+  })
+
+  it('writes only the changed fields, drops fields that no longer apply, keeps the created stamps (ADD-012)', async () => {
     await new Promise((r) => setTimeout(r, 20))
-    const out = await updateDeal(ctx, deal.id, { ...base(), details: 'B91 L1', typeId: id['House and lot'], area: '200', lotArea: '300', corner: true, beds: '3' })
+    const out = await patch(deal, { typeId: id['House and lot'], area: '200', lotArea: '300', corner: true, beds: '3' })
     if (isFail(out)) throw new Error(JSON.stringify(out))
-    expect(out.deal).toMatchObject({ id: deal.id, type: { name: 'House and lot' }, lotArea: 300, beds: 3, corner: false, terrain: null, createdAt: deal.createdAt, createdBy: deal.createdBy })
+    expect(out.deal).toMatchObject({ id: deal.id, details: 'B91 L1', price: 15_000_000, type: { name: 'House and lot' }, lotArea: 300, beds: 3, corner: false, terrain: null, createdAt: deal.createdAt, createdBy: deal.createdBy })
     expect(out.deal.updatedAt > deal.updatedAt).toBe(true)
+    expect(out.deal.version).toBe(2)
     deal = out.deal
   })
 
   it('does not count the edited deal as its own duplicate', async () => {
-    const out = await updateDeal(ctx, deal.id, { ...base(), details: 'b91-l1', typeId: id['House and lot'], area: '200', lotArea: '300' })
+    const out = await patch(deal, { details: 'Blk 91 Lot 1' })
     if (isFail(out)) throw new Error(JSON.stringify(out))
     deal = out.deal
   })
 
+  it('an older version answers 409 version_conflict with the deal as saved now; overwrite saves anyway (v2 03 §9)', async () => {
+    const stale = { ...deal, version: deal.version - 1 }
+    const out = await patch(stale, { note: 'mine' })
+    expect(out).toMatchObject({ error: 'version_conflict', current: { id: deal.id, version: deal.version } })
+    const forced = await patch(stale, { note: 'mine' }, true)
+    if (isFail(forced)) throw new Error(JSON.stringify(forced))
+    expect(forced.deal).toMatchObject({ note: 'mine', version: deal.version + 1 })
+    deal = forced.deal
+  })
+
+  it('refuses malformed PATCH bodies as 400', async () => {
+    expect(await updateDeal(ctx, deal.id, { changes: { note: 'x' } })).toEqual({ error: 'bad_request' })
+    expect(await updateDeal(ctx, deal.id, { version: deal.version, changes: { colour: 'red' } })).toEqual({ error: 'bad_request' })
+    expect(await updateDeal(ctx, deal.id, { version: deal.version, changes: { furn: 'Plush' } })).toEqual({ error: 'bad_request' })
+  })
+
   it('keeps a legacy name when editing a legacy deal', async () => {
     const legacy = (await loadBootstrap(ctx)).deals.find((d) => d.location.id === null)!
-    const out = await updateDeal(ctx, legacy.id, {
-      legacyLocationName: legacy.location.name, typeId: legacy.type.id, legacyTypeName: legacy.type.id === null ? legacy.type.name : null,
-      pin: `${legacy.lat}, ${legacy.lng}`, details: legacy.details, area: legacy.area, lotArea: legacy.lotArea, frontage: legacy.frontage,
-      price: legacy.price, date: legacy.date, note: 'edited',
-    })
+    const out = await patch(legacy, { note: 'edited' })
     if (isFail(out)) throw new Error(JSON.stringify(out))
     expect(out.deal.location).toEqual({ id: null, name: legacy.location.name, kind: '' })
     expect(out.deal.note).toBe('edited')
   })
 
   it('soft deletes; a deleted deal is 404 for edit and delete; restore brings back the exact stamps (DATA-003)', async () => {
-    expect(await trashDeal(ctx, deal.id)).toEqual({ id: deal.id })
+    expect(await trashDeal(ctx, deal.id)).toEqual({ id: deal.id, listing: null })
+    expect((await payload.findByID({ collection: 'comps-deals', id: deal.id, overrideAccess: true, trash: true, depth: 0 })).deletedReason).toBe('deleted')
     expect((await loadBootstrap(ctx)).deals.some((d) => d.id === deal.id)).toBe(false)
-    expect(await updateDeal(ctx, deal.id, base())).toEqual({ error: 'not_found' })
+    expect(await patch(deal, { note: 'x' })).toEqual({ error: 'not_found' })
     expect(await trashDeal(ctx, deal.id)).toEqual({ error: 'not_found' })
     const out = await restoreDeal(ctx, deal.id)
     if (isFail(out)) throw new Error(JSON.stringify(out))
+    expect(out.listing).toBeNull()
     expect(out.deal).toMatchObject({ id: deal.id, createdAt: deal.createdAt, createdBy: deal.createdBy, updatedAt: deal.updatedAt, updatedBy: deal.updatedBy })
     const raw = await payload.findByID({ collection: 'comps-deals', id: deal.id, overrideAccess: true, depth: 0 })
     expect(raw.deletedAt ?? null).toBeNull()
     expect(raw.deletedBy ?? null).toBeNull()
+    expect(raw.deletedReason ?? null).toBeNull()
     expect(await restoreDeal(ctx, 999999)).toEqual({ error: 'not_found' })
+  })
+})
+
+describe('v2 deal rules', () => {
+  it('finds a deal entered twice by its property key ("Blk 40 Lot 1" = "B40 L1", CD-040)', async () => {
+    const first = await createDeal(ctx, { ...base(), details: 'Blk 40 Lot 1', price: '5,000,000', area: '250' })
+    if (isFail(first)) throw new Error(JSON.stringify(first))
+    expect(await createDeal(ctx, { ...base(), details: 'B40 L1', price: '5,000,000', area: '250' })).toEqual({
+      error: 'validation',
+      field: 'details',
+      message: DEAL_COPY.duplicate('B40 L1'),
+    })
+  })
+
+  it('stores the four furnishing values, Bare included (K2)', async () => {
+    const out = await createDeal(ctx, { ...base(), typeId: id['Condo unit'], details: 'Tower 9, 9B', area: '40', price: '4,000,000', furn: 'Bare' })
+    if (isFail(out)) throw new Error(JSON.stringify(out))
+    expect(out.deal.furn).toBe('Bare')
+  })
+
+  it('the database refuses a date sold after today in Manila (deals_guard)', async () => {
+    const out = await createDeal(ctx, { ...base(), details: 'B92 L1' })
+    if (isFail(out)) throw new Error(JSON.stringify(out))
+    await expect(
+      payload.update({ collection: 'comps-deals', id: out.deal.id, data: { dateSold: '2999-01-01' }, overrideAccess: true }),
+    ).rejects.toThrow()
   })
 })

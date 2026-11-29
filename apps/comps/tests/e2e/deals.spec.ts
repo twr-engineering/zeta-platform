@@ -12,7 +12,7 @@ test.use({ storageState: ADMIN_STATE })
 type Boot = {
   locations: { id: number; name: string; lat: number; lng: number; hidden: boolean }[]
   types: { id: number; name: string }[]
-  deals: { id: number; details: string | null; pp: number; location: { id: number | null; name: string }; type: { id: number | null; name: string }; createdAt: string; createdBy: number; note: string | null }[]
+  deals: { id: number; details: string | null; pp: number; location: { id: number | null; name: string }; type: { id: number | null; name: string }; createdAt: string; createdBy: number; note: string | null; version: number; dom: number | null }[]
 }
 const boot = async (request: APIRequestContext): Promise<Boot> => (await request.get('/api/bootstrap')).json()
 const lightOnly = () => test.skip(/dark/.test(test.info().project.name), 'theme does not change validation')
@@ -316,6 +316,20 @@ test.describe.serial('saving', { tag: '@write' }, () => {
     await expect(toast(page)).toHaveText('Deal updated: Centrio, ₱100,000 per sqm')
     const after = (await boot(request)).deals.find((d) => d.id === saved.id)!
     expect(after).toMatchObject({ note: 'edited by e2e', createdAt: saved.createdAt, createdBy: saved.createdBy })
+
+    // Someone else saves meanwhile: Save shows the conflict dialog; "Save anyway" writes only the
+    // fields this person changed (v2 part 03 §9).
+    await page.goto(`/deals/${saved.id}/edit`)
+    await expect(page.locator('#aNote')).toHaveValue('edited by e2e')
+    const other = await request.patch(`/api/deals/${saved.id}`, { headers: { origin: baseURL! }, data: { version: after.version, changes: { dom: '30' } } })
+    expect(other.status()).toBe(200)
+    await page.locator('#aNote').fill('second edit')
+    await page.locator('#aSave').click()
+    const clash = page.getByRole('dialog', { name: 'Someone else changed this deal' })
+    await expect(clash).toContainText('It was changed while you were editing it. Saving puts your version of the details over theirs. Save anyway?')
+    await clash.getByRole('button', { name: 'Save anyway' }).click()
+    await expect(toast(page)).toHaveText('Deal updated: Centrio, ₱100,000 per sqm')
+    expect((await boot(request)).deals.find((d) => d.id === saved.id)).toMatchObject({ note: 'second edit', dom: 30 })
 
     // Delete from the edit screen, then Undo (§7.4.7, §7.1.8).
     await page.goto(`/deals/${saved.id}/edit`)

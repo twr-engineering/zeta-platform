@@ -1428,6 +1428,7 @@ export interface CompsDeal {
   lat: number;
   lng: number;
   details?: string | null;
+  propertyKey?: string | null;
   code?: string | null;
   link?: string | null;
   note?: string | null;
@@ -1439,7 +1440,7 @@ export interface CompsDeal {
   yearBuilt?: number | null;
   storeys?: number | null;
   floor?: number | null;
-  furn?: ('Furnished' | 'Semi-furnished' | 'Unfurnished') | null;
+  furn?: ('Furnished' | 'Semi-furnished' | 'Unfurnished' | 'Bare') | null;
   parkIncl?: ('Included' | 'Separate') | null;
   beds?: number | null;
   baths?: number | null;
@@ -1447,6 +1448,9 @@ export interface CompsDeal {
   fin?: ('Cash' | 'Bank loan' | 'Pag-IBIG' | 'In-house or developer financing' | 'Other') | null;
   asking?: number | null;
   dom?: number | null;
+  phase?: (number | null) | CompsPhase;
+  deletedReason?: ('deleted' | 'reopened') | null;
+  version: number;
   createdBy?: (number | null) | User;
   editedBy?: (number | null) | User;
   editedAt?: string | null;
@@ -2542,6 +2546,7 @@ export interface CompsDealsSelect<T extends boolean = true> {
   lat?: T;
   lng?: T;
   details?: T;
+  propertyKey?: T;
   code?: T;
   link?: T;
   note?: T;
@@ -2561,6 +2566,9 @@ export interface CompsDealsSelect<T extends boolean = true> {
   fin?: T;
   asking?: T;
   dom?: T;
+  phase?: T;
+  deletedReason?: T;
+  version?: T;
   createdBy?: T;
   editedBy?: T;
   editedAt?: T;

@@ -11,7 +11,7 @@ import { filtered } from '@/lib/filters'
 import { manilaISO, peso } from '@/lib/format'
 import { PERIOD, groupsOf, labelStep, trendPoints, yRange, type Group, type TrendBy } from '@/lib/rates'
 import { MIN_DEALS } from '@/lib/stats'
-import { useData } from '@/lib/store'
+import { useCompsDeals, useData } from '@/lib/store'
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
 const onKeys = (fn: () => void) => (e: KeyboardEvent) => {
@@ -28,7 +28,7 @@ const onKeys = (fn: () => void) => (e: KeyboardEvent) => {
  */
 export function RatesScreen() {
   const status = useData((s) => s.status)
-  const deals = useData((s) => s.deals)
+  const deals = useCompsDeals()
   const types = useData((s) => s.types)
   const bar = useData((s) => s.bar)
   const selectedKey = useData((s) => s.selectedKey)

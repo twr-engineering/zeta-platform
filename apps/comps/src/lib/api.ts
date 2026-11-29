@@ -4,9 +4,12 @@ import { STATUS, type ApiErrorCode } from './api-codes'
 
 export type { ApiErrorCode }
 
-/** `{ "error": { "code", "message"?, "field"? } }` with the code's status. */
-export const apiError = (code: ApiErrorCode, message?: string, field?: string) =>
-  NextResponse.json({ error: { code, ...(message ? { message } : {}), ...(field ? { field } : {}) } }, { status: STATUS[code] })
+/** `{ "error": { "code", "message"?, "field"?, "current"? } }` with the code's status. */
+export const apiError = (code: ApiErrorCode, message?: string, field?: string, current?: unknown) =>
+  NextResponse.json(
+    { error: { code, ...(message ? { message } : {}), ...(field ? { field } : {}), ...(current !== undefined ? { current } : {}) } },
+    { status: STATUS[code] },
+  )
 
 /**
  * CSRF on top of SameSite=Lax (§14): a write must come from this app's own origin. Browsers
