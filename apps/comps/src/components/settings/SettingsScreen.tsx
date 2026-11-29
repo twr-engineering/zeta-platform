@@ -4,33 +4,45 @@ import { useCallback, useRef, useState } from 'react'
 
 import { useConfirm } from '@/components/Confirm'
 import { Icon } from '@/components/Icon'
+import { TypeIcon } from '@/components/TypeIcon'
 import { LoadError, TableSkeleton } from '@/components/LoadState'
 import { InfoButton } from '@/components/Tips'
 import { useToast } from '@/components/Toast'
 import type { LocationJSON, TypeJSON } from '@/lib/data'
-import { pinText } from '@/lib/format'
-import { CATEGORIES, FORM_NAME, SETTINGS_COPY, checkPlace, checkType, cleanName, savedToast } from '@/lib/settings'
+import { CATEGORIES, FORM_NAME, SETTINGS_COPY, checkPlace, checkType, cleanName, defaultIcon, savedToast } from '@/lib/settings'
 import { api, useData, type ApiResult } from '@/lib/store'
 
+import { CitiesTab } from './CitiesTab'
 import { PlaceDialog, type PlaceDraft } from './PlaceDialog'
+import { placeBody, placeInput } from './placeDraft'
 import { RowMenu, type RowMenuTarget } from './RowMenu'
 import { TypeDialog, type TypeDraft } from './TypeDialog'
 
-type Tab = 'locs' | 'types'
+type Tab = 'locs' | 'types' | 'cities'
+const TABS: Tab[] = ['locs', 'types', 'cities']
+const TAB_IDS: Record<Tab, [string, string, string]> = {
+  locs: ['stLocs', 'setLocCard', 'Subdivisions and areas'],
+  types: ['stTypes', 'setTypeCard', 'Property types'],
+  cities: ['stCities', 'setCityCard', 'Cities'],
+}
 type Dlg = { kind: 'loc'; editing: LocationJSON | null } | { kind: 'type'; editing: TypeJSON | null } | null
 
-const dealsCell = (n: number) => (
+const countCell = (n: number, word: 'deal' | 'listing') => (
   <>
     {n}
-    <span className="nar"> deal{n === 1 ? '' : 's'}</span>
+    <span className="nar">
+      {' '}
+      {word}
+      {n === 1 ? '' : 's'}
+    </span>
   </>
 )
 
 const StatusPill = ({ hidden }: { hidden: boolean }) => <span className={`pill status ${hidden ? 'off' : 'on'}`}>{hidden ? 'Hidden' : 'Shown'}</span>
 
-/** Settings (app PRD §7.5): the two lists the team uses, with every rule of §7.5.4–7.5.6. */
+/** Settings (v2 PRD part 06f): places, property types and cities, with every rule of §2 to §7. */
 export function SettingsScreen({ initialTab }: { initialTab: Tab }) {
-  const { status, locations, types, refresh } = useData()
+  const { status, cities, locations, types, refresh } = useData()
   const toast = useToast()
   const confirm = useConfirm()
   const [tab, setTabState] = useState<Tab>(initialTab)
@@ -41,12 +53,12 @@ export function SettingsScreen({ initialTab }: { initialTab: Tab }) {
   const [busy, setBusy] = useState(false)
   const [dlgSeq, setDlgSeq] = useState(0)
   const saving = useRef(false)
-  const tabRefs = { locs: useRef<HTMLButtonElement>(null), types: useRef<HTMLButtonElement>(null) }
+  const tabRefs = { locs: useRef<HTMLButtonElement>(null), types: useRef<HTMLButtonElement>(null), cities: useRef<HTMLButtonElement>(null) }
 
   const setTab = (t: Tab, focus = false) => {
     setTabState(t)
     setErr('')
-    window.history.replaceState(null, '', t === 'types' ? '/settings?tab=types' : '/settings')
+    window.history.replaceState(null, '', t === 'locs' ? '/settings' : `/settings?tab=${t}`)
     if (focus) tabRefs[t].current?.focus()
   }
 
@@ -104,7 +116,7 @@ export function SettingsScreen({ initialTab }: { initialTab: Tab }) {
       return setErr(kind === 'loc' ? SETTINGS_COPY.lastShownPlace : SETTINGS_COPY.lastShownType)
     const hidden = !item.hidden
     void save(
-      () => api(`/api/${kind === 'loc' ? 'locations' : 'types'}/${id}`, 'PATCH', { hidden }),
+      () => api(`/api/${kind === 'loc' ? 'places' : 'types'}/${id}`, 'PATCH', { version: item.version, changes: { hidden } }),
       () => `${item.name} ${hidden ? 'hidden from the add form' : 'shown in the add form'}`,
       false,
     )
@@ -116,20 +128,20 @@ export function SettingsScreen({ initialTab }: { initialTab: Tab }) {
     if (list.length <= 1) return setErr(kind === 'loc' ? SETTINGS_COPY.lastPlace : SETTINGS_COPY.lastType)
     confirm(`Delete ${item.name}?`, 'It will be removed from the list for everyone. No closed deals use it. This cannot be undone.', 'Delete', () => {
       if (!list.some((x) => x.id !== id && !x.hidden)) return setErr(SETTINGS_COPY.noneShownLeft)
-      void save(() => api(`/api/${kind === 'loc' ? 'locations' : 'types'}/${id}`, 'DELETE'), () => `${item.name} deleted`, false)
+      void save(() => api(`/api/${kind === 'loc' ? 'places' : 'types'}/${id}`, 'DELETE'), () => `${item.name} deleted`, false)
     })
   }
 
   const submitPlace = (d: PlaceDraft) => {
     if (dlg?.kind !== 'loc' || saving.current) return
     const editing = dlg.editing
-    const fail = checkPlace(d, locations, editing?.id)
+    const fail = checkPlace(placeInput(d), locations, editing?.id)
     if (fail) return setDlgErr(fail.message)
     const name = cleanName(d.name)
-    const body = { name, kind: d.kind, center: d.center }
-    void save<{ dealsMoved?: number }>(
-      () => (editing ? api(`/api/locations/${editing.id}`, 'PATCH', body) : api('/api/locations', 'POST', body)),
-      (r) => savedToast(editing ? editing.name : null, name, r.dealsMoved ?? 0),
+    const body = placeBody(d, editing)
+    void save(
+      () => (editing ? api(`/api/places/${editing.id}`, 'PATCH', body) : api('/api/places', 'POST', body)),
+      () => savedToast(editing ? editing.name : null, name),
       true,
     )
   }
@@ -140,10 +152,11 @@ export function SettingsScreen({ initialTab }: { initialTab: Tab }) {
     const fail = checkType(d, types, editing?.id)
     if (fail) return setDlgErr(fail.message)
     const name = cleanName(d.name)
-    const body = locked ? { name, category: d.category } : { name, category: d.category, form: d.form }
-    void save<{ dealsMoved?: number }>(
-      () => (editing ? api(`/api/types/${editing.id}`, 'PATCH', body) : api('/api/types', 'POST', body)),
-      (r) => savedToast(editing ? editing.name : null, name, r.dealsMoved ?? 0),
+    // The icon is saved only when picked by hand; otherwise it stays null and follows the category and form.
+    const changes = { name, category: d.category, icon: d.icon, ...(locked ? {} : { form: d.form }) }
+    void save(
+      () => (editing ? api(`/api/types/${editing.id}`, 'PATCH', { version: editing.version, changes }) : api('/api/types', 'POST', { ...changes, form: d.form })),
+      () => savedToast(editing ? editing.name : null, name),
       true,
     )
   }
@@ -180,6 +193,12 @@ export function SettingsScreen({ initialTab }: { initialTab: Tab }) {
     </button>
   )
 
+  // Places by city (Settings order of cities), then as saved (v2 part 06f §2).
+  const cityOrder = new Map(cities.map((c, i) => [c.id, i]))
+  const cityName = new Map(cities.map((c) => [c.id, c.name]))
+  const brgyName = new Map(cities.flatMap((c) => c.barangays.map((b) => [b.id, b.name] as const)))
+  const livePhaseCount = (l: LocationJSON) => l.phases.filter((p) => !p.removed).length
+  const sortedPlaces = [...locations].sort((a, b) => (cityOrder.get(a.cityId) ?? 1e9) - (cityOrder.get(b.cityId) ?? 1e9) || a.sortOrder - b.sortOrder)
   const sortedTypes = [...types].sort((a, b) => CATEGORIES.indexOf(a.category) - CATEGORIES.indexOf(b.category) || a.sortOrder - b.sortOrder)
   const ready = status === 'ready'
 
@@ -194,23 +213,24 @@ export function SettingsScreen({ initialTab }: { initialTab: Tab }) {
         onKeyDown={(e) => {
           if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
           e.preventDefault()
-          setTab(tab === 'locs' ? 'types' : 'locs', true)
+          const i = TABS.indexOf(tab)
+          setTab(TABS[(i + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length], true)
         }}
       >
-        {(['locs', 'types'] as const).map((t) => (
+        {TABS.map((t) => (
           <button
             key={t}
             ref={tabRefs[t]}
             type="button"
             className="subtab"
             role="tab"
-            id={t === 'locs' ? 'stLocs' : 'stTypes'}
+            id={TAB_IDS[t][0]}
             aria-selected={tab === t}
-            aria-controls={t === 'locs' ? 'setLocCard' : 'setTypeCard'}
+            aria-controls={TAB_IDS[t][1]}
             tabIndex={tab === t ? 0 : -1}
             onClick={() => setTab(t)}
           >
-            {t === 'locs' ? 'Subdivisions and areas' : 'Property types'} <span className="cnt">{ready ? (t === 'locs' ? locations.length : types.length) : ''}</span>
+            {TAB_IDS[t][2]} <span className="cnt">{ready ? (t === 'locs' ? locations.length : t === 'types' ? types.length : cities.filter((c) => c.inForms).length) : ''}</span>
           </button>
         ))}
       </div>
@@ -237,10 +257,12 @@ export function SettingsScreen({ initialTab }: { initialTab: Tab }) {
                     <th>
                       Kind <InfoButton tip="kind" />
                     </th>
-                    <th className="s-pin">
-                      Map center <InfoButton tip="mapcenter" />
+                    <th className="s-city">City</th>
+                    <th className="s-brgy">
+                      Barangay <InfoButton tip="brgy" />
                     </th>
                     <th className="r">Closed deals</th>
+                    <th className="r">Listings</th>
                     <th>
                       Status <InfoButton tip="status" />
                     </th>
@@ -250,18 +272,23 @@ export function SettingsScreen({ initialTab }: { initialTab: Tab }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {locations.map((l) => (
+                  {sortedPlaces.map((l) => (
                     <tr key={l.id} {...rowProps(() => openDlg({ kind: 'loc', editing: l }), l.name, l.hidden)}>
                       <td className="s-name">
                         <strong>{l.name}</strong>
                       </td>
                       <td className="s-kind">{l.kind === 'Zone' ? 'Area' : 'Subdivision'}</td>
-                      <td className="num pin s-pin">{pinText(l.lat, l.lng)}</td>
-                      <td className="r num s-n">{dealsCell(l.dealCount)}</td>
+                      <td className="s-city">{cityName.get(l.cityId) ?? ''}</td>
+                      <td className="s-brgy">
+                        {l.kind === 'Zone' ? <span className="muted">Picked on each listing</span> : l.barangayId === null ? 'Not set' : (brgyName.get(l.barangayId) ?? 'Not set')}
+                        {livePhaseCount(l) > 0 && <span className="nar"> · {livePhaseCount(l)} phases</span>}
+                      </td>
+                      <td className="r num s-n">{countCell(l.dealCount, 'deal')}</td>
+                      <td className="r num s-n">{countCell(l.listingCount, 'listing')}</td>
                       <td className="s-stat">
                         <StatusPill hidden={l.hidden} />
                       </td>
-                      <td className="r s-act">{kebab({ kind: 'loc', id: l.id, name: l.name, hidden: l.hidden, dealCount: l.dealCount })}</td>
+                      <td className="r s-act">{kebab({ kind: 'loc', id: l.id, name: l.name, hidden: l.hidden, usedCount: l.dealCount + l.listingCount })}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -271,6 +298,14 @@ export function SettingsScreen({ initialTab }: { initialTab: Tab }) {
             <TableSkeleton />
           )}
         </section>
+      ) : tab === 'cities' ? (
+        ready ? (
+          <CitiesTab cities={cities} locations={locations} save={save} setErr={setErr} />
+        ) : (
+          <section className="card" id="setCityCard" role="tabpanel" aria-labelledby="stCities">
+            <TableSkeleton />
+          </section>
+        )
       ) : (
         <section className="card" id="setTypeCard" role="tabpanel" aria-labelledby="stTypes">
           <div className="panelhead">
@@ -306,15 +341,16 @@ export function SettingsScreen({ initialTab }: { initialTab: Tab }) {
                   {sortedTypes.map((t) => (
                     <tr key={t.id} {...rowProps(() => openDlg({ kind: 'type', editing: t }), t.name, t.hidden)}>
                       <td className="s-name">
+                        <TypeIcon icon={t.icon ?? defaultIcon(t.category, t.form)} className="ticon" />
                         <strong>{t.name}</strong>
                       </td>
                       <td className="s-kind">{t.category}</td>
                       <td className="s-form">{FORM_NAME[t.form]}</td>
-                      <td className="r num s-n">{dealsCell(t.dealCount)}</td>
+                      <td className="r num s-n">{countCell(t.dealCount, 'deal')}</td>
                       <td className="s-stat">
                         <StatusPill hidden={t.hidden} />
                       </td>
-                      <td className="r s-act">{kebab({ kind: 'type', id: t.id, name: t.name, hidden: t.hidden, dealCount: t.dealCount })}</td>
+                      <td className="r s-act">{kebab({ kind: 'type', id: t.id, name: t.name, hidden: t.hidden, usedCount: t.dealCount + t.listingCount })}</td>
                     </tr>
                   ))}
                 </tbody>

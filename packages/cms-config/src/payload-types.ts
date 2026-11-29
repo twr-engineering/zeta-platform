@@ -81,7 +81,10 @@ export interface Config {
     'directory-categories': DirectoryCategory;
     media: Media;
     users: User;
+    'comps-cities': CompsCity;
+    'comps-barangays': CompsBarangay;
     'comps-locations': CompsLocation;
+    'comps-phases': CompsPhase;
     'comps-property-types': CompsPropertyType;
     'comps-deals': CompsDeal;
     redirects: Redirect;
@@ -107,7 +110,10 @@ export interface Config {
     'directory-categories': DirectoryCategoriesSelect<false> | DirectoryCategoriesSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
+    'comps-cities': CompsCitiesSelect<false> | CompsCitiesSelect<true>;
+    'comps-barangays': CompsBarangaysSelect<false> | CompsBarangaysSelect<true>;
     'comps-locations': CompsLocationsSelect<false> | CompsLocationsSelect<true>;
+    'comps-phases': CompsPhasesSelect<false> | CompsPhasesSelect<true>;
     'comps-property-types': CompsPropertyTypesSelect<false> | CompsPropertyTypesSelect<true>;
     'comps-deals': CompsDealsSelect<false> | CompsDealsSelect<true>;
     redirects: RedirectsSelect<false> | RedirectsSelect<true>;
@@ -1298,16 +1304,69 @@ export interface User {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comps-cities".
+ */
+export interface CompsCity {
+  id: number;
+  psgcCode: string;
+  name: string;
+  province?: string | null;
+  region: string;
+  inForms: boolean;
+  usedForComps: boolean;
+  retired: boolean;
+  sortOrder: number;
+  version: number;
+  createdBy?: (number | null) | User;
+  editedBy?: (number | null) | User;
+  editedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comps-barangays".
+ */
+export interface CompsBarangay {
+  id: number;
+  city: number | CompsCity;
+  psgcCode: string;
+  name: string;
+  retired: boolean;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "comps-locations".
  */
 export interface CompsLocation {
   id: number;
   name: string;
   kind: 'Subdivision' | 'Zone';
+  city: number | CompsCity;
+  barangay?: (number | null) | CompsBarangay;
   lat: number;
   lng: number;
   hidden: boolean;
   sortOrder: number;
+  version: number;
+  createdBy?: (number | null) | User;
+  editedBy?: (number | null) | User;
+  editedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comps-phases".
+ */
+export interface CompsPhase {
+  id: number;
+  place: number | CompsLocation;
+  name: string;
+  sortOrder: number;
+  removedAt?: string | null;
   createdBy?: (number | null) | User;
   editedBy?: (number | null) | User;
   editedAt?: string | null;
@@ -1323,8 +1382,29 @@ export interface CompsPropertyType {
   name: string;
   form: 'lot' | 'house' | 'condo';
   category: 'Residential' | 'Commercial' | 'Industrial' | 'Agricultural';
+  icon?:
+    | (
+        | 'lot'
+        | 'house'
+        | 'townhouse'
+        | 'condo'
+        | 'office'
+        | 'store'
+        | 'warehouse'
+        | 'factory'
+        | 'farm'
+        | 'beach'
+        | 'view'
+        | 'tree'
+        | 'bed'
+        | 'parking'
+        | 'key'
+        | 'fence'
+      )
+    | null;
   hidden: boolean;
   sortOrder: number;
+  version: number;
   createdBy?: (number | null) | User;
   editedBy?: (number | null) | User;
   editedAt?: string | null;
@@ -1588,8 +1668,20 @@ export interface PayloadLockedDocument {
         value: number | User;
       } | null)
     | ({
+        relationTo: 'comps-cities';
+        value: number | CompsCity;
+      } | null)
+    | ({
+        relationTo: 'comps-barangays';
+        value: number | CompsBarangay;
+      } | null)
+    | ({
         relationTo: 'comps-locations';
         value: number | CompsLocation;
+      } | null)
+    | ({
+        relationTo: 'comps-phases';
+        value: number | CompsPhase;
       } | null)
     | ({
         relationTo: 'comps-property-types';
@@ -2351,15 +2443,65 @@ export interface UsersSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comps-cities_select".
+ */
+export interface CompsCitiesSelect<T extends boolean = true> {
+  psgcCode?: T;
+  name?: T;
+  province?: T;
+  region?: T;
+  inForms?: T;
+  usedForComps?: T;
+  retired?: T;
+  sortOrder?: T;
+  version?: T;
+  createdBy?: T;
+  editedBy?: T;
+  editedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comps-barangays_select".
+ */
+export interface CompsBarangaysSelect<T extends boolean = true> {
+  city?: T;
+  psgcCode?: T;
+  name?: T;
+  retired?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "comps-locations_select".
  */
 export interface CompsLocationsSelect<T extends boolean = true> {
   name?: T;
   kind?: T;
+  city?: T;
+  barangay?: T;
   lat?: T;
   lng?: T;
   hidden?: T;
   sortOrder?: T;
+  version?: T;
+  createdBy?: T;
+  editedBy?: T;
+  editedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comps-phases_select".
+ */
+export interface CompsPhasesSelect<T extends boolean = true> {
+  place?: T;
+  name?: T;
+  sortOrder?: T;
+  removedAt?: T;
   createdBy?: T;
   editedBy?: T;
   editedAt?: T;
@@ -2374,8 +2516,10 @@ export interface CompsPropertyTypesSelect<T extends boolean = true> {
   name?: T;
   form?: T;
   category?: T;
+  icon?: T;
   hidden?: T;
   sortOrder?: T;
+  version?: T;
   createdBy?: T;
   editedBy?: T;
   editedAt?: T;

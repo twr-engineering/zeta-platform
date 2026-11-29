@@ -156,9 +156,9 @@ test('search settings summary (CMA-008)', async ({ page }) => {
 test('a bad pin is rejected and the old value restored (CMA-009)', async ({ page }) => {
   await open(page)
   const before = await page.locator('#sPin').inputValue()
-  await page.locator('#sPin').fill('8.9, 124.6')
+  await page.locator('#sPin').fill('124.6, 8.9') // longitude first: outside the Philippines
   await page.locator('#sPin').press('Enter')
-  await expect(page.locator('#toast')).toHaveText('That pin is not valid. Use latitude, longitude inside Cagayan de Oro.')
+  await expect(page.locator('#toast')).toHaveText('That pin is not valid. Use latitude, longitude inside the Philippines.')
   await expect(page.locator('#sPin')).toHaveValue(before)
 })
 

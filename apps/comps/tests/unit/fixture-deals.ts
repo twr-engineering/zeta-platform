@@ -11,7 +11,7 @@ import { resolveSeedDate, type SeedDate } from '@/lib/seed-dates'
 type F = Record<string, unknown> & { ref: string; dateSold: SeedDate; loc?: string; type?: string; legacyLocationName?: string; legacyTypeName?: string }
 const LOCS = [...DEFAULT_LOCATIONS, ...fixture.settings.locations].map((l, i) => ({ id: i + 1, name: l.name, kind: l.kind as Kind }))
 const TYPES = [...DEFAULT_TYPES, ...fixture.settings.types].map((t, i) => ({ id: i + 1, name: t.name, form: t.form as Form, category: t.category as Category }))
-export const FIXTURE_TYPES = TYPES.map((t) => ({ ...t, hidden: false, sortOrder: t.id, dealCount: 0 }))
+export const FIXTURE_TYPES = TYPES.map((t) => ({ ...t, icon: null, hidden: false, sortOrder: t.id, version: 1, dealCount: 0, listingCount: 0 }))
 
 export function fixtureDeals(now = new Date('2026-11-04T04:00:00Z')): (DealJSON & { ref: string })[] {
   return (fixture.deals as F[]).map((d, i) => {

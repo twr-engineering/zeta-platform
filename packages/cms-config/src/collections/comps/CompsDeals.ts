@@ -37,8 +37,8 @@ export const CompsDeals: CollectionConfig = {
     { name: 'lotArea', type: 'number', min: 10, max: 1_000_000 },
     { name: 'price', type: 'number', required: true, min: 1 },
     { name: 'dateSold', type: 'text', required: true, index: true },
-    { name: 'lat', type: 'number', required: true, min: 8.2, max: 8.8 },
-    { name: 'lng', type: 'number', required: true, min: 124.3, max: 125.0 },
+    { name: 'lat', type: 'number', required: true, min: 4.4, max: 21.3 },
+    { name: 'lng', type: 'number', required: true, min: 116.0, max: 127.0 },
 
     { name: 'details', type: 'text', maxLength: 40 },
     { name: 'code', type: 'text', maxLength: 400 },

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { resolveSeedDate } from '@/lib/seed-dates'
-import { CATEGORIES, FORM_COPY, bandOf, checkPlace, checkType, cleanName, parsePin, pinOk, round6, savedToast, takenName } from '@/lib/settings'
+import { CATEGORIES, FORM_COPY, bandOf, checkPlace, checkType, cleanName, defaultIcon, parsePin, pinOk, round6, savedToast, splitPhases, takenName, type PlaceInput } from '@/lib/settings'
+import { cityName, looseName } from '@/lib/psgc'
 
 const LIST = [
   { id: 1, name: 'Xavier Estates' },
@@ -18,32 +19,69 @@ describe('Settings rules (§7.5.5–7.5.6)', () => {
     expect(takenName('xavier estates', LIST, 1)).toBe('')
   })
 
-  it('checks a place in order: name, duplicate, center', () => {
-    expect(checkPlace({ name: 'X', center: '' }, LIST)?.message).toBe('Enter the name of the subdivision or area.')
-    expect(checkPlace({ name: 'CENTRIO', center: '' }, LIST)?.message).toBe('Centrio is already on the list.')
-    expect(checkPlace({ name: 'New', center: '9.1, 124.6' }, LIST)).toEqual({
+  const place = (p: Partial<PlaceInput>): PlaceInput => ({ name: 'New', center: '8.47 124.65', kind: 'Subdivision', cityId: 1, barangayId: 7, phases: [], ...p })
+
+  it('checks a place in order: name, duplicate, center, city, barangay, phase length (v2 part 04 §8.5)', () => {
+    expect(checkPlace(place({ name: 'X', center: '' }), LIST)?.message).toBe('Enter the name of the subdivision or area.')
+    expect(checkPlace(place({ name: 'CENTRIO', center: '' }), LIST)?.message).toBe('Centrio is already on the list.')
+    expect(checkPlace(place({ center: '124.65, 8.47', cityId: null }), LIST)).toEqual({
       field: 'center',
-      message: 'Enter a map center inside Cagayan de Oro, for example 8.47000, 124.65000.',
+      message: 'Enter a map center inside the Philippines, for example 8.47000, 124.65000.',
     })
-    expect(checkPlace({ name: 'New', center: '8.47 124.65' }, LIST)).toBeNull()
+    expect(checkPlace(place({ cityId: null, barangayId: null }), LIST)?.message).toBe('Choose the city.')
+    // SET-007
+    expect(checkPlace(place({ barangayId: null }), LIST)?.message).toBe('Choose the barangay the subdivision is in. If it spans two, pick the main one.')
+    expect(checkPlace(place({ kind: 'Zone', barangayId: null }), LIST)).toBeNull()
+    // SET-008: 31 refused, 30 accepted.
+    expect(checkPlace(place({ phases: ['x'.repeat(31)] }), LIST)?.message).toBe('Keep each phase or tower name under 30 characters.')
+    expect(checkPlace(place({ phases: ['x'.repeat(30)] }), LIST)).toBeNull()
+    expect(checkPlace(place({ center: '10.3305, 123.906' }), LIST)).toBeNull()
     expect(checkType({ name: ' ' }, LIST)?.message).toBe('Enter the name of the property type.')
   })
 
-  it('parses pins and checks the CDO bounds inclusively (§8.6.2)', () => {
+  it('splits the phases box: one per line, cleaned, the same name in other capitals once', () => {
+    expect(splitPhases('Phase 1A\n  phase   1a \n\nPhase  2\r\nTower 1')).toEqual(['Phase 1A', 'Phase 2', 'Tower 1'])
+    expect(splitPhases('')).toEqual([])
+  })
+
+  it('parses pins, Google degrees too, and checks the Philippines bounds inclusively (v2 part 04 §10.1)', () => {
     expect(parsePin('8.48930, 124.66200')).toEqual({ lat: 8.4893, lng: 124.662 })
+    expect(parsePin('(8.4893, 124.6620)')).toEqual({ lat: 8.4893, lng: 124.662 })
     expect(parsePin('see 8.4 124.7 here')).toEqual({ lat: 8.4, lng: 124.7 })
+    expect(parsePin(`8°29'21.5"N 124°39'43.2"E`)).toEqual({ lat: 8.48931, lng: 124.662 })
     expect(parsePin('nowhere')).toBeNull()
-    expect(pinOk({ lat: 8.2, lng: 125.0 })).toBe(true)
-    expect(pinOk({ lat: 8.81, lng: 124.6 })).toBe(false)
+    expect(pinOk(parsePin('124.662, 8.4893'))).toBe(false)
+    expect(pinOk({ lat: 4.4, lng: 116.0 })).toBe(true)
+    expect(pinOk({ lat: 21.3, lng: 127.0 })).toBe(true)
+    expect(pinOk({ lat: 21.31, lng: 124.6 })).toBe(false)
+    expect(pinOk({ lat: 10, lng: 115.99 })).toBe(false)
     expect(round6(8.4712345678)).toBe(8.471235)
   })
 
-  it('writes one toast per save, "moved" replacing "renamed" (§7.5.5)', () => {
-    expect(savedToast(null, 'Alegria Hills', 0)).toBe('Alegria Hills added')
-    expect(savedToast('Centrio', 'Centrio', 11)).toBe('Centrio updated')
-    expect(savedToast('Alegria Hills', 'Alegria Heights', 0)).toBe('Alegria Hills renamed to Alegria Heights')
-    expect(savedToast('Xavier Estates', 'Xavier Estates Ph 1', 28)).toBe('28 deals moved to Xavier Estates Ph 1')
-    expect(savedToast('Office unit', 'Office', 1)).toBe('1 deal moved to Office')
+  it('writes one toast per save; a rename always reads "{old} renamed to {new}" (v2 part 06f §5)', () => {
+    expect(savedToast(null, 'Alegria Hills')).toBe('Alegria Hills added')
+    expect(savedToast('Centrio', 'Centrio')).toBe('Centrio updated')
+    expect(savedToast('Xavier Estates', 'Xavier Estates Uptown')).toBe('Xavier Estates renamed to Xavier Estates Uptown')
+  })
+
+  it('picks the default type icon from the category and form (v2 part 04 §11, SET-011)', () => {
+    expect(defaultIcon('Residential', 'condo')).toBe('condo')
+    expect(defaultIcon('Agricultural', 'condo')).toBe('condo')
+    expect([defaultIcon('Residential', 'lot'), defaultIcon('Commercial', 'lot'), defaultIcon('Industrial', 'lot'), defaultIcon('Agricultural', 'lot')]).toEqual(['lot', 'store', 'factory', 'farm'])
+    expect([defaultIcon('Residential', 'house'), defaultIcon('Commercial', 'house'), defaultIcon('Industrial', 'house'), defaultIcon('Agricultural', 'house')]).toEqual([
+      'house',
+      'office',
+      'warehouse',
+      'farm',
+    ])
+  })
+
+  it('names PSGC cities the way the team does, and matches barangay names loosely', () => {
+    expect(cityName('City of Cagayan De Oro')).toBe('Cagayan de Oro City')
+    expect(cityName('City of Lapu-Lapu')).toBe('Lapu-Lapu City')
+    expect(cityName('Opol')).toBe('Opol')
+    expect(looseName('Canito-an')).toBe(looseName('Canitoan'))
+    expect(looseName('Lahug (Pob.)')).toBe(looseName('Lahug'))
   })
 
   it('offers exactly the four categories, and no unit card for Agricultural (SET-008)', () => {

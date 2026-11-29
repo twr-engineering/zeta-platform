@@ -3,17 +3,20 @@
 import { useState } from 'react'
 
 import { InfoButton } from '@/components/Tips'
+import { TypeIcon } from '@/components/TypeIcon'
 import type { TypeJSON } from '@/lib/data'
-import { CATEGORIES, FORMS, FORM_COPY, plural, type Category, type Form } from '@/lib/settings'
+import { CATEGORIES, FORMS, FORM_COPY, TYPE_ICONS, defaultIcon, plural, type Category, type Form, type TypeIcon as IconKey } from '@/lib/settings'
 
 import { SettingsDialog } from './SettingsDialog'
 
-export type TypeDraft = { name: string; category: Category; form: Form }
+/** `icon` null: follows the category and form (saved only when picked by hand, v2 part 06f §6). */
+export type TypeDraft = { name: string; category: Category; form: Form; icon: IconKey | null }
 
 /**
- * Add or edit a property type (app PRD §7.5.6). The pricing form is locked while any closed
- * deal uses the type: the cards are disabled, the current one stays visible and checked even
- * for Agricultural (C27), and the client never sends `form`.
+ * Add or edit a property type (v2 PRD part 06f §6). The pricing form is locked while any closed
+ * deal or listing uses the type: the cards are disabled, the current one stays visible and
+ * checked even for Agricultural (C27), and the client never sends `form`. The icon grid follows
+ * the category and form (`defaultIcon`) until one is picked by hand.
  */
 export function TypeDialog({
   open,
@@ -34,10 +37,11 @@ export function TypeDialog({
 }) {
   // Mounted fresh for each opening (keyed by the caller), so the draft starts from the row.
   const [d, setD] = useState<TypeDraft>(() =>
-    editing ? { name: editing.name, category: editing.category, form: editing.form } : { name: '', category: 'Residential', form: 'lot' },
+    editing ? { name: editing.name, category: editing.category, form: editing.form, icon: editing.icon } : { name: '', category: 'Residential', form: 'lot', icon: null },
   )
   const n = editing?.dealCount ?? 0
-  const locked = !!editing && n > 0
+  const locked = !!editing && n + editing.listingCount > 0
+  const shownIcon = d.icon ?? defaultIcon(d.category, d.form)
 
   const setCategory = (category: Category) =>
     // A hidden card cannot stay picked: Agricultural has no unit card, so lot is picked instead.
@@ -106,6 +110,20 @@ export function TypeDialog({
             </label>
           )
         })}
+      </fieldset>
+      <fieldset className="choices">
+        <legend className="lt">Icon</legend>
+        <p className="hint" style={{ marginTop: 0 }}>
+          Shown on the type tiles when adding a listing
+        </p>
+        <div className="icongrid">
+          {TYPE_ICONS.map(([key, label]) => (
+            <label key={key} title={label}>
+              <input type="radio" name="ntIcon" value={key} aria-label={label} checked={shownIcon === key} onChange={() => setD({ ...d, icon: key })} />
+              <TypeIcon icon={key} />
+            </label>
+          ))}
+        </div>
       </fieldset>
     </SettingsDialog>
   )

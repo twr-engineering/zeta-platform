@@ -1,6 +1,6 @@
 /**
  * The TIPS dictionary (app PRD Appendix B): every "i" button's title and text, character
- * for character, including curly apostrophes (U+2019). 30 entries.
+ * for character, including curly apostrophes (U+2019). v2 adds brgy, phase and usecomps (part 09 A).
  * `status` uses the production wording ("closed deals", footnote 1), not the prototype's.
  */
 export const TIPS = {
@@ -33,6 +33,9 @@ export const TIPS = {
   mapcenter: ['Map center', 'The middle of the subdivision or area on the map. When someone drops a pin, the closest one is suggested as the location.'],
   status: ['Shown or hidden', 'Hidden ones no longer appear in the add form, but their closed deals stay and still count in prices.'],
   category: ['Category', 'Only groups the property types so the lists stay tidy. It does not change any prices.'],
+  brgy: ['Barangay', 'From the official PSGC list. A subdivision sets it once for every listing inside it. For an area outside subdivisions, it is picked on each listing, since a road can run through more than one barangay.'],
+  phase: ['Phase or tower', 'Shows when this place has phases or towers saved in Settings. It reads Tower or building for condos and Phase for lots and houses. Pick from the list. The place stays one place for comps, and the phase lets you split it later, for example by drawing phase boundaries.'],
+  usecomps: ['Used for comps', 'Only resale deals in cities with this on show in Closed deals, Market rates and the CMA. Turn a city on once there are enough sales there to compare.'],
   pricedby: ['Priced per sqm of', 'Lots are priced per sqm of lot area. Houses, buildings and condo units are priced per sqm of floor area. For houses and buildings, the lot area is saved too.'],
 } as const satisfies Record<string, readonly [string, string]>
 

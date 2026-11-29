@@ -57,6 +57,8 @@ test('placeholders read as examples on the add form and both Settings dialogs (R
   const allowed = [
     'Optional', 'Search block and lot, code or place', 'ZTP777 or a listing link', 'Block and lot, such as B22 L27', 'Unit number, such as Tower 2, 14B',
     'Street or landmark, such as corner of Tiano and Hayes', 'Anything that helps the team compare, such as beside the clubhouse or road widening planned',
+    // v2 part 09 Settings: the phases box.
+    'One per line, such as Phase 1A',
   ]
   const check = async () => {
     for (const p of await page.locator('[placeholder]').evaluateAll((els) => els.map((e) => e.getAttribute('placeholder') ?? ''))) {
@@ -134,7 +136,7 @@ test('the preview warns in red over 35% off a middle of 5 or more, on phones too
 type Row = { name: string; selects?: [string, string][]; fills?: [string, string][]; field: string; message: string }
 const ROWS: Row[] = [
   { name: '1 pin does not parse', fills: [['aPin', 'abc']], field: 'aPin', message: 'Enter the pin as latitude, longitude, for example 8.48930, 124.66200, or click the map.' },
-  { name: '2 pin outside CDO', fills: [['aPin', '124.662, 8.4893']], field: 'aPin', message: 'That pin is outside Cagayan de Oro. Check that latitude comes first and longitude second.' },
+  { name: '2 pin outside the Philippines', fills: [['aPin', '124.662, 8.4893']], field: 'aPin', message: 'That pin is outside the Philippines. Check that latitude comes first and longitude second.' },
   { name: '3 no location', selects: [['aLoc', '']], field: 'aLoc', message: 'Choose the subdivision or area.' },
   { name: '4 condo details', selects: [['aType', 'Condo unit']], fills: [['aBL', '']], field: 'aBL', message: 'Enter the property details, such as the tower and unit number.' },
   { name: '4 lot details', fills: [['aBL', '']], field: 'aBL', message: 'Enter the property details, such as the block and lot. It is how you trace the deal back to ERP213 and spot a deal entered twice.' },
@@ -339,6 +341,11 @@ test.describe.serial('saving', { tag: '@write' }, () => {
     await expect(dlg).toContainText('The map center is set to your pin. Move it to the middle of the subdivision or area if you can.')
     await expect(page.locator('#nlPin')).toHaveValue('8.45000, 124.70000')
     await page.locator('#nlName').fill('Test Place')
+    // v2: the nearest place's city is picked; a Subdivision needs its barangay (SET-007).
+    await expect(page.locator('#nlCity option:checked')).toHaveText('Cagayan de Oro City')
+    await dlg.getByRole('button', { name: 'Add subdivision or area' }).click()
+    await expect(dlg.getByRole('alert')).toHaveText('Choose the barangay the subdivision is in. If it spans two, pick the main one.')
+    await page.locator('#nlBrgy').selectOption({ label: 'Carmen' })
     await dlg.getByRole('button', { name: 'Add subdivision or area' }).click()
     await expect(dlg).toBeHidden()
     await expect(page.locator('#aLoc option:checked')).toHaveText('Test Place')
@@ -347,6 +354,6 @@ test.describe.serial('saving', { tag: '@write' }, () => {
     await expect(page.locator('#aBL')).toHaveValue('B1 L2')
     await expect(page.locator('#aArea')).toHaveValue('250')
     const place = (await boot(request)).locations.find((l) => l.name === 'Test Place')!
-    await request.delete(`/api/locations/${place.id}`, { headers: { origin: baseURL! } })
+    await request.delete(`/api/places/${place.id}`, { headers: { origin: baseURL! } })
   })
 })

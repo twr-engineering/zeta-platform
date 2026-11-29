@@ -8,6 +8,7 @@ import { Icon } from '@/components/Icon'
 import { LoadError } from '@/components/LoadState'
 import { PinMap, type LatLng } from '@/components/map/PinMap'
 import { PlaceDialog, type PlaceDraft } from '@/components/settings/PlaceDialog'
+import { placeBody } from '@/components/settings/placeDraft'
 import { InfoButton } from '@/components/Tips'
 import { useToast } from '@/components/Toast'
 import { PAGE_HEADS } from '@/lib/copy'
@@ -308,7 +309,7 @@ export function DealScreen({ editId }: { editId?: number }) {
     if (placeBusy) return
     setPlaceErr('')
     setPlaceBusy(true)
-    const res = await api<{ location: LocationJSON }>('/api/locations', 'POST', { name: pd.name, kind: pd.kind, center: pd.center })
+    const res = await api<{ location: LocationJSON }>('/api/places', 'POST', placeBody(pd, null))
     setPlaceBusy(false)
     if (!res.ok) return setPlaceErr(res.status === 422 && res.message ? res.message : SETTINGS_COPY.saveFailed)
     await useData.getState().refresh()
@@ -836,6 +837,11 @@ export function DealScreen({ editId }: { editId?: number }) {
           error={placeErr}
           busy={placeBusy}
           initialCenter={mapPin ? pinText(mapPin.lat, mapPin.lng) : ''}
+          nearestCityId={
+            mapPin && locations.length
+              ? locations.reduce((b, l) => ((l.lat - mapPin.lat) ** 2 + (l.lng - mapPin.lng) ** 2 < (b.lat - mapPin.lat) ** 2 + (b.lng - mapPin.lng) ** 2 ? l : b)).cityId
+              : null
+          }
           subOverride={mapPin ? 'The map center is set to your pin. Move it to the middle of the subdivision or area if you can.' : undefined}
           onClose={() => {
             setPlaceOpen(false)

@@ -3,7 +3,7 @@ import { expect, test, type Page } from './fixtures'
 import { expectNoSidewaysScroll } from './helpers'
 import { ADMIN_STATE } from './users'
 
-// Settings (app PRD §7.5, SET-001..008) on the Appendix D sample set (global setup reseeds).
+// Settings (v2 PRD part 06f, SET-001..017) on the Appendix D sample set (global setup reseeds).
 // Read-only checks run in every project; the writes (@write) run once, in the writes project after the read-only ones, in order, and
 // put everything back.
 test.use({ storageState: ADMIN_STATE })
@@ -26,6 +26,14 @@ test('tabs: counts, one Tab stop, arrow keys, and the tab in the URL (SET-001)',
   await expect(types).toBeFocused()
   await expect(types).toHaveAttribute('aria-selected', 'true')
   await expect(page).toHaveURL(/\/settings\?tab=types$/)
+  await page.keyboard.press('ArrowRight')
+  const cities = page.getByRole('tab', { name: /Cities/ })
+  await expect(cities).toBeFocused()
+  await expect(page).toHaveURL(/\/settings\?tab=cities$/)
+  await expect(cities.locator('.cnt')).toHaveText('3') // cities in forms
+  await page.keyboard.press('ArrowRight') // wraps to the first tab
+  await expect(places).toBeFocused()
+  await page.keyboard.press('ArrowRight')
   await page.keyboard.press('Tab')
   await expect(tabs(page).locator(':focus')).toHaveCount(0) // focus left the tab row
   await page.goto('/settings?tab=types')
@@ -59,7 +67,7 @@ test('delete is disabled while deals use a place, with the reason (SET-005)', as
   await expect(menu.getByRole('menuitem').first()).toBeFocused()
   const del = menu.getByRole('menuitem', { name: /Delete/ })
   await expect(del).toHaveAttribute('aria-disabled', 'true')
-  await expect(del).toContainText('Used by 11 closed deals. Hide it instead.')
+  await expect(del).toContainText('Used by 11 closed deals or listings. Hide it instead.')
   await del.click({ force: true })
   await expect(menu).toBeVisible() // the disabled item leaves the menu open
   await menu.getByRole('menuitem', { name: 'Edit' }).focus()
@@ -74,9 +82,9 @@ test('delete is disabled while deals use a place, with the reason (SET-005)', as
 
   const boot = await (await request.get('/api/bootstrap')).json()
   const centrio = boot.locations.find((l: { name: string }) => l.name === 'Centrio')
-  const res = await request.delete(`/api/locations/${centrio.id}`, { headers: { origin: baseURL! } })
+  const res = await request.delete(`/api/places/${centrio.id}`, { headers: { origin: baseURL! } })
   expect(res.status()).toBe(409)
-  expect((await res.json()).error).toEqual({ code: 'conflict', message: 'Used by 11 closed deals. Hide it instead.' })
+  expect((await res.json()).error).toEqual({ code: 'conflict', message: 'Used by 11 closed deals or listings. Hide it instead.' })
 })
 
 test('a type in use has its pricing form locked; categories are exactly the four (SET-007, SET-008)', async ({ page, request, baseURL }) => {
@@ -94,7 +102,7 @@ test('a type in use has its pricing form locked; categories are exactly the four
 
   const boot = await (await request.get('/api/bootstrap')).json()
   const condo = boot.types.find((t: { name: string }) => t.name === 'Condo unit')
-  const patch = await request.patch(`/api/types/${condo.id}`, { headers: { origin: baseURL! }, data: { form: 'lot' } })
+  const patch = await request.patch(`/api/types/${condo.id}`, { headers: { origin: baseURL! }, data: { version: condo.version, changes: { form: 'lot' } } })
   expect(patch.status()).toBe(409)
   expect((await patch.json()).error.message).toBe('How it is priced is locked while deals use it.')
   const bad = await request.post('/api/types', { headers: { origin: baseURL! }, data: { name: 'Mixed', category: 'Mixed use', form: 'lot' } })
@@ -126,9 +134,27 @@ test('duplicate names are refused ignoring case, naming the saved entry (SET-006
   await expect(dlg.getByRole('alert')).toHaveText('Xavier Estates is already on the list.')
   await page.locator('#nlName').fill('Somewhere New')
   await expect(dlg.getByRole('alert')).toBeHidden() // typing clears the error
-  await page.locator('#nlPin').fill('14.6, 121.0')
+  await page.locator('#nlPin').fill('124.6, 8.4')
   await dlg.getByRole('button', { name: 'Add subdivision or area' }).click()
-  await expect(dlg.getByRole('alert')).toHaveText('Enter a map center inside Cagayan de Oro, for example 8.47000, 124.65000.')
+  await expect(dlg.getByRole('alert')).toHaveText('Enter a map center inside the Philippines, for example 8.47000, 124.65000.')
+  // SET-007: a Subdivision needs its barangay; an Area shows "Picked on each listing".
+  await page.locator('#nlPin').fill('8.47, 124.65')
+  await expect(page.locator('#nlCity')).toHaveValue(/\d+/)
+  await expect(page.locator('#nlCity option:checked')).toHaveText('Cagayan de Oro City')
+  await dlg.getByRole('button', { name: 'Add subdivision or area' }).click()
+  await expect(dlg.getByRole('alert')).toHaveText('Choose the barangay the subdivision is in. If it spans two, pick the main one.')
+  await page.locator('#nlBrgy').selectOption({ label: 'Balulang' })
+  await page.locator('#nlPhases').fill('x'.repeat(31))
+  await dlg.getByRole('button', { name: 'Add subdivision or area' }).click()
+  await expect(dlg.getByRole('alert')).toHaveText('Keep each phase or tower name under 30 characters.')
+  await page.getByLabel(/Area outside subdivisions/).check()
+  await expect(page.locator('#nlBrgy')).toBeDisabled()
+  await expect(page.locator('#nlBrgy option:checked')).toHaveText('Picked on each listing')
+  // Changing the city lists that city's barangays.
+  await page.getByLabel(/Subdivision or project/).check()
+  await page.locator('#nlCity').selectOption({ label: 'Cebu City' })
+  await expect(page.locator('#nlBrgy option:checked')).toHaveText('Choose a barangay')
+  await expect(page.locator('#nlBrgy option', { hasText: 'Lahug (Pob.)' })).toHaveCount(1)
   await dlg.getByRole('button', { name: 'Cancel' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
@@ -156,32 +182,64 @@ test('loading shows skeletons; a failed load shows the banner and Try again repe
 test('phone layout: stacked rows with the deal word, no sideways scroll', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/settings')
-  await expect(row(page, 'Centrio').locator('.s-n')).toHaveText('11 deals')
+  await expect(row(page, 'Centrio').locator('.s-n').first()).toHaveText('11 deals')
+  await expect(row(page, 'Centrio').locator('.s-n').nth(1)).toHaveText('0 listings')
+  await expect(row(page, 'Xavier Estates').locator('.s-brgy')).toHaveText('Balulang · 5 phases')
   await expect(page.locator('thead')).toBeHidden()
   await expectNoSidewaysScroll(page)
   await page.goto('/settings?tab=types')
   await expect(row(page, 'Office unit').locator('.s-n')).toHaveText('1 deal')
   await expectNoSidewaysScroll(page)
+  await page.goto('/settings?tab=cities')
+  await expect(row(page, 'Cagayan de Oro City').locator('.s-n').first()).toHaveText('80 barangays')
+  await expectNoSidewaysScroll(page)
+})
+
+test('the type dialog icon follows the category and form until picked (SET-011)', async ({ page }) => {
+  await page.goto('/settings?tab=types')
+  await page.getByRole('button', { name: '+ Add property type' }).click()
+  const dlg = page.getByRole('dialog', { name: 'Add a property type' })
+  await expect(dlg.getByRole('radio', { name: 'Lot', exact: true })).toBeChecked()
+  await dlg.getByLabel('Commercial').check()
+  await dlg.getByLabel(/A building/).check()
+  await expect(dlg.getByRole('radio', { name: 'Office building' })).toBeChecked()
+  await dlg.locator('.icongrid label[title="Store"]').click()
+  await dlg.getByLabel(/A unit/).check()
+  await expect(dlg.getByRole('radio', { name: 'Store' })).toBeChecked() // picked by hand: stays
+  await expect(dlg.locator('.icongrid input')).toHaveCount(16)
+})
+
+test('cities tab: PSGC head, the in-forms cities with counts and switches (part 06f §7)', async ({ page }) => {
+  await page.goto('/settings?tab=cities')
+  await expect(page.getByText('Cities and barangays come from the official PSGC list of the Philippine Statistics Authority.')).toBeVisible()
+  const cdo = row(page, 'Cagayan de Oro City')
+  await expect(cdo.locator('.s-kind')).toHaveText('Northern Mindanao')
+  await expect(cdo.getByRole('button', { name: 'Show Cagayan de Oro City in forms' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(cdo.getByRole('button', { name: 'Use Cagayan de Oro City for comps' })).toHaveText('On')
+  await expect(row(page, 'Cebu City').getByRole('button', { name: 'Use Cebu City for comps' })).toHaveText('Off')
+  // SET-012: the last comps city cannot go off (checked before any request).
+  await cdo.getByRole('button', { name: 'Use Cagayan de Oro City for comps' }).click()
+  await expect(page.locator('.err:not([hidden])')).toHaveText('At least one city has to stay on for comps.')
 })
 
 test.describe('writes', { tag: '@write' }, () => {
   test.describe.configure({ mode: 'serial' })
 
-  test('rename moves every deal and reports it in one toast (SET-003)', async ({ page }) => {
+  test('rename changes one row: every deal shows the new name (SET-001)', async ({ page }) => {
     await page.goto('/settings')
     await row(page, 'Xavier Estates').click()
     const dlg = page.getByRole('dialog', { name: 'Edit Xavier Estates' })
     await expect(dlg.locator('.hint').first()).toHaveText('Renaming also updates its 28 closed deals.')
     await page.locator('#nlName').fill('Xavier Estates Ph 1')
     await dlg.getByRole('button', { name: 'Save changes' }).click()
-    await expect(toast(page)).toHaveText('28 deals moved to Xavier Estates Ph 1')
+    await expect(toast(page)).toHaveText('Xavier Estates renamed to Xavier Estates Ph 1')
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    await expect(row(page, 'Xavier Estates Ph 1').locator('.s-n')).toHaveText('28 deals')
+    await expect(row(page, 'Xavier Estates Ph 1').locator('.s-n').first()).toHaveText(/^28( deals)?$/)
     // Back again, so the other suites see the sample names.
     await row(page, 'Xavier Estates Ph 1').click()
     await page.locator('#nlName').fill('Xavier Estates')
     await page.getByRole('dialog').getByRole('button', { name: 'Save changes' }).click()
-    await expect(toast(page)).toHaveText('28 deals moved to Xavier Estates')
+    await expect(toast(page)).toHaveText('Xavier Estates Ph 1 renamed to Xavier Estates')
   })
 
   test('hide and show from the row menu (SET-004)', async ({ page }) => {
@@ -191,7 +249,7 @@ test.describe('writes', { tag: '@write' }, () => {
     await expect(toast(page)).toHaveText('Beach lot hidden from the add form')
     await expect(row(page, 'Beach lot').locator('.pill')).toHaveText('Hidden')
     await expect(row(page, 'Beach lot')).toHaveClass(/low/)
-    await expect(row(page, 'Beach lot').locator('.s-n')).toHaveText(/^2( deals)?$/) // its deals still count
+    await expect(row(page, 'Beach lot').locator('.s-n').first()).toHaveText(/^2( deals)?$/) // its deals still count
     await page.getByRole('button', { name: 'More actions for Beach lot' }).click()
     await page.getByRole('menuitem', { name: 'Show in the add form' }).click()
     await expect(toast(page)).toHaveText('Beach lot shown in the add form')
@@ -208,8 +266,10 @@ test.describe('writes', { tag: '@write' }, () => {
     await expect(toast(page)).toHaveText('E2E Test Place added')
     const r = row(page, 'E2E Test Place')
     await expect(r.locator('.s-kind')).toHaveText('Area')
-    await expect(r.locator('.s-pin')).toHaveText('8.47123, 124.65123')
+    await expect(r.locator('.s-city')).toHaveText('Cagayan de Oro City')
+    await expect(r.locator('.s-brgy')).toHaveText('Picked on each listing')
     await r.click()
+    await expect(page.locator('#nlPin')).toHaveValue('8.47123, 124.65123')
     await expect(page.getByRole('dialog').locator('.hint').first()).toHaveText('No closed deals use it yet.')
     await page.locator('#nlName').fill('E2E Renamed Place')
     await page.getByRole('dialog').getByRole('button', { name: 'Save changes' }).click()
@@ -221,6 +281,44 @@ test.describe('writes', { tag: '@write' }, () => {
     await confirm.getByRole('button', { name: 'Delete' }).click()
     await expect(toast(page)).toHaveText('E2E Renamed Place deleted')
     await expect(row(page, 'E2E Renamed Place')).toHaveCount(0)
+  })
+
+  test('phases: rename one, remove one, add more, in the place dialog (SET-009, part 06f §5.1)', async ({ page }) => {
+    await page.goto('/settings')
+    await row(page, 'Pueblo de Oro').click()
+    const dlg = page.getByRole('dialog', { name: 'Edit Pueblo de Oro' })
+    await dlg.getByRole('textbox', { name: 'Phase or tower name, Phase 1' }).fill('Phase 1A')
+    await dlg.getByRole('button', { name: 'Remove Phase 3' }).click()
+    await expect(dlg.getByRole('button', { name: 'Remove Phase 3' })).toHaveCount(0)
+    await page.locator('#nlPhases').fill('Phase 4\nphase 4')
+    await dlg.getByRole('button', { name: 'Save changes' }).click()
+    await expect(toast(page)).toHaveText('Pueblo de Oro updated')
+    await row(page, 'Pueblo de Oro').click()
+    const again = page.getByRole('dialog', { name: 'Edit Pueblo de Oro' })
+    await expect(again.locator('.phrow input')).toHaveCount(3)
+    expect(await again.locator('.phrow input').evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value))).toEqual(['Phase 1A', 'Phase 2', 'Phase 4'])
+    // Put it back: rename, remove Phase 4, re-add Phase 3.
+    await again.getByRole('textbox', { name: 'Phase or tower name, Phase 1A' }).fill('Phase 1')
+    await again.getByRole('button', { name: 'Remove Phase 4' }).click()
+    await page.locator('#nlPhases').fill('Phase 3')
+    await again.getByRole('button', { name: 'Save changes' }).click()
+    await expect(toast(page)).toHaveText('Pueblo de Oro updated')
+  })
+
+  test('add a city from the PSGC list, then hide it again (SET-017)', async ({ page }) => {
+    await page.goto('/settings?tab=cities')
+    await page.locator('#citySearch').fill('Gingoog')
+    await page.getByRole('option', { name: /^Gingoog City/ }).click()
+    await expect(toast(page)).toHaveText('Gingoog City shown in forms')
+    const r = row(page, 'Gingoog City')
+    await expect(r.getByRole('button', { name: 'Show Gingoog City in forms' })).toHaveText('Shown')
+    await expect(r.getByRole('button', { name: 'Use Gingoog City for comps' })).toHaveText('Off')
+    await expect(page.getByRole('tab', { name: /Cities/ }).locator('.cnt')).toHaveText('4')
+    await r.getByRole('button', { name: 'Use Gingoog City for comps' }).click()
+    await expect(toast(page)).toHaveText('Gingoog City is now used for comps')
+    await r.getByRole('button', { name: 'Show Gingoog City in forms' }).click()
+    await expect(toast(page)).toHaveText('Gingoog City hidden from forms')
+    await expect(row(page, 'Gingoog City')).toHaveCount(0)
   })
 
   test('a save that fails shows the generic message in the dialog, which stays open', async ({ page }) => {

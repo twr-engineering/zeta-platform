@@ -38,7 +38,7 @@ describe('deal validation, one case per row of §8.6.3 (R4, ADD-002)', () => {
   it('passes a valid deal', () => expect(run({})).toBeNull())
   const rows: [string, DealInput, Partial<CheckCtx>, string, string][] = [
     ['1 pin does not parse', { pin: 'abc' }, {}, 'pin', DEAL_COPY.pinParse],
-    ['2 pin outside CDO', { pin: '124.662, 8.4893' }, {}, 'pin', DEAL_COPY.pinOut],
+    ['2 pin outside the Philippines', { pin: '124.662, 8.4893' }, {}, 'pin', DEAL_COPY.pinOut],
     ['3 no location', {}, { kind: null }, 'locationId', 'Choose the subdivision or area.'],
     ['4 condo details', { details: ' ' }, { type: CONDO }, 'details', 'Enter the property details, such as the tower and unit number.'],
     ['4 other details', { details: '' }, {}, 'details', DEAL_COPY.detailsOther],
