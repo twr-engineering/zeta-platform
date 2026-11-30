@@ -71,7 +71,9 @@ export const CompsDeals: CollectionConfig = {
     select('fin', ['Cash', 'Bank loan', 'Pag-IBIG', 'In-house or developer financing', 'Other']),
     { name: 'asking', type: 'number', min: 1 },
     { name: 'dom', type: 'number', min: 0, max: 3650 },
-    // Copied from the listing for deals made from one (v2 02 §7; Listings come in L1).
+    // Set when the deal came from a Zeta listing; unique among live deals (v2 02 §7, DATA-006).
+    { name: 'listing', type: 'relationship', relationTo: 'comps-listings', index: true },
+    // Copied from the listing for deals made from one (v2 02 §7).
     { name: 'phase', type: 'relationship', relationTo: 'comps-phases' },
     // Why a deal is in the trash: deleted by hand, or its listing was reopened (v2 02 §1).
     select('deletedReason', ['deleted', 'reopened']),

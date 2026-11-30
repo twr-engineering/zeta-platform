@@ -14,6 +14,7 @@ import * as migration_20261125_070920_crm_sync_cursor from './20261125_070920_cr
 import * as migration_20261129_084737_comps_v2_settings from './20261129_084737_comps_v2_settings';
 import * as migration_20261129_180117_comps_v2_deals from './20261129_180117_comps_v2_deals';
 import * as migration_20261129_180118_comps_v2_deals_bare from './20261129_180118_comps_v2_deals_bare';
+import * as migration_20261130_173307_comps_v2_listings from './20261130_173307_comps_v2_listings';
 
 export const migrations = [
   {
@@ -95,5 +96,10 @@ export const migrations = [
     up: migration_20261129_180118_comps_v2_deals_bare.up,
     down: migration_20261129_180118_comps_v2_deals_bare.down,
     name: '20261129_180118_comps_v2_deals_bare',
+  },
+  {
+    up: migration_20261130_173307_comps_v2_listings.up,
+    down: migration_20261130_173307_comps_v2_listings.down,
+    name: '20261130_173307_comps_v2_listings'
   },
 ];
