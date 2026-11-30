@@ -28,7 +28,13 @@ import { Users } from './collections/Users'
 import { CompsBarangays } from './collections/comps/CompsBarangays'
 import { CompsCities } from './collections/comps/CompsCities'
 import { CompsDeals } from './collections/comps/CompsDeals'
+import { CompsListingDocuments } from './collections/comps/CompsListingDocuments'
+import { CompsListingHistory } from './collections/comps/CompsListingHistory'
+import { CompsListingPeriods } from './collections/comps/CompsListingPeriods'
+import { CompsListingPhotos } from './collections/comps/CompsListingPhotos'
+import { CompsListings } from './collections/comps/CompsListings'
 import { CompsLocations } from './collections/comps/CompsLocations'
+import { CompsUploads } from './collections/comps/CompsUploads'
 import { CompsPhases } from './collections/comps/CompsPhases'
 import { CompsPropertyTypes } from './collections/comps/CompsPropertyTypes'
 import { anyone, isAdmin, isStaff } from './access'
@@ -85,6 +91,12 @@ export function createConfig(options: CreateConfigOptions = {}): Promise<import(
       CompsPhases,
       CompsPropertyTypes,
       CompsDeals,
+      CompsListings,
+      CompsListingPeriods,
+      CompsListingHistory,
+      CompsListingPhotos,
+      CompsListingDocuments,
+      CompsUploads,
     ],
     globals: [SiteSettings, CalculatorDefaults, CrmState],
     /**

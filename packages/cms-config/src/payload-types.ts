@@ -87,6 +87,12 @@ export interface Config {
     'comps-phases': CompsPhase;
     'comps-property-types': CompsPropertyType;
     'comps-deals': CompsDeal;
+    'comps-listings': CompsListing;
+    'comps-listing-periods': CompsListingPeriod;
+    'comps-listing-history': CompsListingHistory;
+    'comps-listing-photos': CompsListingPhoto;
+    'comps-listing-documents': CompsListingDocument;
+    'comps-uploads': CompsUpload;
     redirects: Redirect;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
@@ -116,6 +122,12 @@ export interface Config {
     'comps-phases': CompsPhasesSelect<false> | CompsPhasesSelect<true>;
     'comps-property-types': CompsPropertyTypesSelect<false> | CompsPropertyTypesSelect<true>;
     'comps-deals': CompsDealsSelect<false> | CompsDealsSelect<true>;
+    'comps-listings': CompsListingsSelect<false> | CompsListingsSelect<true>;
+    'comps-listing-periods': CompsListingPeriodsSelect<false> | CompsListingPeriodsSelect<true>;
+    'comps-listing-history': CompsListingHistorySelect<false> | CompsListingHistorySelect<true>;
+    'comps-listing-photos': CompsListingPhotosSelect<false> | CompsListingPhotosSelect<true>;
+    'comps-listing-documents': CompsListingDocumentsSelect<false> | CompsListingDocumentsSelect<true>;
+    'comps-uploads': CompsUploadsSelect<false> | CompsUploadsSelect<true>;
     redirects: RedirectsSelect<false> | RedirectsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
@@ -1448,6 +1460,7 @@ export interface CompsDeal {
   fin?: ('Cash' | 'Bank loan' | 'Pag-IBIG' | 'In-house or developer financing' | 'Other') | null;
   asking?: number | null;
   dom?: number | null;
+  listing?: (number | null) | CompsListing;
   phase?: (number | null) | CompsPhase;
   deletedReason?: ('deleted' | 'reopened') | null;
   version: number;
@@ -1458,6 +1471,192 @@ export interface CompsDeal {
   updatedAt: string;
   createdAt: string;
   deletedAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comps-listings".
+ */
+export interface CompsListing {
+  id: number;
+  code?: string | null;
+  mode: 'Sale' | 'Rent';
+  status: 'Draft' | 'Active' | 'Reserved' | 'Closed' | 'Off';
+  place: number | CompsLocation;
+  barangay?: (number | null) | CompsBarangay;
+  phase?: (number | null) | CompsPhase;
+  propertyDetails?: string | null;
+  propertyKey?: string | null;
+  propertyType: number | CompsPropertyType;
+  lat?: number | null;
+  lng?: number | null;
+  area?: number | null;
+  lotArea?: number | null;
+  frontage?: number | null;
+  corner: boolean;
+  ridgeView: boolean;
+  terrain?: ('Flat' | 'Sloped' | 'Irregular') | null;
+  beds?: number | null;
+  baths?: number | null;
+  parking?: number | null;
+  parkingIncluded?: ('Included' | 'Separate') | null;
+  storeys?: number | null;
+  floorLevel?: number | null;
+  yearBuilt?: number | null;
+  condition?: string | null;
+  furnishing?: string | null;
+  title?: string | null;
+  description?: string | null;
+  videoUrl?: string | null;
+  tourUrl?: string | null;
+  price?: number | null;
+  priceHidden: boolean;
+  prevPrice?: number | null;
+  priceChangedOn?: string | null;
+  dateListed?: string | null;
+  dateListedByHand: boolean;
+  createdOn?: string | null;
+  reservedOn?: string | null;
+  closedPrice?: number | null;
+  closedOn?: string | null;
+  paymentMode?: ('Cash' | 'Bank loan' | 'Pag-IBIG' | 'In-house or developer financing' | 'Other') | null;
+  priceProof?: ('Deed of sale' | 'Broker confirmation' | 'Other') | null;
+  offReason?: ('Withdrawn by seller' | 'Agreement expired' | 'Sold or leased by others' | 'Other') | null;
+  offOn?: string | null;
+  offNote?: string | null;
+  compsDealRemoved: boolean;
+  agreementType?: ('Exclusive' | 'Non-exclusive') | null;
+  agreementSignedOn?: string | null;
+  agreementEndsOn?: string | null;
+  commissionType?: ('Rate' | 'Fixed') | null;
+  commissionValue?: number | null;
+  sellerName?: string | null;
+  sellerPhone?: string | null;
+  sellerPhoneCountry?:
+    | ('PH' | 'US' | 'CA' | 'AU' | 'NZ' | 'GB' | 'SG' | 'HK' | 'JP' | 'KR' | 'AE' | 'SA' | 'QA' | 'KW' | 'IT' | 'DE')
+    | null;
+  sellerEmail?: string | null;
+  sellerSocialPlatform?: ('Facebook' | 'Instagram' | 'TikTok' | 'LinkedIn' | 'X' | 'Other') | null;
+  sellerSocialUrl?: string | null;
+  sellerSocialUser?: string | null;
+  teamNotes?: string | null;
+  searchText?: string | null;
+  version: number;
+  createdBy?: (number | null) | User;
+  editedBy?: (number | null) | User;
+  editedAt?: string | null;
+  deletedBy?: (number | null) | User;
+  updatedAt: string;
+  createdAt: string;
+  deletedAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comps-listing-periods".
+ */
+export interface CompsListingPeriod {
+  id: number;
+  listing: number | CompsListing;
+  startedOn: string;
+  endedOn?: string | null;
+  endReason?: ('sold' | 'leased' | 'off_market') | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comps-listing-history".
+ */
+export interface CompsListingHistory {
+  id: number;
+  listing: number | CompsListing;
+  enteredOn?: string | null;
+  kind: 'created' | 'status' | 'price' | 'price_hidden' | 'date_listed' | 'files' | 'deal';
+  text: string;
+  txid?: number | null;
+  createdBy?: (number | null) | User;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comps-listing-photos".
+ */
+export interface CompsListingPhoto {
+  id: number;
+  listing: number | CompsListing;
+  position: number;
+  storageKey: string;
+  variants?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  width: number;
+  height: number;
+  bytes: number;
+  contentType: 'image/jpeg' | 'image/png' | 'image/webp' | 'image/heic';
+  originalName: string;
+  createdBy?: (number | null) | User;
+  editedBy?: (number | null) | User;
+  editedAt?: string | null;
+  deletedBy?: (number | null) | User;
+  updatedAt: string;
+  createdAt: string;
+  deletedAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comps-listing-documents".
+ */
+export interface CompsListingDocument {
+  id: number;
+  listing: number | CompsListing;
+  slot: 'agreement' | 'title' | 'taxdec' | 'plan' | 'other';
+  fileName: string;
+  bytes: number;
+  detectedType: string;
+  storageKey: string;
+  uploadedOn?: string | null;
+  createdBy?: (number | null) | User;
+  editedBy?: (number | null) | User;
+  editedAt?: string | null;
+  deletedBy?: (number | null) | User;
+  updatedAt: string;
+  createdAt: string;
+  deletedAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comps-uploads".
+ */
+export interface CompsUpload {
+  id: number;
+  kind: 'photo' | 'document';
+  fileName: string;
+  bytes?: number | null;
+  contentType?: string | null;
+  pendingKey: string;
+  status: 'pending' | 'confirmed' | 'claimed';
+  width?: number | null;
+  height?: number | null;
+  variants?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  detectedType?: string | null;
+  expiresAt?: string | null;
+  createdBy?: (number | null) | User;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1694,6 +1893,30 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'comps-deals';
         value: number | CompsDeal;
+      } | null)
+    | ({
+        relationTo: 'comps-listings';
+        value: number | CompsListing;
+      } | null)
+    | ({
+        relationTo: 'comps-listing-periods';
+        value: number | CompsListingPeriod;
+      } | null)
+    | ({
+        relationTo: 'comps-listing-history';
+        value: number | CompsListingHistory;
+      } | null)
+    | ({
+        relationTo: 'comps-listing-photos';
+        value: number | CompsListingPhoto;
+      } | null)
+    | ({
+        relationTo: 'comps-listing-documents';
+        value: number | CompsListingDocument;
+      } | null)
+    | ({
+        relationTo: 'comps-uploads';
+        value: number | CompsUpload;
       } | null)
     | ({
         relationTo: 'redirects';
@@ -2566,6 +2789,7 @@ export interface CompsDealsSelect<T extends boolean = true> {
   fin?: T;
   asking?: T;
   dom?: T;
+  listing?: T;
   phase?: T;
   deletedReason?: T;
   version?: T;
@@ -2576,6 +2800,168 @@ export interface CompsDealsSelect<T extends boolean = true> {
   updatedAt?: T;
   createdAt?: T;
   deletedAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comps-listings_select".
+ */
+export interface CompsListingsSelect<T extends boolean = true> {
+  code?: T;
+  mode?: T;
+  status?: T;
+  place?: T;
+  barangay?: T;
+  phase?: T;
+  propertyDetails?: T;
+  propertyKey?: T;
+  propertyType?: T;
+  lat?: T;
+  lng?: T;
+  area?: T;
+  lotArea?: T;
+  frontage?: T;
+  corner?: T;
+  ridgeView?: T;
+  terrain?: T;
+  beds?: T;
+  baths?: T;
+  parking?: T;
+  parkingIncluded?: T;
+  storeys?: T;
+  floorLevel?: T;
+  yearBuilt?: T;
+  condition?: T;
+  furnishing?: T;
+  title?: T;
+  description?: T;
+  videoUrl?: T;
+  tourUrl?: T;
+  price?: T;
+  priceHidden?: T;
+  prevPrice?: T;
+  priceChangedOn?: T;
+  dateListed?: T;
+  dateListedByHand?: T;
+  createdOn?: T;
+  reservedOn?: T;
+  closedPrice?: T;
+  closedOn?: T;
+  paymentMode?: T;
+  priceProof?: T;
+  offReason?: T;
+  offOn?: T;
+  offNote?: T;
+  compsDealRemoved?: T;
+  agreementType?: T;
+  agreementSignedOn?: T;
+  agreementEndsOn?: T;
+  commissionType?: T;
+  commissionValue?: T;
+  sellerName?: T;
+  sellerPhone?: T;
+  sellerPhoneCountry?: T;
+  sellerEmail?: T;
+  sellerSocialPlatform?: T;
+  sellerSocialUrl?: T;
+  sellerSocialUser?: T;
+  teamNotes?: T;
+  searchText?: T;
+  version?: T;
+  createdBy?: T;
+  editedBy?: T;
+  editedAt?: T;
+  deletedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  deletedAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comps-listing-periods_select".
+ */
+export interface CompsListingPeriodsSelect<T extends boolean = true> {
+  listing?: T;
+  startedOn?: T;
+  endedOn?: T;
+  endReason?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comps-listing-history_select".
+ */
+export interface CompsListingHistorySelect<T extends boolean = true> {
+  listing?: T;
+  enteredOn?: T;
+  kind?: T;
+  text?: T;
+  txid?: T;
+  createdBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comps-listing-photos_select".
+ */
+export interface CompsListingPhotosSelect<T extends boolean = true> {
+  listing?: T;
+  position?: T;
+  storageKey?: T;
+  variants?: T;
+  width?: T;
+  height?: T;
+  bytes?: T;
+  contentType?: T;
+  originalName?: T;
+  createdBy?: T;
+  editedBy?: T;
+  editedAt?: T;
+  deletedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  deletedAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comps-listing-documents_select".
+ */
+export interface CompsListingDocumentsSelect<T extends boolean = true> {
+  listing?: T;
+  slot?: T;
+  fileName?: T;
+  bytes?: T;
+  detectedType?: T;
+  storageKey?: T;
+  uploadedOn?: T;
+  createdBy?: T;
+  editedBy?: T;
+  editedAt?: T;
+  deletedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  deletedAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comps-uploads_select".
+ */
+export interface CompsUploadsSelect<T extends boolean = true> {
+  kind?: T;
+  fileName?: T;
+  bytes?: T;
+  contentType?: T;
+  pendingKey?: T;
+  status?: T;
+  width?: T;
+  height?: T;
+  variants?: T;
+  detectedType?: T;
+  expiresAt?: T;
+  createdBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
