@@ -27,6 +27,14 @@ const pagePoint = (page: Page, lat: number, lng: number, sel = '#dealMap') =>
     { lat, lng },
   )
 const zoom = (page: Page, sel = '#dealMap') => page.locator(sel).evaluate((el) => (el as HTMLElement & { __map: { getZoom: () => number } }).__map.getZoom())
+/** A page point on the deals map at least 40 px from every deal dot and clear of the buttons. */
+async function emptySpot(page: Page) {
+  const box = (await page.locator('#dealMap').boundingBox())!
+  const pts = await Promise.all((await deals(page)).map((d) => pagePoint(page, d.lat, d.lng)))
+  for (let y = box.y + 80; y < box.y + box.height - 80; y += 20)
+    for (let x = box.x + 80; x < box.x + box.width - 80; x += 20) if (pts.every((q) => Math.hypot(q.x - x, q.y - y) > 40)) return { x, y }
+  throw new Error('no empty spot')
+}
 const deals = async (page: Page): Promise<Deal[]> => (await (await page.request.get('/api/deals')).json()).deals
 
 test('one marker per visible deal; type colors or price shades, with the legend (MAP-001, MAP-009)', async ({ page }) => {
@@ -128,18 +136,111 @@ test('"+ Add a deal here" starts a deal at the pin, asking first when a draft ha
   await expect(page.locator('#aLocHint')).toHaveText('suggested from the pin, change it if wrong')
 })
 
-test('wheel zoom stays off until the map is clicked or focused (MAP-006)', async ({ page }) => {
+test('the wheel zooms at once around the pointer, about 1.22 times per 100 px (MAP-002)', async ({ page }) => {
   await open(page, { width: 1280, height: 720 })
   await page.locator('#dealMap').scrollIntoViewIfNeeded()
   const z0 = await zoom(page)
   const box = (await page.locator('#dealMap').boundingBox())!
+  const y0 = await page.evaluate(() => window.scrollY)
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-  await page.mouse.wheel(0, -400)
-  await page.waitForTimeout(400)
-  expect(await zoom(page)).toBe(z0)
-  await page.locator('#dealMap').focus()
-  await page.mouse.wheel(0, -400)
+  await page.mouse.wheel(0, -100)
   await expect.poll(() => zoom(page)).toBeGreaterThan(z0)
+  expect(await zoom(page)).toBeCloseTo(z0 + Math.log2(1.22), 1)
+  // The page does not scroll under the map.
+  expect(await page.evaluate(() => window.scrollY)).toBe(y0)
+  await expect(page.locator('#mapAll')).toHaveText('Show all deals')
+})
+
+test('zoom box and keys zoom 1.6 times; arrows move 90 px; "Show all deals" fits again (MAP-003, 07 §4.1)', async ({ page }) => {
+  await open(page)
+  await expect(page.locator('#mapAll')).toHaveCount(0)
+  await expect(page.locator('#dealMap .leaflet-control-zoom')).toHaveCount(0)
+  const z0 = await zoom(page)
+  await page.getByRole('button', { name: 'Zoom in' }).click()
+  await expect.poll(() => zoom(page)).toBeCloseTo(z0 + Math.log2(1.6), 2)
+  await page.waitForTimeout(400) // Leaflet ignores key zooms during the zoom animation
+  await page.locator('#dealMap').focus()
+  await page.keyboard.press('Minus')
+  await expect.poll(() => zoom(page)).toBeCloseTo(z0, 2)
+  await page.waitForTimeout(400)
+  const before = await pagePoint(page, 8.48, 124.65)
+  await page.keyboard.press('ArrowLeft')
+  await expect.poll(async () => Math.round((await pagePoint(page, 8.48, 124.65)).x - before.x)).toBe(90)
+  await page.locator('#mapAll').click()
+  await expect(page.locator('#mapAll')).toHaveCount(0)
+  await expect(page.locator('#dealMap')).toBeFocused()
+  await expect.poll(() => zoom(page)).toBeCloseTo(z0, 2)
+  // Zoom out is disabled one level out from the fit.
+  for (let i = 0; i < 3; i++) {
+    if (await page.getByRole('button', { name: 'Zoom out' }).isEnabled()) await page.getByRole('button', { name: 'Zoom out' }).click()
+    await page.waitForTimeout(400)
+  }
+  await expect(page.getByRole('button', { name: 'Zoom out' })).toBeDisabled()
+  expect(await zoom(page)).toBeCloseTo(z0 - 1, 1)
+})
+
+test('a double click does not zoom (07 §1)', async ({ page }) => {
+  await open(page)
+  const z0 = await zoom(page)
+  const box = (await page.locator('#dealMap').boundingBox())!
+  await page.mouse.dblclick(box.x + 30, box.y + box.height - 60)
+  await page.waitForTimeout(300)
+  expect(await zoom(page)).toBe(z0)
+})
+
+test('full screen fills the window and Escape leaves it (MAP-011)', async ({ page }) => {
+  await open(page)
+  const btn = page.locator('#mapFull')
+  await expect(btn).toHaveText('Full screen')
+  await expect(btn).toHaveAttribute('aria-pressed', 'false')
+  await btn.click()
+  await expect(btn).toHaveText('Exit full screen')
+  await expect(btn).toHaveAttribute('aria-pressed', 'true')
+  const col = (await page.locator('#mapcol').boundingBox())!
+  expect(col).toMatchObject({ x: 0, y: 0, width: WIDE.width, height: WIDE.height })
+  const map = (await page.locator('#dealMap').boundingBox())!
+  expect(map.height).toBeGreaterThan(WIDE.height * 0.6)
+  await page.keyboard.press('Escape')
+  await expect(btn).toHaveText('Full screen')
+  expect((await page.locator('#mapcol').boundingBox())!.width).toBeLessThan(WIDE.width)
+})
+
+test('the map hint shows until the map is first moved on this device (MAP-012)', async ({ page }) => {
+  await open(page)
+  await page.evaluate(() => localStorage.removeItem('zetaComps.mapHint'))
+  await page.reload()
+  const hint = page.locator('#mapMoveHint')
+  await expect(hint).toHaveText('Drag the map to move around. Scroll, pinch or use + and − to zoom.')
+  const p = await emptySpot(page)
+  await page.mouse.move(p.x, p.y)
+  await page.mouse.down()
+  await page.mouse.move(p.x - 80, p.y, { steps: 5 })
+  await page.mouse.up()
+  await expect(hint).toHaveCount(0)
+  // A drag never drops a pin (MAP-004).
+  await expect(page.locator('#pinCard')).toHaveCount(0)
+  await page.reload()
+  await expect(page.locator('#listCount')).toHaveText(/closed deal/)
+  await expect(hint).toHaveCount(0)
+})
+
+test('the pick map sets the pin on click and follows a typed pin; it does not zoom or drag (MAP-015)', async ({ page }) => {
+  await page.setViewportSize(WIDE)
+  await page.goto('/deals/new')
+  const pm = page.getByTestId('pinmap')
+  await expect(pm.locator('.leaflet-tile-pane')).toBeAttached()
+  const z0 = await zoom(page, '[data-testid="pinmap"]')
+  const box = (await pm.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.wheel(0, -300)
+  await page.waitForTimeout(300)
+  expect(await zoom(page, '[data-testid="pinmap"]')).toBe(z0)
+  await pm.click({ position: { x: Math.round(box.width / 2), y: Math.round(box.height / 2) } })
+  await expect(page.locator('#aPin')).toHaveValue(/^\d+\.\d{5}, \d+\.\d{5}$/)
+  await expect(pm.locator('.lzoom')).toHaveCount(0)
+  await page.locator('#aPin').fill('8.40000, 124.50000')
+  await page.locator('#aPin').blur()
+  await expect(pm).toHaveAttribute('data-pin', '8.4,124.5')
 })
 
 test('attribution is visible on the deals map and the pin map (MAP-007)', async ({ page }) => {
@@ -171,4 +272,29 @@ test('no deals to show: place labels and the map message (§9.2.6)', async ({ pa
   })
   await page.goto('/deals')
   await expect(page.locator('.mapmsg')).toHaveText('No closed deals yet. Click the map to add one.')
+})
+
+test.describe('touch', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
+  test('one finger over the map shows the two-finger note; the map does not move (MAP-023)', async ({ page }) => {
+    test.skip(!/chromium/.test(test.info().project.name), 'synthetic touch events: Chromium')
+    await page.goto('/deals')
+    await expect(page.locator('#dealMap')).toHaveAttribute('data-markers', /\d+/)
+    await expect(page.locator('#mapMoveHint')).toHaveText('Use two fingers to move the map. Pinch or use + and − to zoom.')
+    const at = async () => page.locator('#dealMap').evaluate((el) => JSON.stringify((el as HTMLElement & { __map: { getCenter: () => unknown } }).__map.getCenter()))
+    const c0 = await at()
+    await page.locator('#dealMap').evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      const t = (y: number) => new Touch({ identifier: 1, target: el, clientX: r.left + r.width / 2, clientY: r.top + y })
+      el.dispatchEvent(new TouchEvent('touchstart', { touches: [t(100)], bubbles: true, cancelable: true }))
+      el.dispatchEvent(new TouchEvent('touchmove', { touches: [t(60)], bubbles: true, cancelable: true }))
+    })
+    await expect(page.locator('#dealMap .mapnote')).toHaveClass(/on/)
+    await expect(page.locator('#dealMap .mapnote')).toHaveText('Use two fingers to move the map.')
+    expect(await at()).toBe(c0)
+    await expect(page.locator('#dealMap .mapnote')).not.toHaveClass(/on/, { timeout: 3000 })
+    expect(await page.locator('#dealMap').evaluate((el) => getComputedStyle(el).touchAction)).toBe('pan-y')
+    await page.locator('#mapFull').click()
+    expect(await page.locator('#dealMap').evaluate((el) => getComputedStyle(el).touchAction)).toBe('none')
+  })
 })
