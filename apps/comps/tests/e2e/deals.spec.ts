@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from './fixtures'
 
-import { expectNoSidewaysScroll } from './helpers'
+import { expectNoSidewaysScroll, pickPlace, setDate } from './helpers'
 import { ADMIN_STATE } from './users'
 
 // Add and edit a deal (app PRD §7.4, ADD-001..013) on the Appendix D set (global setup reseeds).
@@ -46,7 +46,7 @@ test('Townhouse shows and hides the right fields (ADD-001)', async ({ page }) =>
   await page.locator('#aType').selectOption({ label: 'Residential lot' })
   await expect(page.locator('#aAreaL')).toHaveText('Lot area (sqm)')
   await expect(page.locator('#aFrontL')).toHaveText('Frontage (m), optional')
-  await page.locator('#aLoc').selectOption({ label: 'Uptown main road, north stretch' })
+  await pickPlace(page, 'Uptown main road, north stretch')
   await expect(page.locator('#aFrontL')).toHaveText('Frontage (m)')
   await expect(page.locator('#aBLL')).toHaveText('Property details, optional')
   await expect(page.locator('#aBL')).toHaveAttribute('placeholder', 'Street or landmark, such as corner of Tiano and Hayes')
@@ -55,7 +55,7 @@ test('Townhouse shows and hides the right fields (ADD-001)', async ({ page }) =>
 
 test('placeholders read as examples on the add form and both Settings dialogs (R15, ADD-007)', async ({ page }) => {
   const allowed = [
-    'Optional', 'Search block and lot, code or place', 'ZTP777 or a listing link', 'Block and lot, such as B22 L27', 'Unit number, such as Tower 2, 14B',
+    'Optional', 'Search block and lot, code or place', 'Type a name to search', 'ZTP777 or a listing link', 'Block and lot, such as B22 L27', 'Unit number, such as Tower 2, 14B',
     'Street or landmark, such as corner of Tiano and Hayes', 'Anything that helps the team compare, such as beside the clubhouse or road widening planned',
     // v2 part 09 Settings: the phases box.
     'One per line, such as Phase 1A',
@@ -92,7 +92,7 @@ test('the location is suggested from the pin in three distance bands (ADD-008)',
   await openNew(page)
   const hint = page.locator('#aLocHint')
   await page.locator('#aPin').fill('8.4515, 124.6265')
-  await expect(page.locator('#aLoc option:checked')).toHaveText('Pueblo de Oro')
+  await expect(page.locator('#aLoc')).toHaveValue('Pueblo de Oro')
   await expect(hint).toHaveText('nearest saved place is 0.8 km away, check it is right, or add a new one at the end of the list')
   await expect(hint).toHaveClass(/warn/)
   await page.locator('#aPin').fill('8.462, 124.629')
@@ -102,10 +102,10 @@ test('the location is suggested from the pin in three distance bands (ADD-008)',
   await expect(page.locator('#aLoc')).toHaveValue('')
   await expect(hint).toHaveText('no saved place near the pin, choose one, or add a new one at the end of the list')
   // Picking by hand clears the hint and stops suggestions for this draft.
-  await page.locator('#aLoc').selectOption({ label: 'Centrio' })
+  await pickPlace(page, 'Centrio')
   await expect(hint).toHaveText('')
   await page.locator('#aPin').fill('8.462, 124.629')
-  await expect(page.locator('#aLoc option:checked')).toHaveText('Centrio')
+  await expect(page.locator('#aLoc')).toHaveValue('Centrio')
 })
 
 test('the preview warns in red over 35% off a middle of 5 or more, on phones too (ADD-005)', async ({ page, request }) => {
@@ -118,7 +118,7 @@ test('the preview warns in red over 35% off a middle of 5 or more, on phones too
   for (const size of [{ width: 1280, height: 720 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(size)
     await openNew(page)
-    await page.locator('#aLoc').selectOption({ label: 'Xavier Estates' })
+    await pickPlace(page, 'Xavier Estates')
     await page.locator('#aArea').fill('100')
     await page.locator('#aPrice').fill(String(Math.round(med * 1.4 * 100)))
     const note = page.locator('#aPreview .note')
@@ -137,7 +137,7 @@ type Row = { name: string; selects?: [string, string][]; fills?: [string, string
 const ROWS: Row[] = [
   { name: '1 pin does not parse', fills: [['aPin', 'abc']], field: 'aPin', message: 'Enter the pin as latitude, longitude, for example 8.48930, 124.66200, or click the map.' },
   { name: '2 pin outside the Philippines', fills: [['aPin', '124.662, 8.4893']], field: 'aPin', message: 'That pin is outside the Philippines. Check that latitude comes first and longitude second.' },
-  { name: '3 no location', selects: [['aLoc', '']], field: 'aLoc', message: 'Choose the subdivision or area.' },
+  { name: '3 no location', selects: [['aLoc', '']], fills: [['aPin', '8.75000, 124.95000']], field: 'aLoc', message: 'Choose the subdivision or area.' },
   { name: '4 condo details', selects: [['aType', 'Condo unit']], fills: [['aBL', '']], field: 'aBL', message: 'Enter the property details, such as the tower and unit number.' },
   { name: '4 lot details', fills: [['aBL', '']], field: 'aBL', message: 'Enter the property details, such as the block and lot. It is how you trace the deal back to ERP213 and spot a deal entered twice.' },
   { name: '5 area missing', fills: [['aArea', '']], field: 'aArea', message: 'Enter the lot area in sqm.' },
@@ -158,24 +158,33 @@ const ROWS: Row[] = [
   { name: '20 floor level', selects: [['aType', 'Condo unit']], fills: [['aFloor', '0']], field: 'aFloor', message: 'Check the floor level.' },
   { name: '21 bad link', fills: [['aCode', 'http://bad link']], field: 'aCode', message: 'That link does not look right. Paste the full address, or type a listing code such as ZTP777.' },
 ]
-const BASE: [string, string][] = [['aPin', '8.48930, 124.66200'], ['aBL', 'B77 L1'], ['aArea', '500'], ['aPrice', '15,000,000'], ['aDate', '2026-01-15']]
+const BASE: [string, string][] = [['aPin', '8.48930, 124.66200'], ['aBL', 'B77 L1'], ['aArea', '500'], ['aPrice', '15,000,000']]
+/** Dates the calendar does not offer (v2 CD-048): the server still checks them (the API test below). */
+const NOT_PICKABLE = new Set(['14 future date', '15 before 2000'])
 const IN_MORE = new Set(['aDom', 'aAsking', 'aYear', 'aFloor', 'aCode'])
 
-for (const r of ROWS) {
+for (const r of ROWS.filter((x) => !NOT_PICKABLE.has(x.name))) {
   test(`browser blocks row ${r.name} (R4)`, async ({ page }) => {
     lightOnly()
     await openNew(page)
     for (const [id, v] of BASE) await page.locator(`#${id}`).fill(v)
-    await page.locator('#aLoc').selectOption({ label: 'Xavier Estates' })
-    for (const [id, label] of r.selects ?? []) await page.locator(`#${id}`).selectOption(label ? { label } : '')
+    await setDate(page, '2026-01-15')
+    const loc = (r.selects ?? []).find(([id]) => id === 'aLoc')
+    if (!loc) await pickPlace(page, 'Xavier Estates')
+    else if (loc[1]) await pickPlace(page, loc[1])
+    for (const [id, label] of r.selects ?? []) if (id !== 'aLoc') await page.locator(`#${id}`).selectOption(label ? { label } : '')
     if ((r.fills ?? []).some(([id]) => IN_MORE.has(id))) await more(page)
-    for (const [id, v] of r.fills ?? []) await page.locator(`#${id}`).fill(v)
+    for (const [id, v] of r.fills ?? []) {
+      if (id === 'aDate') await setDate(page, v)
+      else await page.locator(`#${id}`).fill(v)
+    }
     await page.locator('#aSave').click()
     const field = page.locator(`#${r.field}`)
     await expect(page.locator(`#${r.field}Err`)).toHaveText(r.message)
     await expect(page.locator('.ferr')).toHaveCount(1)
-    await expect(field).toHaveAttribute('aria-invalid', 'true')
-    await expect(field).toHaveAttribute('aria-describedby', `${r.field}Err`)
+    // The calendar button marks itself invalid with data-invalid (aria-invalid is not for buttons).
+    await expect(field).toHaveAttribute(r.field === 'aDate' ? 'data-invalid' : 'aria-invalid', 'true')
+    await expect(field).toHaveAttribute('aria-describedby', new RegExp(`(^| )${r.field}Err$`))
     await expect(field).toBeFocused()
     await expect(page.locator('#aErr')).toBeHidden()
     await expect(page).toHaveURL(/\/deals\/new$/)
@@ -210,6 +219,69 @@ test('the API answers every row of §8.6.3 with 422, the same copy and the field
   expect(bad.status()).toBe(400)
   const noOrigin = await request.post('/api/deals', { data: base })
   expect(noOrigin.status()).toBe(403)
+})
+
+test('the calendar offers 1 Jan 2000 to today only (CD-048, 05 §6.3)', async ({ page }) => {
+  await openNew(page)
+  await page.locator('#aDate').click()
+  const pop = page.locator('.calpop')
+  await expect(pop.getByLabel('Year', { exact: true }).locator('option').last()).toHaveText('2000')
+  const today = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10)
+  await expect(pop.getByLabel('Year', { exact: true }).locator('option').first()).toHaveText(today.slice(0, 4))
+  await expect(pop.getByRole('button', { name: 'Next month' })).toBeDisabled()
+  const tomorrow = new Date(Date.parse(today) + 86_400_000).toISOString().slice(0, 10)
+  if (tomorrow.slice(0, 7) === today.slice(0, 7)) await expect(pop.locator(`button[data-day="${tomorrow}"]`)).toHaveAttribute('aria-disabled', 'true')
+  // Keys: Left moves a day, Enter picks, focus returns to the field.
+  await expect(pop.locator(`button[data-day="${today}"]`)).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('Enter')
+  const yesterday = new Date(Date.parse(today) - 86_400_000).toISOString().slice(0, 10)
+  await expect(page.locator('#aDate')).toHaveAttribute('data-value', yesterday)
+  await expect(page.locator('#aDate')).toBeFocused()
+  await page.locator('#aDate').click()
+  await pop.getByRole('button', { name: 'Clear' }).click()
+  await expect(page.locator('#aDate')).toHaveText('Pick a date')
+})
+
+test('peso boxes put commas in while typing and keep the cursor (04 §10.2)', async ({ page }) => {
+  await openNew(page)
+  const price = page.locator('#aPrice')
+  await price.pressSequentially('11500000')
+  await expect(price).toHaveValue('11,500,000')
+  await price.evaluate((el: HTMLInputElement) => el.setSelectionRange(3, 3))
+  await price.press('Backspace') // just after the comma: removes the 1 before it
+  await expect(price).toHaveValue('1,500,000')
+  // The cursor stays beside the same digit: typing 2 puts it back where the 1 was.
+  await price.press('2')
+  await expect(price).toHaveValue('12,500,000')
+  await price.fill('')
+  await page.evaluate(() => {
+    const el = document.getElementById('aPrice') as HTMLInputElement
+    const dt = new DataTransfer()
+    dt.setData('text', '11,500,000.75')
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))
+  })
+  await expect(price).toHaveValue('11,500,000')
+})
+
+test('the place picker searches, groups and moves with the keys (05 §6.4)', async ({ page }) => {
+  await openNew(page)
+  const box = page.locator('#aLoc')
+  await expect(box).toHaveAttribute('placeholder', 'Type a name to search')
+  await expect(page.locator('#aLoc-help')).toHaveText('Type the name, like Xavier Estates, and pick it. Not on the list? Pick "+ Add" at the bottom.')
+  await box.fill('xav')
+  const list = page.locator('#aLoc-list')
+  await expect(list.locator('.ppgroup').first()).toHaveText('Subdivisions and projects')
+  await expect(list.locator('.ppname').first()).toHaveText(/Xavier/)
+  await expect(list.locator('.ppadd')).toHaveText('+ Add “xav” as a new place')
+  await box.press('ArrowDown')
+  await box.press('ArrowUp')
+  await box.press('Enter')
+  await expect(box).toHaveValue(/Xavier/)
+  await box.fill('zzz')
+  await box.press('Escape')
+  await expect(list).toHaveCount(0)
+  await expect(box).toHaveValue(/Xavier/)
 })
 
 // ---------- leaving and drafts ----------
@@ -249,7 +321,7 @@ test('edit: filled from the deal; moving only the pin and clicking a tab asks (R
   await page.goto(`/deals/${deal.id}/edit`)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Edit closed deal')
   await expect(page.locator('#aPrice')).toHaveValue('21,500,000')
-  await expect(page.locator('#aLoc option:checked')).toHaveText('Xavier Estates')
+  await expect(page.locator('#aLoc')).toHaveValue('Xavier Estates')
   await expect(page.locator('#aDelete')).toBeVisible()
   await expect(page.locator('#aSave')).toHaveText('Save changes')
   await expect(page.locator('#aSaveMore')).toHaveCount(0)
@@ -291,17 +363,17 @@ test.describe.serial('saving', { tag: '@write' }, () => {
   test('save and add another keeps location, type and date (ADD-011), then edit keeps the created stamps (ADD-012)', async ({ page, request, baseURL }) => {
     await openNew(page)
     await page.locator('#aPin').fill('8.47800, 124.64700')
-    await page.locator('#aLoc').selectOption({ label: 'Centrio' })
+    await pickPlace(page, 'Centrio')
     await page.locator('#aType').selectOption({ label: 'Condo unit' })
     await page.locator('#aBL').fill('E2E T9 9Z')
     await page.locator('#aArea').fill('40')
     await page.locator('#aPrice').fill('4000000')
-    await page.locator('#aDate').fill('2026-10-12')
+    await setDate(page, '2026-10-12')
     await page.locator('#aSaveMore').click()
     await expect(toast(page)).toHaveText('Deal saved: Centrio, ₱100,000 per sqm')
-    await expect(page.locator('#aLoc option:checked')).toHaveText('Centrio')
+    await expect(page.locator('#aLoc')).toHaveValue('Centrio')
     await expect(page.locator('#aType option:checked')).toHaveText('Condo unit')
-    await expect(page.locator('#aDate')).toHaveValue('2026-10-12')
+    await expect(page.locator('#aDate')).toHaveAttribute('data-value', '2026-10-12')
     for (const id of ['aPin', 'aBL', 'aArea', 'aPrice']) await expect(page.locator(`#${id}`)).toHaveValue('')
     await expect(page.locator('#aPin')).toBeFocused()
 
@@ -350,11 +422,14 @@ test.describe.serial('saving', { tag: '@write' }, () => {
     await page.locator('#aPin').fill('8.45000, 124.70000')
     await page.locator('#aBL').fill('B1 L2')
     await page.locator('#aArea').fill('250')
-    await page.locator('#aLoc').selectOption('__new')
+    // v2 05 §6.4: a typed name that matches nothing offers "+ Add “{typed}” as a new place".
+    await page.locator('#aLoc').fill('Test Place')
+    await expect(page.locator('#aLoc-list .ppnone')).toHaveText('No subdivision or area matches “Test Place”.')
+    await page.getByRole('option', { name: '+ Add “Test Place” as a new place' }).click()
     const dlg = page.getByRole('dialog', { name: 'Add a subdivision or area' })
     await expect(dlg).toContainText('The map center is set to your pin. Move it to the middle of the subdivision or area if you can.')
     await expect(page.locator('#nlPin')).toHaveValue('8.45000, 124.70000')
-    await page.locator('#nlName').fill('Test Place')
+    await expect(page.locator('#nlName')).toHaveValue('Test Place')
     // v2: the nearest place's city is picked; a Subdivision needs its barangay (SET-007).
     await expect(page.locator('#nlCity option:checked')).toHaveText('Cagayan de Oro City')
     await dlg.getByRole('button', { name: 'Add subdivision or area' }).click()
@@ -362,7 +437,7 @@ test.describe.serial('saving', { tag: '@write' }, () => {
     await page.locator('#nlBrgy').selectOption({ label: 'Carmen' })
     await dlg.getByRole('button', { name: 'Add subdivision or area' }).click()
     await expect(dlg).toBeHidden()
-    await expect(page.locator('#aLoc option:checked')).toHaveText('Test Place')
+    await expect(page.locator('#aLoc')).toHaveValue('Test Place')
     await expect(page.locator('#aLocHint')).toHaveText('just added')
     await expect(page.locator('#aLoc')).toBeFocused()
     await expect(page.locator('#aBL')).toHaveValue('B1 L2')

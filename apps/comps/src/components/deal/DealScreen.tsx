@@ -8,6 +8,9 @@ import { Icon } from '@/components/Icon'
 import { LoadError } from '@/components/LoadState'
 import { PinMap, type LatLng } from '@/components/map/PinMap'
 import { PlaceDialog, type PlaceDraft } from '@/components/settings/PlaceDialog'
+import { DateField } from '@/components/DateField'
+import { PesoInput } from '@/components/PesoInput'
+import { PlacePicker } from '@/components/PlacePicker'
 import { placeBody } from '@/components/settings/placeDraft'
 import { InfoButton } from '@/components/Tips'
 import { useToast } from '@/components/Toast'
@@ -26,7 +29,6 @@ import {
   TERRAINS,
   bedOpts,
   checkDeal,
-  commas,
   digits,
   firstShownType,
   hasFurnish,
@@ -144,7 +146,7 @@ export function DealScreen({ editId }: { editId?: number }) {
   const dirty = useRef(false)
   const leaving = useRef(false)
   const pinRef = useRef<HTMLInputElement>(null)
-  const locRef = useRef<HTMLSelectElement>(null)
+  const locRef = useRef<{ focus: () => void }>(null)
   const bannerRef = useRef<HTMLDivElement>(null)
 
   // ----- edit: wait for the bootstrap, then fill from the deal (adjusted while rendering) or leave (§5 routes) -----
@@ -307,9 +309,11 @@ export function DealScreen({ editId }: { editId?: number }) {
   const [placeKey, setPlaceKey] = useState(0)
   const [placeErr, setPlaceErr] = useState('')
   const [placeBusy, setPlaceBusy] = useState(false)
-  const onLocChange = (v: string) => {
+  const [placeName, setPlaceName] = useState('')
+  const onLocChange = (v: string, typed = '') => {
     if (v === NEW_PLACE) {
       setPlaceErr('')
+      setPlaceName(typed)
       setPlaceKey((k) => k + 1)
       setPlaceOpen(true)
       return
@@ -448,11 +452,6 @@ export function DealScreen({ editId }: { editId?: number }) {
   })
 
   // ----- select options -----
-  const placeOpt = (l: LocationJSON) => (
-    <option key={l.id} value={String(l.id)}>
-      {l.name}
-    </option>
-  )
   const listed = (l: { hidden: boolean; id: number }, cur: string) => !l.hidden || isEdit || String(l.id) === cur
   // The shown places of cities used for comps (v2 06c §5.2), plus hidden ones when editing and the picked one.
   const pickable = locations.filter((l) => (compsPlaces.has(l.id) && listed(l, d.loc)) || String(l.id) === d.loc)
@@ -542,27 +541,28 @@ export function DealScreen({ editId }: { editId?: number }) {
                     />
                     {errMsg('pin')}
                   </label>
-                  <label className="f" htmlFor="aLoc">
+                  <div className="f">
                     <span className="lt">
-                      Subdivision or area <InfoButton tip="kind" />{' '}
+                      <span id="aLocL">Subdivision or area</span> <InfoButton tip="kind" />{' '}
                       <span id="aLocHint" className={'rv' + (d.hintWarn ? ' warn' : '')} style={{ fontSize: 11, fontWeight: d.hintWarn ? 600 : 500 }}>
                         {d.hint}
                       </span>
                     </span>
-                    <select ref={locRef} id="aLoc" value={d.loc} onChange={(e) => onLocChange(e.target.value)} {...fieldErr('locationId')}>
-                      <option value="">Choose a location</option>
-                      {placeGroups(pickable, cities).map((g) => (
-                        <optgroup key={g.key} label={g.label}>
-                          {g.places.map(placeOpt)}
-                        </optgroup>
-                      ))}
-                      {editDeal?.location.id === null && <option value={LEGACY}>{editDeal.location.name}</option>}
-                      <optgroup label="Not on the list?">
-                        <option value={NEW_PLACE}>+ Add a new subdivision or area</option>
-                      </optgroup>
-                    </select>
+                    <PlacePicker
+                      ref={locRef}
+                      id="aLoc"
+                      groups={placeGroups(pickable, cities)}
+                      cities={cities}
+                      value={d.loc}
+                      legacy={editDeal?.location.id === null ? { value: LEGACY, name: editDeal.location.name } : null}
+                      onPick={(v) => onLocChange(v)}
+                      onAdd={(typed) => onLocChange(NEW_PLACE, typed)}
+                      invalid={err?.field === 'locationId'}
+                      errorId="aLocErr"
+                      labelledBy="aLocL"
+                    />
                     {errMsg('locationId')}
-                  </label>
+                  </div>
                   <p className="hint">Paste coordinates from the ERP213 map or Google Maps, or click the map. The location is suggested from the pin.</p>
                 </div>
                 <PinMap pin={mapPin} places={mapPlaces} dots={mapDots} chosenId={place?.id ?? null} label="Click to place the pin" onPick={onMapPick} />
@@ -639,27 +639,16 @@ export function DealScreen({ editId }: { editId?: number }) {
                   <span className="lt">
                     Sold price (₱) <InfoButton tip="sold" />
                   </span>
-                  <input
-                    type="text"
-                    className="mono"
-                    id="aPrice"
-                    inputMode="numeric"
-                    placeholder="Such as 21,500,000"
-                    autoComplete="off"
-                    value={d.price}
-                    onChange={(e) => set('price', e.target.value)}
-                    onBlur={(e) => set('price', commas(e.target.value))}
-                    {...fieldErr('price')}
-                  />
+                  <PesoInput className="mono" id="aPrice" placeholder="Such as 21,500,000" value={d.price} onChange={(v) => set('price', v)} {...fieldErr('price')} />
                   {errMsg('price')}
                 </label>
-                <label className="f" htmlFor="aDate">
+                <div className="f">
                   <span className="lt">
-                    Date sold <InfoButton tip="date" />
+                    <span id="aDateL">Date sold</span> <InfoButton tip="date" />
                   </span>
-                  <input type="date" id="aDate" value={d.date} onChange={(e) => set('date', e.target.value)} {...fieldErr('date')} />
+                  <DateField id="aDate" labelledBy="aDateL" value={d.date} min="2000-01-01" max={manilaISO()} onChange={(v) => set('date', v)} invalid={err?.field === 'date'} describedBy={err?.field === 'date' ? 'aDateErr' : undefined} />
                   {errMsg('date')}
-                </label>
+                </div>
               </div>
 
               <details className="more" id="aMore" open={d.moreOpen} onToggle={(e) => set('moreOpen', (e.target as HTMLDetailsElement).open)}>
@@ -775,18 +764,7 @@ export function DealScreen({ editId }: { editId?: number }) {
                     <span className="lt">
                       Last asking price (₱) <InfoButton tip="asking" />
                     </span>
-                    <input
-                      type="text"
-                      className="mono"
-                      id="aAsking"
-                      inputMode="numeric"
-                      placeholder="Such as 23,000,000"
-                      autoComplete="off"
-                      value={d.asking}
-                      onChange={(e) => set('asking', e.target.value)}
-                      onBlur={(e) => set('asking', commas(e.target.value))}
-                      {...fieldErr('asking')}
-                    />
+                    <PesoInput className="mono" id="aAsking" placeholder="Such as 23,000,000" value={d.asking} onChange={(v) => set('asking', v)} {...fieldErr('asking')} />
                     {errMsg('asking')}
                   </label>
                   <label className="f" htmlFor="aFin">
@@ -901,6 +879,7 @@ export function DealScreen({ editId }: { editId?: number }) {
           error={placeErr}
           busy={placeBusy}
           initialCenter={mapPin ? pinText(mapPin.lat, mapPin.lng) : ''}
+          initialName={placeName}
           nearestCityId={
             mapPin && locations.length
               ? locations.reduce((b, l) => ((l.lat - mapPin.lat) ** 2 + (l.lng - mapPin.lng) ** 2 < (b.lat - mapPin.lat) ** 2 + (b.lng - mapPin.lng) ** 2 ? l : b)).cityId
