@@ -1,5 +1,5 @@
 import config from '@payload-config'
-import { sql, type SQL } from '@payloadcms/db-postgres'
+import { sql } from '@payloadcms/db-postgres'
 import { getPayload, type Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
@@ -10,6 +10,7 @@ import type { User } from '@/payload-types'
  * direct-SQL test per database rule (DATA-004 to DATA-013, DATA-018, always-true rules 3 to 10).
  * Each write runs in its own transaction, so the checks deferred to commit run too.
  */
+type SQL = ReturnType<typeof sql>
 const run = `l${Date.now().toString(36)}`
 let payload: Payload
 let user: User
@@ -75,10 +76,10 @@ beforeAll(async () => {
   user = await payload.create({ collection: 'users', data: { email: `${run}@example.test`, password: `pw-${run}-long-enough`, roles: ['comps-admin'] } })
   ids.cdo = (await payload.find({ collection: 'comps-cities', where: { psgcCode: { equals: '104305000' } }, limit: 1, overrideAccess: true })).docs[0].id
   const brgys = await payload.find({ collection: 'comps-barangays', where: { city: { equals: ids.cdo } }, limit: 1, overrideAccess: true })
-  ids.brgy = brgys.docs[0]?.id ?? (await payload.create({ collection: 'comps-barangays', data: { name: `Test ${run}`, city: ids.cdo, psgcCode: `9${Date.now()}`.slice(0, 10) }, overrideAccess: true })).id
+  ids.brgy = brgys.docs[0]?.id ?? (await payload.create({ collection: 'comps-barangays', data: { name: `Test ${run}`, city: ids.cdo, psgcCode: `9${Date.now()}`.slice(0, 10), retired: false }, overrideAccess: true })).id
   const other = (await payload.find({ collection: 'comps-cities', where: { id: { not_equals: ids.cdo } }, limit: 1, overrideAccess: true })).docs[0]
   ids.otherBrgy = (await payload.find({ collection: 'comps-barangays', where: { city: { equals: other.id } }, limit: 1, overrideAccess: true })).docs[0]?.id
-    ?? (await payload.create({ collection: 'comps-barangays', data: { name: `Other ${run}`, city: other.id, psgcCode: `8${Date.now()}`.slice(0, 10) }, overrideAccess: true })).id
+    ?? (await payload.create({ collection: 'comps-barangays', data: { name: `Other ${run}`, city: other.id, psgcCode: `8${Date.now()}`.slice(0, 10), retired: false }, overrideAccess: true })).id
   const place = (name: string, kind: 'Subdivision' | 'Zone') =>
     payload.create({ collection: 'comps-locations', data: { name, kind, city: ids.cdo, ...(kind === 'Subdivision' ? { barangay: ids.brgy } : {}), lat: 8.489, lng: 124.662, sortOrder: 9100, hidden: false, version: 1 }, overrideAccess: true })
   ids.sub = (await place(`Listing Estates ${run}`, 'Subdivision')).id
