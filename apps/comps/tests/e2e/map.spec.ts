@@ -1,5 +1,6 @@
 import { expect, test, type Page } from './fixtures'
 
+import {  } from './helpers'
 import { ADMIN_STATE } from './users'
 
 // The Closed deals map and the Settings dialog map (app PRD §9, MAP-001..009, SET-009, R12) on
@@ -132,7 +133,7 @@ test('"+ Add a deal here" starts a deal at the pin, asking first when a draft ha
   await expect(page).toHaveURL(/\/deals\/new$/)
   await expect(page.locator('#aPin')).toHaveValue(/^8\.46\d{3}, 124\.62\d{3}$/)
   await expect(page.locator('#aArea')).toHaveValue('')
-  await expect(page.locator('#aLoc option:checked')).toHaveText('Pueblo de Oro')
+  await expect(page.locator('#aLoc')).toHaveValue('Pueblo de Oro')
   await expect(page.locator('#aLocHint')).toHaveText('suggested from the pin, change it if wrong')
 })
 

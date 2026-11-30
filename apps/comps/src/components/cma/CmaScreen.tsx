@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from 'react'
 
+import { PesoInput } from '@/components/PesoInput'
 import { InfoButton } from '@/components/Tips'
 import { useToast } from '@/components/Toast'
 import { LoadError } from '@/components/LoadState'
@@ -17,7 +18,6 @@ import {
   PARK_INCL_OPTS,
   TERRAINS,
   bedOpts,
-  commas,
   digits,
   firstShownType,
   hasFurnish,
@@ -263,17 +263,7 @@ export function CmaScreen() {
             )}
             <label className="f full" htmlFor="sAsking">
               Seller&apos;s asking price (₱)
-              <input
-                type="text"
-                className="mono"
-                id="sAsking"
-                inputMode="numeric"
-                autoComplete="off"
-                placeholder="Optional"
-                value={f?.asking ?? ''}
-                onChange={(e) => set({ asking: e.target.value })}
-                onBlur={(e) => set({ asking: commas(e.target.value) })}
-              />
+              <PesoInput className="mono" id="sAsking" placeholder="Optional" value={f?.asking ?? ''} onChange={(v) => set({ asking: v })} />
             </label>
             <label className="f full" htmlFor="sPin">
               <span className="lt">
