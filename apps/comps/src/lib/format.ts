@@ -12,9 +12,17 @@ export const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep
 const WHOLE = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
 export const peso = (n: number): string => '₱' + WHOLE.format(Math.round(n))
 
-/** ≥ 1,000,000 → "₱21.5M" (2 decimals, trailing zeros and point removed); otherwise peso(). */
+/**
+ * v2 04 §4: ≥ 1B → "₱1.2B" (billions to 2 decimals, trailing zeros removed, commas kept: "₱3,850B");
+ * ≥ 1M → "₱21.5M"; otherwise peso().
+ */
+const SHORT = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
 export const pesoShort = (n: number): string =>
-  n >= 1_000_000 ? '₱' + (n / 1_000_000).toFixed(2).replace(/\.?0+$/, '') + 'M' : peso(n)
+  n >= 1_000_000_000
+    ? '₱' + SHORT.format(Math.round(n / 1e7) / 100) + 'B'
+    : n >= 1_000_000
+      ? '₱' + (n / 1_000_000).toFixed(2).replace(/\.?0+$/, '') + 'M'
+      : peso(n)
 
 /** Rounded area with commas and " sqm"; missing → en dash. */
 export const sqm = (n: number | null | undefined): string =>
