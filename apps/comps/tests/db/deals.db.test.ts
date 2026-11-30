@@ -43,6 +43,27 @@ const base = (): DealInput => ({
   date: '2026-01-15',
 })
 
+describe('GET /api/bootstrap for the deal panel (v2 06c §4)', () => {
+  it('sends the names of the accounts that entered deals, names only (P30)', async () => {
+    const b = await loadBootstrap(ctx)
+    expect(b.people).toContainEqual({ id: ctx.user.id, name: 'Jong' })
+    for (const p of b.people) expect(Object.keys(p).sort()).toEqual(['id', 'name'])
+    const creators = new Set(b.deals.map((d) => d.createdBy).filter((x) => x !== null))
+    expect(b.people.every((p) => creators.has(p.id))).toBe(true)
+  })
+  it('sends the phase as { id, name }', async () => {
+    const ph = await payload.create({ collection: 'comps-phases', data: { place: id['Xavier Estates'], name: 'Phase 9Z', sortOrder: 99 }, overrideAccess: true })
+    const out = await createDeal(ctx, { ...base(), details: 'B88 L1' })
+    if (isFail(out)) throw new Error(JSON.stringify(out))
+    await payload.update({ collection: 'comps-deals', id: out.deal.id, data: { phase: ph.id }, overrideAccess: true })
+    const d = (await loadBootstrap(ctx)).deals.find((x) => x.id === out.deal.id)!
+    expect(d.phase).toEqual({ id: ph.id, name: 'Phase 9Z' })
+    expect(out.deal.phase).toBeNull()
+    await payload.delete({ collection: 'comps-deals', id: out.deal.id, overrideAccess: true })
+    await payload.delete({ collection: 'comps-phases', id: ph.id, overrideAccess: true })
+  })
+})
+
 describe('POST /api/deals', () => {
   it('creates a deal in the §14.3 shape, stamped as the user', async () => {
     const out = await createDeal(ctx, { ...base(), details: 'B89 L1', corner: true, terrain: 'Flat', frontage: '18', codeOrLink: 'https://zetagroup.ph/r/ztp990/', fin: 'Cash' })

@@ -3,11 +3,13 @@
 import { useEffect, useRef, useState } from 'react'
 
 import {
+  NO_TYPE_NOTE,
   clampRange,
   rangeInfo,
   rangeText,
   typeInfoOf,
   visibleDefs,
+  type ExactKey,
   type FDef,
   type Fx,
   type Range,
@@ -18,9 +20,10 @@ import { SegButtons } from '@/components/SegButtons'
 import { useCompsDeals, useData } from '@/lib/store'
 
 /**
- * The Filters sheet (app PRD §7.1.6): only the filters that fit the type, sliders first, then
- * choice buttons (no "Any"; tap again to clear), then selects. Every change applies at once;
- * the button counts what the list will show (search included on Closed deals, R8).
+ * The Filters sheet (v2 05 §6.10, 04 §14): only the filters that fit the type, sliders first,
+ * then choice buttons (no "Any"; tap again to clear; count filters with "Use exact match"), then
+ * selects. A × closes it; Reset and "Show {n} deals" sit in the foot. Every change applies at
+ * once; the button counts what the list will show (search included on Closed deals, R8).
  */
 export function FiltersSheet({ open, countSearch, onClose }: { open: boolean; countSearch: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -44,11 +47,11 @@ export function FiltersSheet({ open, countSearch, onClose }: { open: boolean; co
   const defs = visibleDefs(t)
   const shown = shownDeals(deals, types, bar, query)
   const n = (countSearch ? shown.list : shown.inFilters).length
-  const put = (k: FDef['k'], v: Fx[FDef['k']] | undefined) => {
-    const fx = { ...bar.fx }
+  const put = (k: FDef['k'] | ExactKey, v: Fx[FDef['k']] | undefined) => {
+    const fx: Record<string, unknown> = { ...bar.fx }
     if (v === undefined || v === '') delete fx[k]
     else fx[k] = v
-    setFx(fx)
+    setFx(fx as Fx)
   }
 
   return (
@@ -66,20 +69,20 @@ export function FiltersSheet({ open, countSearch, onClose }: { open: boolean; co
         <h3 id="filterT" tabIndex={-1} ref={title}>
           Filters
         </h3>
-        <button type="button" className="textbtn" id="fReset" onClick={resetFx}>
-          Reset
+        <button type="button" className="sheetx" id="fClose" aria-label="Close filters" onClick={() => ref.current?.close()}>
+          &times;
         </button>
       </div>
       <div className="sheetbody" id="filterBody">
+        {!t && <p className="fnote">{NO_TYPE_NOTE}</p>}
         {open &&
           defs.map((d) =>
-            d.kind === 'range' && t ? (
+            d.kind === 'range' ? (
               <RangeSection key={`${bar.fType}-${d.k}`} def={d} info={rangeInfo(d, deals, bar.fType, t)} value={bar.fx[d.k] as Range | undefined} onChange={(v) => put(d.k, v)} />
             ) : (
               <div className="fsec" key={d.k}>
                 <span className="k" id={`fk-${d.k}`}>
                   {d.label}
-                  {d.sub && <small>{d.sub}</small>}
                 </span>
                 {d.kind === 'select' ? (
                   <select data-fk={d.k} aria-labelledby={`fk-${d.k}`} value={(bar.fx[d.k] as string) ?? ''} onChange={(e) => put(d.k, e.target.value)}>
@@ -90,25 +93,36 @@ export function FiltersSheet({ open, countSearch, onClose }: { open: boolean; co
                     ))}
                   </select>
                 ) : (
-                  <SegButtons
-                    options={d.opts!}
-                    value={bar.fx[d.k] as string | undefined}
-                    optional
-                    labelledBy={`fk-${d.k}`}
-                    attrs={(v) => ({ 'data-fk': d.k, 'data-v': v })}
-                    onPick={(v) => put(d.k, v)}
-                  />
+                  <>
+                    <SegButtons
+                      options={d.exact && bar.fx[`${d.k}x` as ExactKey] ? d.opts!.map(([v], i) => [v, d.exact![i]] as const) : d.opts!}
+                      value={bar.fx[d.k] as string | undefined}
+                      optional
+                      labelledBy={`fk-${d.k}`}
+                      attrs={(v) => ({ 'data-fk': d.k, 'data-v': v })}
+                      onPick={(v) => put(d.k, v)}
+                    />
+                    {d.exact && (
+                      <label className="fexact">
+                        <input
+                          type="checkbox"
+                          data-fx={`${d.k}x`}
+                          checked={!!bar.fx[`${d.k}x` as ExactKey]}
+                          onChange={(e) => put(`${d.k}x` as ExactKey, e.target.checked ? '1' : undefined)}
+                        />
+                        Use exact match
+                      </label>
+                    )}
+                  </>
                 )}
               </div>
             ),
           )}
-        <p className="fnote">
-          {t
-            ? 'Nothing picked means any. Tap a picked choice again to clear it. A filter leaves out deals where that detail was not recorded.'
-            : 'Choose a property type to filter by bedrooms, lot area, frontage, parking and more.'}
-        </p>
       </div>
       <div className="sheetfoot">
+        <button type="button" className="btn" id="fReset" onClick={resetFx}>
+          Reset
+        </button>
         <button type="button" className="btn primary" id="fDone" onClick={() => ref.current?.close()}>
           Show {n} deal{n === 1 ? '' : 's'}
         </button>

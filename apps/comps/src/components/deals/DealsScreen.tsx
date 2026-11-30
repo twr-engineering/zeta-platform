@@ -1,17 +1,37 @@
 'use client'
 
+import { useRouter } from 'next/navigation'
 import { useEffect } from 'react'
 
 import { FilterBar } from '@/components/filters/FilterBar'
+import { useToast } from '@/components/Toast'
 import { warmSearch } from '@/lib/filters'
-import { useCompsDeals } from '@/lib/store'
+import { useCompsDeals, useData } from '@/lib/store'
 
 import { DealList } from './DealList'
+import { DealPanel } from './DealPanel'
 import { DealsMap, MapLegend } from './DealsMap'
 
-/** Closed deals (app PRD §7.1.1): map column (filter bar, map, footer) and the list column. */
+/** Closed deals (v2 06c §1): map column (filter bar, map, footer), the list column and the deal panel. */
 export function DealsScreen() {
   const deals = useCompsDeals()
+  const status = useData((s) => s.status)
+  const router = useRouter()
+  const toast = useToast()
+  // `/deals?open={id}` (v2 06c §4): clear the bar's filters and the search so the deal is in the
+  // list, then open its panel. The address goes back to /deals so a reload does not repeat it.
+  useEffect(() => {
+    if (status !== 'ready') return
+    const open = new URLSearchParams(window.location.search).get('open')
+    if (open === null) return
+    router.replace('/deals')
+    const id = Number(open)
+    if (!deals.some((d) => d.id === id)) return toast('That deal is no longer saved.')
+    const s = useData.getState()
+    s.clearFilters()
+    s.setQuery('')
+    s.setSelDeal(id)
+  }, [status, deals, router, toast])
   // Build the search text of every deal while the browser is idle, so the first keystroke does
   // not pay for 20,000 of them (NFR-002).
   useEffect(() => {
@@ -34,6 +54,7 @@ export function DealsScreen() {
       <div className="listcol">
         <DealList />
       </div>
+      <DealPanel />
     </div>
   )
 }

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { askingGap, bedsLabel, detailFields, gridCols, parkLabel } from '@/lib/details'
+import { askingChip, askingGap, bedsLabel, dealTitle, factsLine, panelSections, parkLabel } from '@/lib/details'
 import {
   DEFAULT_BAR,
   FDEFS,
+  keepFitting,
   clampRange,
   confReason,
   confidence,
@@ -60,8 +61,10 @@ describe('labels (§17.4)', () => {
     expect(askingGap(10_000_000, 10_500_000)).toEqual({ kind: 'above', pct: '5.0' })
     expect(askingGap(10_000_000, 10_000_000)).toEqual({ kind: 'at' })
   })
-  it('details grid columns for n = 1…18 (§17.4, CD-013)', () => {
-    expect(Array.from({ length: 18 }, (_, i) => gridCols(i + 1))).toEqual([1, 2, 3, 4, 3, 3, 4, 4, 3, 4, 4, 4, 3, 3, 3, 4, 3, 3])
+  it('asking chip copy (v2 CD-030)', () => {
+    expect(askingChip(10_000_000, 10_500_000)).toEqual({ kind: 'above', text: '▲ Sold 5.0% above asking' })
+    expect(askingChip(10_000_000, 9_770_000)).toEqual({ kind: 'below', text: '▼ Sold 2.3% below asking' })
+    expect(askingChip(10_000_000, 10_004_000)).toEqual({ kind: 'at', text: 'Sold at the asking price' })
   })
 })
 
@@ -94,24 +97,46 @@ describe('filters on the Appendix D set (D.5, §8.15)', () => {
   it('months: whole days over 30.44', () => expect(months('2026-10-05', TODAY)).toBeCloseTo(30 / 30.44, 6))
   it('Filters sheet sections per type, in display order (CD-009)', () => {
     const labels = (name: string | null) => visibleDefs(name ? typeInfoOf(typeKey(name), FIXTURE_TYPES) : null).map((d) => d.label)
-    expect(labels(null)).toEqual(['Size (sqm)', 'Mode of payment'])
+    // v2 04 §14: no size band; with no type the sliders and count filters show (K6).
+    expect(labels(null)).toEqual(['Lot area (sqm)', 'Floor area (sqm)', 'Bedrooms', 'Bathrooms', 'Parking slots', 'Mode of payment'])
     expect(labels('Residential lot')).toEqual(['Lot area (sqm)', 'Frontage', 'Lot features', 'Terrain and shape', 'Mode of payment'])
-    expect(labels('House and lot')).toEqual(['Lot area (sqm)', 'Floor area (sqm)', 'Bedrooms', 'Bathrooms', 'Parking slots', 'Mode of payment', 'Condition', 'Furnishing'])
-    expect(labels('Commercial building')).toEqual(['Lot area (sqm)', 'Floor area (sqm)', 'Parking slots', 'Mode of payment', 'Condition', 'Furnishing'])
-    expect(labels('Warehouse')).toEqual(['Lot area (sqm)', 'Floor area (sqm)', 'Parking slots', 'Mode of payment', 'Condition'])
-    expect(labels('Condo unit')).toEqual(['Floor area (sqm)', 'Bedrooms', 'Bathrooms', 'Parking slots', 'Floor level', 'Mode of payment', 'Furnishing'])
+    expect(labels('House and lot')).toEqual(['Lot area (sqm)', 'Floor area (sqm)', 'Bedrooms', 'Bathrooms', 'Parking slots', 'Condition', 'Furnishing', 'Mode of payment'])
+    expect(labels('Commercial building')).toEqual(['Lot area (sqm)', 'Floor area (sqm)', 'Parking slots', 'Condition', 'Furnishing', 'Mode of payment'])
+    expect(labels('Warehouse')).toEqual(['Lot area (sqm)', 'Floor area (sqm)', 'Parking slots', 'Condition', 'Mode of payment'])
+    expect(labels('Condo unit')).toEqual(['Floor area (sqm)', 'Bedrooms', 'Bathrooms', 'Parking slots', 'Floor level', 'Furnishing', 'Mode of payment'])
   })
-  it('sheet filters: exact or more, bands, features; a filter leaves out unrecorded details', () => {
+  it('sheet filters: at least, exact match, bands, features; a filter leaves out unrecorded details (BR-030)', () => {
     const lot = typeKey('Residential lot')
     const run = (fx: object, fType = lot) => filtered(DEALS, { fLoc: '', fType, fPeriod: '9999', fx }, FIXTURE_TYPES, TODAY)
     expect(run({ front: 'b' }).every((d) => d.frontage! >= 15 && d.frontage! <= 25)).toBe(true)
     expect(run({ feat: 'corner' }).every((d) => d.corner)).toBe(true)
     const condo = typeKey('Condo unit')
-    expect(run({ cbeds: '3' }, condo).every((d) => d.beds! >= 3)).toBe(true)
-    expect(run({ cbeds: '1' }, condo).every((d) => d.beds === 1)).toBe(true)
+    const c1 = run({ cbeds: '1' }, condo)
+    expect(c1.every((d) => d.beds! >= 1)).toBe(true)
+    expect(c1.some((d) => d.beds! > 1)).toBe(true)
+    expect(run({ cbeds: '1', cbedsx: '1' }, condo).every((d) => d.beds === 1)).toBe(true)
+    expect(run({ cbeds: '3', cbedsx: '1' }, condo).every((d) => d.beds! >= 3)).toBe(true)
+    expect(run({ cbeds: '0' }, condo).every((d) => d.beds === 0)).toBe(true)
+    // With no type, count filters and sliders apply to every deal; deals without the detail drop out.
+    const b2 = run({ beds: '2' }, '')
+    expect(b2.length).toBeGreaterThan(0)
+    expect(b2.every((d) => d.beds !== null && d.beds >= 2)).toBe(true)
     // A filter that is not visible for the type does nothing.
     expect(run({ cbeds: '1' }).length).toBe(run({}).length)
     expect(filtersOn({ fLoc: '', fType: lot, fPeriod: '24', fx: { cbeds: '1', front: 'a' } }, FIXTURE_TYPES)).toBe(2)
+  })
+  it('a new type keeps the choices that fit and drops the rest (v2 04 §14)', () => {
+    const fx = { beds: '2', bedsx: '1' as const, larea: [100, 500] as [number, number], fin: 'Cash' }
+    expect(keepFitting(fx, typeInfoOf(typeKey('Residential lot'), FIXTURE_TYPES))).toEqual({ larea: [100, 500], fin: 'Cash' })
+    expect(keepFitting(fx, typeInfoOf(typeKey('House and lot'), FIXTURE_TYPES))).toEqual(fx)
+    expect(keepFitting(fx, typeInfoOf(typeKey('Condo unit'), FIXTURE_TYPES))).toEqual({ fin: 'Cash' })
+  })
+  it('sliders with no type use every deal (BR-015)', () => {
+    const info = rangeInfo(FDEFS[0], DEALS, '', null)
+    const vals = DEALS.map((d) => (d.type.form === 'lot' ? d.area : d.lotArea)).filter((a): a is number => !!a && a > 0)
+    expect(info.n).toBe(vals.length)
+    expect(info.min).toBeLessThanOrEqual(Math.min(...vals))
+    expect(info.max).toBeGreaterThanOrEqual(Math.max(...vals))
   })
   it('slider ends, step and text', () => {
     const t = typeInfoOf(typeKey('Residential lot'), FIXTURE_TYPES)!
@@ -144,106 +169,118 @@ describe('search and sort (§8.7, §7.1.4)', () => {
   })
 })
 
-// D.5 "Per deal": per sqm, link label, asking pill, number of detail fields, grid columns.
-const D5: [string, string, string, string, number, number][] = [
-  ['L01', '₱37,069', 'Zeta ZTP815', '▼2.3%', 8, 4],
-  ['L02', '₱36,800', 'Zeta ZTP816', '▲3.5%', 7, 4],
-  ['L03', '₱38,192', 'Facebook post', '▼5.4%', 8, 4],
-  ['L04', '₱37,500', 'Zeta ZTP901', 'At asking', 7, 4],
-  ['L05', '₱36,100', 'Facebook Marketplace', '▼5.0%', 8, 4],
-  ['L06', '₱38,508', 'Facebook video', '▼4.1%', 7, 4],
-  ['L07', '₱36,896', 'Facebook video', 'At asking', 7, 4],
-  ['L08', '₱37,796', 'Facebook post', '▼5.1%', 6, 3],
-  ['L09', '₱37,304', '', '▲100.0%', 6, 3],
-  ['L10', '₱37,596', 'Lamudi listing', '▼4.5%', 5, 3],
-  ['L11', '₱37,893', '', '', 3, 3],
-  ['L12', '₱36,503', '', '', 3, 3],
-  ['L13', '₱37,200', '', '', 3, 3],
-  ['L14', '₱36,700', '', '', 2, 2],
-  ['L15', '₱37,400', '', '', 3, 3],
-  ['L16', '₱37,100', '', '', 3, 3],
-  ['L17', '₱33,500', '', '', 3, 3],
-  ['P01', '₱25,500', '', '', 3, 3],
-  ['P02', '₱25,594', '', '', 3, 3],
-  ['P03', '₱25,393', '', '', 3, 3],
-  ['P04', '₱25,600', 'Carousell listing', '', 5, 3],
-  ['P05', '₱25,692', 'Property24 listing', '', 4, 4],
-  ['P06', '₱25,400', 'Dot Property listing', '', 4, 4],
-  ['P07', '₱25,211', 'YouTube video', '', 4, 4],
-  ['P08', '₱25,708', '', '', 3, 3],
-  ['P09', '₱25,000', 'TikTok video', '', 4, 4],
-  ['G01', '₱30,000', '', '', 3, 3],
-  ['G02', '₱38,000', '', '', 3, 3],
-  ['G03', '₱46,000', '', '', 3, 3],
-  ['G04', '₱55,000', 'Instagram post', '', 4, 4],
-  ['G05', '₱70,000', 'myproperty.ph', '', 4, 4],
-  ['N01', '₱54,000', '', '', 4, 4],
-  ['N02', '₱55,000', 'Zeta ZTP777', '', 5, 3],
-  ['N03', '₱54,000', '', '', 4, 4],
-  ['N04', '₱55,000', '', '', 5, 3],
-  ['N05', '₱54,000', '', '', 4, 4],
-  ['N06', '₱54,000', '', '', 4, 4],
-  ['S01', '₱44,000', '', '', 4, 4],
-  ['S02', '₱44,000', '', '', 4, 4],
-  ['S03', '₱44,000', '', '', 4, 4],
-  ['S04', '₱44,000', '', '', 4, 4],
-  ['I01', '₱9,500', '', '', 4, 4],
-  ['B01', '₱16,000', '', '', 4, 4],
-  ['B02', '₱15,000', '', '', 4, 4],
-  ['A01', '₱100', '', '', 3, 3],
-  ['T01', '₱10,000', '', '', 3, 3],
-  ['T02', '₱15,000', '', '▼7.7%', 5, 3],
-  ['U01', '₱26,000', '', '', 4, 4],
-  ['H01', '₱68,000', '', '', 10, 4],
-  ['H02', '₱88,000', '', '', 10, 4],
-  ['H03', '₱74,000', '', '', 10, 4],
-  ['H04', '₱60,000', '', '', 7, 4],
-  ['H05', '₱84,000', '', '', 9, 3],
-  ['H06', '₱72,000', '', '', 3, 3],
-  ['H07', '₱76,000', '', '', 3, 3],
-  ['H08', '₱64,000', '', '', 3, 3],
-  ['H09', '₱80,000', '', '', 4, 4],
-  ['H10', '₱92,000', '', '▼1.4%', 11, 4],
-  ['W01', '₱52,000', '', '', 9, 3],
-  ['K01', '₱62,000', '', '', 9, 3],
-  ['K02', '₱62,000', '', '', 6, 3],
-  ['R01', '₱30,000', '', '', 7, 4],
-  ['C01', '₱128,000', '', '', 7, 4],
-  ['C02', '₱140,000', '', '', 7, 4],
-  ['C03', '₱130,000', '', '', 7, 4],
-  ['C04', '₱125,000', '', '', 4, 4],
-  ['C05', '₱136,000', '', '', 7, 4],
-  ['C06', '₱131,000', '', '', 4, 4],
-  ['C07', '₱150,000', '', '', 6, 3],
-  ['C08', '₱122,000', '', '', 7, 4],
-  ['E01', '₱150,000', '', '', 7, 4],
-  ['E02', '₱140,000', '', '', 6, 3],
-  ['O01', '₱1,000,000', '', '', 3, 3],
-  ['X01', '₱30,000', '', '', 3, 3],
-  ['X02', '₱60,000', '', '', 2, 2],
+// D.5 "Per deal": per sqm and the panel's link label and asking chip.
+const D5: [string, string, string, string][] = [
+  ['L01', '₱37,069', 'Zeta ZTP815', '▼ Sold 2.3% below asking'],
+  ['L02', '₱36,800', 'Zeta ZTP816', '▲ Sold 3.5% above asking'],
+  ['L03', '₱38,192', 'Facebook post', '▼ Sold 5.4% below asking'],
+  ['L04', '₱37,500', 'Zeta ZTP901', 'Sold at the asking price'],
+  ['L05', '₱36,100', 'Facebook Marketplace', '▼ Sold 5.0% below asking'],
+  ['L06', '₱38,508', 'Facebook video', '▼ Sold 4.1% below asking'],
+  ['L07', '₱36,896', 'Facebook video', 'Sold at the asking price'],
+  ['L08', '₱37,796', 'Facebook post', '▼ Sold 5.1% below asking'],
+  ['L09', '₱37,304', '', '▲ Sold 100.0% above asking'],
+  ['L10', '₱37,596', 'Lamudi listing', '▼ Sold 4.5% below asking'],
+  ['L11', '₱37,893', '', ''],
+  ['L12', '₱36,503', '', ''],
+  ['L13', '₱37,200', '', ''],
+  ['L14', '₱36,700', '', ''],
+  ['L15', '₱37,400', '', ''],
+  ['L16', '₱37,100', '', ''],
+  ['L17', '₱33,500', '', ''],
+  ['P01', '₱25,500', '', ''],
+  ['P02', '₱25,594', '', ''],
+  ['P03', '₱25,393', '', ''],
+  ['P04', '₱25,600', 'Carousell listing', ''],
+  ['P05', '₱25,692', 'Property24 listing', ''],
+  ['P06', '₱25,400', 'Dot Property listing', ''],
+  ['P07', '₱25,211', 'YouTube video', ''],
+  ['P08', '₱25,708', '', ''],
+  ['P09', '₱25,000', 'TikTok video', ''],
+  ['G01', '₱30,000', '', ''],
+  ['G02', '₱38,000', '', ''],
+  ['G03', '₱46,000', '', ''],
+  ['G04', '₱55,000', 'Instagram post', ''],
+  ['G05', '₱70,000', 'myproperty.ph', ''],
+  ['N01', '₱54,000', '', ''],
+  ['N02', '₱55,000', 'Zeta ZTP777', ''],
+  ['N03', '₱54,000', '', ''],
+  ['N04', '₱55,000', '', ''],
+  ['N05', '₱54,000', '', ''],
+  ['N06', '₱54,000', '', ''],
+  ['S01', '₱44,000', '', ''],
+  ['S02', '₱44,000', '', ''],
+  ['S03', '₱44,000', '', ''],
+  ['S04', '₱44,000', '', ''],
+  ['I01', '₱9,500', '', ''],
+  ['B01', '₱16,000', '', ''],
+  ['B02', '₱15,000', '', ''],
+  ['A01', '₱100', '', ''],
+  ['T01', '₱10,000', '', ''],
+  ['T02', '₱15,000', '', '▼ Sold 7.7% below asking'],
+  ['U01', '₱26,000', '', ''],
+  ['H01', '₱68,000', '', ''],
+  ['H02', '₱88,000', '', ''],
+  ['H03', '₱74,000', '', ''],
+  ['H04', '₱60,000', '', ''],
+  ['H05', '₱84,000', '', ''],
+  ['H06', '₱72,000', '', ''],
+  ['H07', '₱76,000', '', ''],
+  ['H08', '₱64,000', '', ''],
+  ['H09', '₱80,000', '', ''],
+  ['H10', '₱92,000', '', '▼ Sold 1.4% below asking'],
+  ['W01', '₱52,000', '', ''],
+  ['K01', '₱62,000', '', ''],
+  ['K02', '₱62,000', '', ''],
+  ['R01', '₱30,000', '', ''],
+  ['C01', '₱128,000', '', ''],
+  ['C02', '₱140,000', '', ''],
+  ['C03', '₱130,000', '', ''],
+  ['C04', '₱125,000', '', ''],
+  ['C05', '₱136,000', '', ''],
+  ['C06', '₱131,000', '', ''],
+  ['C07', '₱150,000', '', ''],
+  ['C08', '₱122,000', '', ''],
+  ['E01', '₱150,000', '', ''],
+  ['E02', '₱140,000', '', ''],
+  ['O01', '₱1,000,000', '', ''],
+  ['X01', '₱30,000', '', ''],
+  ['X02', '₱60,000', '', ''],
 ]
 
-describe('details for every Appendix D deal (D.5, CD-012, CD-017)', () => {
-  it.each(D5)('%s', (ref, pp, link, pill, n, cols) => {
+describe('the deal panel for Appendix D deals (v2 06c §4)', () => {
+  it.each(D5)('%s', (ref, pp, link, chip) => {
     const d = byRef(ref)
-    const f = detailFields(d)
+    const f = panelSections(d, null).flatMap((s) => s.fields)
     expect(peso(d.pp)).toBe(pp)
-    expect(f).toHaveLength(n)
-    expect(gridCols(f.length)).toBe(cols)
     const l = f.find((x) => x.kind === 'link')
-    expect(l ? linkLabel(l.href) : '').toBe(link)
-    const a = f.find((x) => x.kind === 'asking')
-    const shown = !a || a.kind !== 'asking' ? '' : a.gap.kind === 'at' ? 'At asking' : `${a.gap.kind === 'below' ? '▼' : '▲'}${a.gap.pct}%`
-    expect(shown).toBe(pill)
+    expect(l && l.kind === 'link' ? linkLabel(l.href) : '').toBe(link)
+    expect(d.asking ? askingChip(d.asking, d.price).text : '').toBe(chip)
+    // No row without a value.
+    expect(f.every((x) => x.kind === 'link' || x.value)).toBe(true)
   })
-  it('a condo shows Floor level after Parking and before Mode of payment, no lot fields (CD-012)', () => {
-    const labels = detailFields(byRef('C02')).map((x) => x.label)
+  it('sections in order Sale, Property, Source; Added by in Source', () => {
+    const s = panelSections(byRef('L01'), 'Jong')
+    expect(s.map((x) => x.title)).toEqual(['Sale', 'Property', 'Source'])
+    expect(s[2].fields.at(-1)).toEqual({ label: 'Added by', kind: 'text', value: 'Jong' })
+    expect(s[0].fields.map((x) => x.label).slice(0, 2)).toEqual(['Date sold', 'Last asking price'])
+  })
+  it('a condo shows Floor level and Floor area, no lot fields', () => {
+    const labels = panelSections(byRef('C02'), null).flatMap((s) => s.fields.map((x) => x.label))
     expect(labels).not.toContain('Frontage')
-    expect(labels).not.toContain('Lot features')
-    expect(labels.indexOf('Floor level')).toBeGreaterThan(labels.indexOf('Parking'))
+    expect(labels).not.toContain('Lot area')
+    expect(labels).toContain('Floor area')
   })
-  it('a name not in Settings gets no Location type (CD-018)', () => {
-    expect(detailFields(byRef('X01')).map((x) => x.label)).not.toContain('Location type')
+  it('an Area reads "{place} (area)"; a legacy name reads as is', () => {
+    const zone = DEALS.find((d) => d.location.kind === 'Zone')!
+    expect(panelSections(zone, null)[1].fields[0]).toEqual({ label: 'Subdivision or area', kind: 'text', value: `${zone.location.name} (area)` })
+    expect(panelSections(byRef('X01'), null)[1].fields[0].label).toBe('Subdivision or area')
+  })
+  it('title and facts line', () => {
+    const d = byRef('L01')
+    expect(dealTitle(d)).toBe(d.details ? `${d.location.name} · ${d.details}` : d.location.name)
+    expect(factsLine({ ...d, type: { ...d.type, form: 'lot' }, area: 580, frontage: 20, beds: null, baths: null, parking: null })).toBe('580 sqm lot · 20 m frontage')
+    expect(factsLine({ ...d, type: { ...d.type, form: 'house' }, area: 90, lotArea: 120, beds: 3, baths: 2, parking: 1 })).toBe('3 BR · 2 BA · 1 parking · 120 sqm lot · 90 sqm floor')
   })
 })
 
