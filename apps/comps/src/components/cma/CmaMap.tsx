@@ -56,7 +56,7 @@ export function CmaMap({ subject, radius, inside, tooFar, onMove }: { subject: L
     void import('leaflet').then((mod) => {
       if (dead || !box.current) return
       const Lf = (mod.default ?? mod) as L
-      const made = createZetaMap(Lf, box.current, 'Closed deals around the property. Click to move the property.')
+      const made = createZetaMap(Lf, box.current, 'Closed deals around the property. Click to move the property.', 'static')
       destroy = made.destroy
       const map = made.map
       // The search circles sit in their own pane under the comp markers, so the fill never tints them.
@@ -111,8 +111,11 @@ export function CmaMap({ subject, radius, inside, tooFar, onMove }: { subject: L
       Lf.circleMarker([x.d.lat, x.d.lng], { renderer, radius: 6, color: surface, weight: 1.5, fillColor: cssVar('--mark'), fillOpacity: 0.9 }).bindTooltip(tip(x)).addTo(layer)
     box.current?.setAttribute('data-comps', String(inside.length))
     box.current?.setAttribute('data-toofar', String(tooFar.length))
-    // Bounds from the center and radius: circle.getBounds() needs a map view, which the first draw does not have yet.
-    map.fitBounds(Lf.latLng(subject.lat, subject.lng).toBounds(radius * 2), { animate: false })
+    // v2 07 §7: the zoom where the distance is 150 px on a 600 px wide map (a quarter of the width),
+    // the property in the middle; the circle keeps its size on screen as the distance changes.
+    const w = map.getSize().x || 600
+    const mpp = radius / (w / 4)
+    map.setView([subject.lat, subject.lng], Math.log2((156543.03392 * Math.cos((subject.lat * Math.PI) / 180)) / mpp), { animate: false })
     placeLabels()
   }, [ready, subject.lat, subject.lng, radius, inside, tooFar, theme])
 

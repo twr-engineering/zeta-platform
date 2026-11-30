@@ -1,9 +1,10 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 
 import { FilterBar } from '@/components/filters/FilterBar'
+import { MapHint } from '@/components/map/MapControls'
 import { useToast } from '@/components/Toast'
 import { warmSearch } from '@/lib/filters'
 import { useCompsDeals, useData } from '@/lib/store'
@@ -18,6 +19,18 @@ export function DealsScreen() {
   const status = useData((s) => s.status)
   const router = useRouter()
   const toast = useToast()
+  const [full, setFull] = useState(false)
+  // Escape leaves full screen when no panel, pin card or dialog is open (v2 07 §1).
+  useEffect(() => {
+    if (!full) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      if (useData.getState().selDeal !== null || document.querySelector('dialog[open], #pinCard')) return
+      setFull(false)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [full])
   // `/deals?open={id}` (v2 06c §4): clear the bar's filters and the search so the deal is in the
   // list, then open its panel. The address goes back to /deals so a reload does not repeat it.
   useEffect(() => {
@@ -41,14 +54,15 @@ export function DealsScreen() {
   }, [deals])
   return (
     <div className="split">
-      <div className="mapcol" id="mapcol">
+      <div className={'mapcol' + (full ? ' full' : '')} id="mapcol">
         <FilterBar countSearch />
-        <DealsMap />
+        <DealsMap full={full} onFull={() => setFull(!full)} />
         <div className="mapfoot">
           <MapLegend />
           <span className="hint" id="mapHint">
             Click an empty spot on the map to add a deal there.
           </span>
+          <MapHint />
         </div>
       </div>
       <div className="listcol">

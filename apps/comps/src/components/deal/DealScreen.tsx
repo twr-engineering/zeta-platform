@@ -197,8 +197,9 @@ export function DealScreen({ editId }: { editId?: number }) {
     const p = parsePin(d.pin)
     return pinOk(p) ? { lat: p.lat, lng: p.lng } : null
   }, [d.pin])
-  const mapPlaces = useMemo(() => locations.map((l) => ({ id: l.id, name: l.name, lat: l.lat, lng: l.lng })), [locations])
-  const mapDots = useMemo(() => deals.map((x) => ({ lat: x.lat, lng: x.lng })), [deals])
+  // The pick map shows the comps places and the saved deals in them (v2 07 §5).
+  const mapPlaces = useMemo(() => locations.filter((l) => compsPlaces.has(l.id)).map((l) => ({ id: l.id, name: l.name, lat: l.lat, lng: l.lng })), [locations, compsPlaces])
+  const mapDots = useMemo(() => deals.filter((x) => x.location.id === null || compsPlaces.has(x.location.id)).map((x) => ({ lat: x.lat, lng: x.lng })), [deals, compsPlaces])
 
   const peers = deals.filter((x) => x.id !== editId && refKey(x.location) === locKey && refKey(x.type) === typeKey).map((x) => x.pp)
   const pv = preview(parseFloat(d.area), digits(d.price), !!locKey, peers)
