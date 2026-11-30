@@ -26,7 +26,7 @@ export function fixtureDeals(now = new Date('2026-11-04T04:00:00Z')): (DealJSON 
       id: i + 1,
       location: loc ? { id: loc.id, name: loc.name, kind: loc.kind } : { id: null, name: String(d.legacyLocationName), kind: '' as const },
       type: type ? { id: type.id, name: type.name, form: type.form, category: type.category } : { id: null, name: String(d.legacyTypeName), form: 'house' as Form, category: 'Residential' as Category },
-      area, lotArea: n('lotArea'), price, pp: price / area, band: bandOf(area),
+      area, lotArea: n('lotArea'), phase: null, price, pp: price / area, band: bandOf(area),
       date: resolveSeedDate(d.dateSold, now), lat: Number(d.lat), lng: Number(d.lng),
       details: s('details'), code: s('code'), link: s('link'), note: s('note'), frontage: n('frontage'), corner: !!d.corner,
       view: s('view') as 'Ridge view' | null, terrain: s('terrain') as 'Flat' | null, cond: s('cond') as 'Good' | null, year: n('year'), floor: n('floor'),

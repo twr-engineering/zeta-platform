@@ -87,6 +87,8 @@ export type BootstrapJSON = {
   locations: LocationJSON[]
   types: TypeJSON[]
   deals: DealJSON[]
+  /** Names of the accounts that entered deals, for the panel's "Added by" (P30). */
+  people: { id: number; name: string }[]
 }
 
 /** A failed rule: the API answers with this code, exact UI copy and (for 422) the field. */
@@ -144,6 +146,8 @@ const cityJSON = (c: CompsCity, barangays: BarangayJSON[]): CityJSON => ({
 export function serializeDeal(d: CompsDeal, locs: Map<number, LocationJSON>, types: Map<number, TypeJSON>) {
   const loc = locs.get(relId(d.location) ?? -1)
   const type = types.get(relId(d.propertyType) ?? -1)
+  const phaseId = relId(d.phase)
+  const phase = phaseId === null ? null : (loc?.phases.find((p) => p.id === phaseId) ?? null)
   const area = Number(d.area)
   const price = Number(d.price)
   const num = (v: number | null | undefined) => (v === null || v === undefined ? null : Number(v))
@@ -155,6 +159,7 @@ export function serializeDeal(d: CompsDeal, locs: Map<number, LocationJSON>, typ
       : { id: null, name: d.legacyTypeName ?? '', form: 'house' as Form, category: 'Residential' as Category },
     area,
     lotArea: num(d.lotArea),
+    phase: phase ? { id: phase.id, name: phase.name } : null,
     price,
     // Exact: rounding here and again in peso() would show ₱36,504 for 36,503.497 (D.5 L12).
     pp: price / area,
@@ -265,12 +270,21 @@ export async function loadBootstrap(ctx: Ctx): Promise<BootstrapJSON> {
   const { cities, locations, types } = await loadSettings(ctx, deals)
   const L = new Map(locations.map((l) => [l.id, l]))
   const T = new Map(types.map((t) => [t.id, t]))
+  // Names only, of the accounts that entered deals: a Comps user cannot read other users (P30).
+  const ids = [...new Set(deals.map((d) => relId(d.createdBy)).filter((x): x is number => x !== null))]
+  const people = ids.length
+    ? (await ctx.payload.find({ collection: 'users', depth: 0, pagination: false, select: { name: true }, where: { id: { in: ids } }, overrideAccess: true })).docs.map((u) => ({
+        id: u.id,
+        name: u.name || '',
+      }))
+    : []
   return {
     user: { id: ctx.user.id, name: ctx.user.name || 'Jong', email: ctx.user.email },
     cities,
     locations,
     types,
     deals: deals.map((d) => serializeDeal(d, L, T)),
+    people: people.filter((p) => p.name),
   }
 }
 

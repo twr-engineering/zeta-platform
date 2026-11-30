@@ -4,7 +4,7 @@ import { useMemo } from 'react'
 import { create } from 'zustand'
 
 import type { BootstrapJSON, CityJSON, DealJSON, LocationJSON, TypeJSON } from './data'
-import { DEFAULT_BAR, type BarState, type Fx, type SortDir, type SortKey } from './filters'
+import { DEFAULT_BAR, keepFitting, typeInfoOf, type BarState, type Fx, type SortDir, type SortKey } from './filters'
 import type { TrendBy } from './rates'
 import { DEFAULT_CMA_SETTINGS, type CmaSettings } from './cma'
 import type { Furn } from './deals'
@@ -21,6 +21,7 @@ export type LoadStatus = 'loading' | 'error' | 'ready'
 type DataState = {
   status: LoadStatus
   user: BootstrapJSON['user'] | null
+  people: BootstrapJSON['people']
   /** Cities in forms, used for comps or holding a place, each with its barangays (v2 part 03 §3). */
   cities: CityJSON[]
   locations: LocationJSON[]
@@ -202,6 +203,7 @@ async function fetchBootstrap(): Promise<BootstrapJSON> {
 export const useData = create<DataState>()((set, get) => ({
   status: 'loading',
   user: null,
+  people: [],
   cities: [],
   locations: [],
   types: [],
@@ -238,18 +240,20 @@ export const useData = create<DataState>()((set, get) => ({
   leaveGuard: null,
   setLeaveGuard: (leaveGuard) => set({ leaveGuard }),
   bar: DEFAULT_BAR,
-  setBarField: (k, v) => set((st) => ({ bar: { ...st.bar, [k]: v, ...(k === 'fType' ? { fx: {}, band: undefined } : {}) }, showAll: false, selDeal: null })),
+  // A new type keeps the sheet choices that still fit it (v2 04 §14).
+  setBarField: (k, v) =>
+    set((st) => ({ bar: { ...st.bar, [k]: v, ...(k === 'fType' ? { fx: keepFitting(st.bar.fx, typeInfoOf(v, st.types)) } : {}) }, showAll: false, selDeal: null })),
   setFx: (fx) => set((st) => ({ bar: { ...st.bar, fx }, showAll: false, selDeal: null })),
   clearFilters: () => set({ bar: DEFAULT_BAR, showAll: false, selDeal: null }),
   widenFilters: () => set({ bar: { fLoc: '', fType: '', fPeriod: '9999', fx: {} }, showAll: false, selDeal: null }),
-  resetFx: () => set((st) => ({ bar: { ...st.bar, fx: {}, band: undefined }, showAll: false, selDeal: null })),
+  resetFx: () => set((st) => ({ bar: { ...st.bar, fx: {} }, showAll: false, selDeal: null })),
   seeDeals: (locKey, typeKey) =>
-    set((st) => {
-      // A Size choice only shows with no type set; it keeps applying, hidden, once the type is set.
-      const { band, ...rest } = st.bar.fx
-      const carried = typeof band === 'string' && !st.bar.fType ? band : st.bar.band
-      return { bar: { ...st.bar, fLoc: locKey, fType: typeKey, fx: st.bar.fType ? st.bar.fx : rest, band: carried }, query: '', showAll: false, selDeal: null }
-    }),
+    set((st) => ({
+      bar: { ...st.bar, fLoc: locKey, fType: typeKey, fx: keepFitting(st.bar.fx, typeInfoOf(typeKey, st.types)) },
+      query: '',
+      showAll: false,
+      selDeal: null,
+    })),
   selectedKey: null,
   setSelectedKey: (selectedKey) => set({ selectedKey }),
   showLow: false,

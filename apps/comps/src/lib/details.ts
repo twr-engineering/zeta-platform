@@ -1,10 +1,10 @@
 /**
- * The deal details panel (app PRD §7.1.5, Appendix A.3): which fields show, in one fixed
- * order for every type, with their display values, and the grid column rule.
+ * The deal panel (v2 06c §4): title, facts line, asking chip and the Sale, Property and Source
+ * sections, each in one fixed order for every type, rows without a value left out.
  */
 import type { DealJSON } from './data'
 import { FIN_OPTS, FURN_OPTS } from './deals'
-import { fmtDate, peso, pesoShort } from './format'
+import { fmtDate, peso } from './format'
 import { listingHref, zetaCode } from './listing'
 
 export type AskingGap = { kind: 'at' } | { kind: 'below' | 'above'; pct: string }
@@ -31,37 +31,91 @@ export const bedsLabel = (n: number | null) => (n === null || n === undefined ? 
 
 export type Field =
   | { label: string; kind: 'text'; value: string }
-  | { label: 'Last asking price'; kind: 'asking'; value: string; gap: AskingGap }
   | { label: 'Link'; kind: 'link'; href: string }
 
-/** The fields that have a value, in the order of §7.1.5. */
-export function detailFields(d: DealJSON): Field[] {
+export type PanelSection = { title: 'Sale' | 'Property' | 'Source'; fields: Field[] }
+
+/** The panel title (v2 06c §4): "{place}[ · {details}]". */
+export const dealTitle = (d: DealJSON) => d.location.name + (d.details ? ` · ${d.details}` : '')
+
+const n0 = (n: number) => Math.round(n).toLocaleString('en-US')
+
+/**
+ * The facts line under the price (v2 06c §4): "3 BR · 2 BA · 1 parking · 120 sqm lot · 90 sqm
+ * floor"; lots add "{n} m frontage"; the type when nothing else is recorded.
+ */
+export function factsLine(d: DealJSON): string {
+  const f = d.type.form
+  const parts: string[] = []
+  if (d.beds !== null) parts.push(d.beds === 0 ? 'Studio' : `${d.beds} BR`)
+  if (d.baths !== null) parts.push(`${d.baths} BA`)
+  if (d.parking) parts.push(`${d.parking} parking`)
+  if (f === 'lot') parts.push(`${n0(d.area)} sqm lot`)
+  else {
+    if (f === 'house' && d.lotArea) parts.push(`${n0(d.lotArea)} sqm lot`)
+    parts.push(`${n0(d.area)} sqm floor`)
+  }
+  if (f === 'lot' && d.frontage) parts.push(`${d.frontage} m frontage`)
+  return parts.length ? parts.join(' · ') : d.type.name
+}
+
+/** The asking chip (v2 06c §4, CD-030): x = |price − asking| / asking × 100, at under 0.05. */
+export function askingChip(asking: number, price: number): { kind: AskingGap['kind']; text: string } {
+  const g = askingGap(asking, price)
+  if (g.kind === 'at') return { kind: 'at', text: 'Sold at the asking price' }
+  return { kind: g.kind, text: `${g.kind === 'above' ? '▲' : '▼'} Sold ${g.pct}% ${g.kind} asking` }
+}
+
+/**
+ * The panel's sections (v2 06c §4), rows with no value left out. `addedBy` is the name of the
+ * account that entered the deal. Deals from listings arrive with Listings (L-milestones); until
+ * then every deal is hand-entered, so Source shows its link and code.
+ */
+export function panelSections(d: DealJSON, addedBy: string | null): PanelSection[] {
   const t = (lbl: string, v: string | null | undefined): Field[] => (v ? [{ label: lbl, kind: 'text', value: v }] : [])
   const feats = [d.corner ? 'Corner lot' : '', d.view === 'Ridge view' ? 'Ridge view' : '', d.terrain ? (d.terrain === 'Irregular' ? 'Irregular shape' : d.terrain) : '']
     .filter(Boolean)
     .join(', ')
+  const f = d.type.form
   const href = listingHref(d)
-  return [
-    ...t('Sold price', peso(d.price)),
-    ...t('Date sold', fmtDate(d.date)),
-    ...(d.asking ? [{ label: 'Last asking price' as const, kind: 'asking' as const, value: pesoShort(d.asking), gap: askingGap(d.asking, d.price) }] : []),
-    ...t('Days on market', d.dom !== null ? String(d.dom) : null),
-    ...t('Bathrooms', d.baths !== null ? (d.baths >= 5 ? '5 or more' : String(d.baths)) : null),
-    ...t('Bedrooms', d.beds !== null ? (d.beds === 0 ? 'Studio' : d.beds >= 5 ? '5 or more' : String(d.beds)) : null),
-    ...t('Parking', parkLabel(d.parking, d.parkIncl)),
-    ...t('Storeys', d.storeys ? (d.storeys >= 4 ? '4 or more' : String(d.storeys)) : null),
-    ...t('Floor level', d.floor ? String(d.floor) : null),
-    ...t('Frontage', d.frontage ? `${d.frontage} m` : null),
-    ...t('Lot features', feats),
-    ...t('Location type', d.location.kind === 'Zone' ? 'Area (outside a subdivision)' : null),
-    ...t('Mode of payment', label(FIN_OPTS, d.fin)),
-    ...t('Condition', d.cond),
-    ...t('Furnishing', label(FURN_OPTS, d.furn)),
-    ...t('Year built', d.year ? String(d.year) : null),
-    ...t('Listing code', d.code && d.link && zetaCode(d.link) !== d.code.toUpperCase() ? d.code : null),
-    ...(href ? [{ label: 'Link' as const, kind: 'link' as const, href }] : []),
+  const sections: PanelSection[] = [
+    {
+      title: 'Sale',
+      fields: [
+        ...t('Date sold', fmtDate(d.date)),
+        ...t('Last asking price', d.asking ? peso(d.asking) : null),
+        ...t('Days on market', d.dom !== null ? String(d.dom) : null),
+        ...t('Mode of payment', label(FIN_OPTS, d.fin)),
+      ],
+    },
+    {
+      title: 'Property',
+      fields: [
+        ...t('Subdivision or area', d.location.name ? (d.location.kind === 'Zone' ? `${d.location.name} (area)` : d.location.name) : null),
+        ...t('Phase or tower', d.phase?.name),
+        ...t('Property details', d.details),
+        ...t('Lot area', f === 'lot' ? `${n0(d.area)} sqm` : d.lotArea ? `${n0(d.lotArea)} sqm` : null),
+        ...t('Floor area', f === 'lot' ? null : `${n0(d.area)} sqm`),
+        ...t('Frontage', d.frontage ? `${d.frontage} m` : null),
+        ...t('Lot features', feats),
+        ...t('Bedrooms', d.beds !== null ? (d.beds === 0 ? 'Studio' : d.beds >= 5 ? '5 or more' : String(d.beds)) : null),
+        ...t('Bathrooms', d.baths !== null ? (d.baths >= 5 ? '5 or more' : String(d.baths)) : null),
+        ...t('Parking', parkLabel(d.parking, d.parkIncl)),
+        ...t('Storeys', d.storeys ? (d.storeys >= 4 ? '4 or more' : String(d.storeys)) : null),
+        ...t('Floor level', d.floor ? String(d.floor) : null),
+        ...t('Condition', d.cond),
+        ...t('Furnishing', label(FURN_OPTS, d.furn)),
+        ...t('Year built', d.year ? String(d.year) : null),
+      ],
+    },
+    {
+      title: 'Source',
+      fields: [
+        ...(href ? [{ label: 'Link' as const, kind: 'link' as const, href }] : []),
+        ...t('Listing code', d.code && d.link && zetaCode(d.link) !== d.code.toUpperCase() ? d.code : null),
+        ...t('Added by', addedBy),
+      ],
+    },
   ]
+  return sections.filter((x) => x.fields.length)
 }
-
-/** n ≤ 4: n columns; else 3 or 4, whichever leaves fewer empty cells in the last row (4 on a tie). */
-export const gridCols = (n: number) => (n <= 4 ? n : (3 - (n % 3)) % 3 < (4 - (n % 4)) % 4 ? 3 : 4)

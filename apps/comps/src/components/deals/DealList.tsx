@@ -1,18 +1,14 @@
 'use client'
 
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 
-import { useDeleteDeal } from '@/components/deal/useDeleteDeal'
 import { Icon } from '@/components/Icon'
 import { LoadError } from '@/components/LoadState'
 import { InfoButton } from '@/components/Tips'
 import type { DealJSON } from '@/lib/data'
-import { detailFields, gridCols, type Field } from '@/lib/details'
 import { LIMIT, SORT_OPTS, confidence, isSplit, searched, sortList, typeInfoOf, type SortDir, type SortKey } from '@/lib/filters'
 import { fmtDate, fmtMonth, peso, sqm } from '@/lib/format'
-import { linkLabel } from '@/lib/listing'
 import { median } from '@/lib/stats'
 import { useCompsDeals, useData } from '@/lib/store'
 
@@ -20,8 +16,8 @@ import { shownDeals } from './useShownDeals'
 
 /**
  * The Closed deals list column (app PRD §7.1.2–7.1.8): header with count, middle price and
- * sort; search with the "outside your filters" note; the deal table with sortable headers,
- * inline details and "Show all"; and the empty, loading and failure states.
+ * sort; search with the "outside your filters" note; the deal table with sortable headers
+ * and "Show all"; and the empty, loading and failure states. Details open in the side panel.
  */
 export function DealList() {
   const status = useData((s) => s.status)
@@ -174,6 +170,12 @@ function SearchBox() {
   const query = useData((s) => s.query)
   const setQuery = useData((s) => s.setQuery)
   const [text, setText] = useState(query)
+  // A search cleared elsewhere (`/deals?open=`, Market rates' "See the deals") empties the box too.
+  const [prev, setPrev] = useState(query)
+  if (query !== prev) {
+    setPrev(query)
+    if (!query && text) setText('')
+  }
   const input = useRef<HTMLInputElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const run = (v: string, now = false) => {
@@ -268,7 +270,7 @@ function SortHead({ k, label, right, cur, dir, className }: { k: SortKey; label:
   )
 }
 
-/** One deal row and, when open, its details (§7.1.4–7.1.5). */
+/** One deal row (v2 06c §2.3); clicking it opens or closes its side panel. */
 function Row({ d, open, onToggle }: { d: DealJSON; open: boolean; onToggle: () => void }) {
   const hov = useData((s) => s.hovDeal === d.id)
   const setHovDeal = useData((s) => s.setHovDeal)
@@ -344,82 +346,7 @@ function Row({ d, open, onToggle }: { d: DealJSON; open: boolean; onToggle: () =
         <div className="c-floor r" aria-hidden="true">{f === 'lot' ? '–' : sqm(d.area)}</div>
         <div className="c-pp" aria-hidden="true">{peso(d.pp)}</div>
       </div>
-      {open && <Details d={d} />}
     </div>
-  )
-}
-
-function Details({ d }: { d: DealJSON }) {
-  const router = useRouter()
-  const deleteDeal = useDeleteDeal()
-  const fields = detailFields(d)
-  return (
-    <div className="ddetail">
-      <dl className="kv dkv" style={{ ['--kvc' as string]: gridCols(fields.length) }}>
-        {fields.map((x) => (
-          <div key={x.label}>
-            <dt>{x.label}</dt>
-            <dd>
-              <FieldValue f={x} />
-            </dd>
-          </div>
-        ))}
-      </dl>
-      {d.note && (
-        <div className="dnote">
-          <span className="k">Notes</span>
-          <p>{d.note}</p>
-        </div>
-      )}
-      <div className="rowacts">
-        <span className="samplenote" />
-        <span className="rowbtns">
-          <button type="button" className="btn sm" data-edit={d.id} onClick={() => router.push(`/deals/${d.id}/edit`)}>
-            <Icon name="edit" />
-            Edit deal
-          </button>
-          <button type="button" className="btn sm danger" data-del={d.id} onClick={() => deleteDeal(d)}>
-            <Icon name="trash" />
-            Delete
-          </button>
-        </span>
-      </div>
-    </div>
-  )
-}
-
-function FieldValue({ f }: { f: Field }) {
-  if (f.kind === 'text') return <>{f.value}</>
-  if (f.kind === 'asking') {
-    const g = f.gap
-    return (
-      <span className="gapv">
-        <span>{f.value}</span>
-        {g.kind === 'at' ? (
-          <span className="vs at" title="Sold at the asking price">
-            At asking
-          </span>
-        ) : (
-          <span className={`vs ${g.kind}`} title={`Sold ${g.pct}% ${g.kind} asking`}>
-            <span aria-hidden="true">{g.kind === 'below' ? '▼' : '▲'}</span>
-            {g.pct}%<span className="srl"> {g.kind} asking</span>
-          </span>
-        )}
-      </span>
-    )
-  }
-  // The last word and the icon stay together, so the icon never sits alone on a new line (§8.8).
-  const words = linkLabel(f.href).split(' ')
-  const last = words.pop()
-  return (
-    <a className="link extlink" href={f.href} target="_blank" rel="noopener noreferrer">
-      {words.length ? words.join(' ') + ' ' : ''}
-      <span className="nw">
-        {last}
-        <Icon name="external" className="ext" />
-      </span>
-      <span className="srl"> (opens in a new tab)</span>
-    </a>
   )
 }
 

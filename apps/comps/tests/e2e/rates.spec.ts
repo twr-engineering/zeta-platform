@@ -104,7 +104,7 @@ test('the trend uses exactly the row\'s filtered deals (R1)', async ({ page }) =
   const deals: Deal[] = (await (await page.request.get('/api/deals')).json()).deals
   const today = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10)
   const mine = deals.filter(
-    (d) => d.location.name === 'Xavier Estates' && d.type.name === 'House and lot' && d.beds === 3 && (Date.parse(today) - Date.parse(d.date)) / 86_400_000 / 30.44 <= 24,
+    (d) => d.location.name === 'Xavier Estates' && d.type.name === 'House and lot' && d.beds !== null && d.beds >= 3 && (Date.parse(today) - Date.parse(d.date)) / 86_400_000 / 30.44 <= 24,
   )
   if (mine.length >= 5) {
     await xe.click()
@@ -153,10 +153,10 @@ test('"See the {n} deals" opens Closed deals with the row\'s filters and no sear
   await expect(page.locator('#fType option:checked')).toHaveText('Residential lot')
 })
 
-test('a Size choice carries over "See the deals" as a hidden filter (§7.2.3)', async ({ page }) => {
+test('a sheet filter that fits the type carries over "See the deals" (MR-012, v2 04 §14)', async ({ page }) => {
   await open(page)
   await page.locator('#fMore').click()
-  await page.locator('[data-fk="band"][data-v="u"]').click()
+  await page.locator('[data-fk="baths"][data-v="1"]').click()
   await page.keyboard.press('Escape')
   await row(page, 'Centrio', 'Condo unit').click()
   const n = (await page.locator('#seeDeals').textContent())!.match(/\d+/)![0]

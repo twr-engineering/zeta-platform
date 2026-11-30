@@ -51,29 +51,38 @@ export function typeInfoOf(typeKey: string, types: TypeJSON[]): TypeInfo | null 
 
 export type Range = [number, number]
 export type FxValue = string | Range
-export type Fx = Partial<Record<FKey, FxValue>>
-export type FKey = 'larea' | 'farea' | 'band' | 'fin' | 'front' | 'feat' | 'terrain' | 'beds' | 'cbeds' | 'baths' | 'park' | 'cpark' | 'cond' | 'furn' | 'floor'
-type When = 'all' | 'notype' | 'lotOrHouse' | 'built' | 'lot' | 'house' | 'condo' | 'houseRooms' | 'rooms' | 'furnish'
+export type FKey = 'larea' | 'farea' | 'fin' | 'front' | 'feat' | 'terrain' | 'beds' | 'cbeds' | 'baths' | 'park' | 'cpark' | 'cond' | 'furn' | 'floor'
+/** The count filters, which have a "Use exact match" tick stored as the key plus `x` (v2 04 §14). */
+export type CountKey = 'beds' | 'cbeds' | 'baths' | 'park' | 'cpark'
+export type ExactKey = `${CountKey}x`
+export type Fx = Partial<Record<FKey, FxValue> & Record<ExactKey, '1'>>
+type When = 'all' | 'lotOrHouse' | 'built' | 'lot' | 'house' | 'condo' | 'houseRooms' | 'rooms' | 'parkHouse' | 'furnish'
 
 export type FDef = {
   k: FKey
   label: string
-  sub?: string
   when: When
   kind: 'range' | 'choice' | 'select'
   /** [value, label]; a select's first option is "Any" (''). Choice buttons have no "Any". */
   opts?: readonly (readonly [string, string])[]
+  /** Count filters: the labels with "Use exact match" ticked, in the same order as `opts`. */
+  exact?: readonly string[]
   /** The value a slider reads from a deal (lots: area; houses: lotArea…). */
   range?: (d: DealJSON) => number | null
-  test?: (d: DealJSON, v: string) => boolean
+  test?: (d: DealJSON, v: string, exact: boolean) => boolean
 }
 
-/** Exact count, except the last choice, which means that many or more. */
-const exactOrMore = (pick: (d: DealJSON) => number | null, top: number) => (d: DealJSON, v: string) => {
+/**
+ * A count filter: at least n, or with "Use exact match" exactly n with the top choice meaning that
+ * many or more. A choice of 0 (Studio, None) always means exactly 0.
+ */
+const count = (pick: (d: DealJSON) => number | null, top: number) => (d: DealJSON, v: string, exact: boolean) => {
   const x = pick(d)
   if (x === null || x === undefined) return false
   const n = Number(v)
-  return n >= top ? x >= top : x === n
+  if (n === 0) return x === 0
+  if (!exact || n >= top) return x >= n
+  return x === n
 }
 const bandIn = (pick: (d: DealJSON) => number | null, lo: number, hi: number) => (d: DealJSON, v: string) => {
   const x = pick(d)
@@ -85,39 +94,53 @@ const any = (opts: readonly (readonly [string, string])[]) => [['', 'Any'] as co
 export const FDEFS: readonly FDef[] = [
   { k: 'larea', label: 'Lot area (sqm)', when: 'lotOrHouse', kind: 'range', range: (d) => (d.type.form === 'lot' ? d.area : d.lotArea) },
   { k: 'farea', label: 'Floor area (sqm)', when: 'built', kind: 'range', range: (d) => (d.type.form === 'lot' ? null : d.area) },
-  { k: 'band', label: 'Size (sqm)', sub: 'lot area for lots, floor area for the rest', when: 'notype', kind: 'choice', opts: [['u', 'Under 300'], ['m', '300 to 1,000'], ['o', 'Over 1,000']], test: (d, v) => d.band === v },
-  { k: 'fin', label: 'Mode of payment', when: 'all', kind: 'select', opts: any(FIN_OPTS), test: (d, v) => d.fin === v },
+  { k: 'beds', label: 'Bedrooms', when: 'houseRooms', kind: 'choice', opts: [['1', '1+'], ['2', '2+'], ['3', '3+'], ['4', '4+'], ['5', '5+']], exact: ['1', '2', '3', '4', '5+'], test: count((d) => d.beds, 5) },
+  { k: 'cbeds', label: 'Bedrooms', when: 'condo', kind: 'choice', opts: [['0', 'Studio'], ['1', '1BR+'], ['2', '2BR+'], ['3', '3BR+']], exact: ['Studio', '1BR', '2BR', '3BR+'], test: count((d) => d.beds, 3) },
+  { k: 'baths', label: 'Bathrooms', when: 'rooms', kind: 'choice', opts: [['1', '1+'], ['2', '2+'], ['3', '3+'], ['4', '4+']], exact: ['1', '2', '3', '4+'], test: count((d) => d.baths, 4) },
+  { k: 'park', label: 'Parking slots', when: 'parkHouse', kind: 'choice', opts: [['0', 'None'], ['1', '1+'], ['2', '2+'], ['3', '3+']], exact: ['None', '1', '2', '3+'], test: count((d) => d.parking, 3) },
+  { k: 'cpark', label: 'Parking slots', when: 'condo', kind: 'choice', opts: [['0', 'None'], ['1', '1+'], ['2', '2+']], exact: ['None', '1', '2+'], test: count((d) => d.parking, 2) },
   { k: 'front', label: 'Frontage', when: 'lot', kind: 'choice', opts: [['a', 'Under 15 m'], ['b', '15 to 25 m'], ['c', 'Over 25 m']], test: bandIn((d) => d.frontage, 15, 25) },
   { k: 'feat', label: 'Lot features', when: 'lot', kind: 'choice', opts: [['corner', 'Corner lot'], ['ridge', 'Ridge view']], test: (d, v) => (v === 'corner' ? d.corner : d.view === 'Ridge view') },
   { k: 'terrain', label: 'Terrain and shape', when: 'lot', kind: 'choice', opts: [['Flat', 'Flat'], ['Sloped', 'Sloped'], ['Irregular', 'Irregular']], test: (d, v) => d.terrain === v },
-  { k: 'beds', label: 'Bedrooms', when: 'houseRooms', kind: 'choice', opts: [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5+']], test: exactOrMore((d) => d.beds, 5) },
-  { k: 'cbeds', label: 'Bedrooms', when: 'condo', kind: 'choice', opts: [['0', 'Studio'], ['1', '1BR'], ['2', '2BR'], ['3', '3BR+']], test: exactOrMore((d) => d.beds, 3) },
-  { k: 'baths', label: 'Bathrooms', when: 'rooms', kind: 'choice', opts: [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4+']], test: exactOrMore((d) => d.baths, 4) },
-  { k: 'park', label: 'Parking slots', when: 'house', kind: 'choice', opts: [['0', 'None'], ['1', '1'], ['2', '2'], ['3', '3+']], test: exactOrMore((d) => d.parking, 3) },
-  { k: 'cpark', label: 'Parking slots', when: 'condo', kind: 'choice', opts: [['0', 'None'], ['1', '1'], ['2', '2+']], test: exactOrMore((d) => d.parking, 2) },
-  { k: 'cond', label: 'Condition', when: 'house', kind: 'select', opts: any(COND_OPTS), test: (d, v) => d.cond === v },
-  { k: 'furn', label: 'Furnishing', when: 'furnish', kind: 'select', opts: any(FURN_OPTS), test: (d, v) => d.furn === v },
   {
     k: 'floor', label: 'Floor level', when: 'condo', kind: 'choice', opts: [['a', '1 to 10'], ['b', '11 to 20'], ['c', '21 and up']],
     test: (d, v) => (!d.floor ? false : v === 'a' ? d.floor <= 10 : v === 'b' ? d.floor > 10 && d.floor <= 20 : d.floor > 20),
   },
+  { k: 'cond', label: 'Condition', when: 'house', kind: 'select', opts: any(COND_OPTS), test: (d, v) => d.cond === v },
+  { k: 'furn', label: 'Furnishing', when: 'furnish', kind: 'select', opts: any(FURN_OPTS), test: (d, v) => d.furn === v },
+  { k: 'fin', label: 'Mode of payment', when: 'all', kind: 'select', opts: any(FIN_OPTS), test: (d, v) => d.fin === v },
 ]
 
-/** `fitsType()`: which filters show for the type picked in the bar (null: Any type). */
+/** The note at the top of the sheet with no type picked (v2 06a, K8: one note, only with no type). */
+export const NO_TYPE_NOTE =
+  'More filters appear when you pick a property type from the “Any type” menu on the filter bar, like frontage for lots, condition for houses and floor level for condos.'
+
+/** `fitsType()`: which filters show for the type picked in the bar (null: Any type, v2 04 §14). */
 export function fitsType(def: FDef, t: TypeInfo | null): boolean {
   if (def.when === 'all') return true
-  if (def.when === 'notype') return !t
-  if (!t) return false
+  if (!t) return def.when === 'lotOrHouse' || def.when === 'built' || def.when === 'houseRooms' || def.when === 'rooms' || def.when === 'parkHouse'
   switch (def.when) {
     case 'furnish': return hasFurnish(t)
     case 'lotOrHouse': return t.form !== 'condo'
     case 'built': return t.form !== 'lot'
     case 'lot': return t.form === 'lot'
-    case 'house': return t.form === 'house'
+    case 'house': case 'parkHouse': return t.form === 'house'
     case 'condo': return t.form === 'condo'
     case 'houseRooms': return t.form === 'house' && hasRooms(t)
     case 'rooms': return hasRooms(t)
   }
+}
+
+/** A new type keeps the choices that still fit and drops the rest, with their exact ticks (v2 04 §14). */
+export function keepFitting(fx: Fx, t: TypeInfo | null): Fx {
+  const out: Fx = {}
+  for (const d of FDEFS) {
+    if (!fitsType(d, t) || fx[d.k] === undefined) continue
+    out[d.k] = fx[d.k]
+    const x = `${d.k}x` as ExactKey
+    if (d.exact && fx[x]) out[x] = fx[x]
+  }
+  return out
 }
 
 const RANK = { range: 0, choice: 1, select: 2 } as const
@@ -132,20 +155,16 @@ export const visibleDefs = (t: TypeInfo | null) =>
 export const activeDefs = (fx: Fx, t: TypeInfo | null) => FDEFS.filter((d) => fitsType(d, t) && fx[d.k] !== undefined && fx[d.k] !== '')
 
 /** Does a deal pass one sheet filter? A filter leaves out deals where the detail was not recorded. */
-function passes(def: FDef, d: DealJSON, v: FxValue): boolean {
+function passes(def: FDef, d: DealJSON, v: FxValue, exact = false): boolean {
   if (def.kind === 'range') {
     const a = def.range!(d)
     const [lo, hi] = v as Range
     return !!a && a > 0 && a >= lo && a <= hi
   }
-  return def.test!(d, v as string)
+  return def.test!(d, v as string, exact)
 }
 
-/**
- * `band`: a Size choice carried over by Market rates' "See the deals" (§7.2.3). It keeps applying
- * as a hidden filter once a type is set; Reset, Clear filters or a type change remove it.
- */
-export type BarState = { fLoc: string; fType: string; fPeriod: string; fx: Fx; band?: string }
+export type BarState = { fLoc: string; fType: string; fPeriod: string; fx: Fx }
 export const DEFAULT_BAR: BarState = { fLoc: '', fType: '', fPeriod: DEFAULT_PERIOD, fx: {} }
 
 /** `filtered()`: the bar and the sheet, before search (the Market rates list). */
@@ -158,8 +177,7 @@ export function filtered<T extends DealJSON>(deals: T[], bar: BarState, types: T
       (!bar.fLoc || locKeyOf(d) === bar.fLoc) &&
       (!bar.fType || typeKeyOf(d) === bar.fType) &&
       d.date >= cutoff &&
-      (!bar.band || d.band === bar.band) &&
-      act.every((def) => passes(def, d, bar.fx[def.k]!)),
+      act.every((def) => passes(def, d, bar.fx[def.k]!, !!bar.fx[`${def.k}x` as ExactKey])),
   )
 }
 
@@ -169,8 +187,8 @@ export function filtersOn(bar: BarState, types: TypeJSON[]): number {
   return bars + badgeCount(bar, types)
 }
 
-/** The Filters button badge: visible sheet filters that are on, plus a carried Size choice. */
-export const badgeCount = (bar: BarState, types: TypeJSON[]) => activeDefs(bar.fx, typeInfoOf(bar.fType, types)).length + (bar.band ? 1 : 0)
+/** The Filters button badge: the sheet filters that are on and fit the type. */
+export const badgeCount = (bar: BarState, types: TypeJSON[]) => activeDefs(bar.fx, typeInfoOf(bar.fType, types)).length
 
 // ---------- search (§8.7) ----------
 
@@ -259,16 +277,20 @@ export const LIMIT = 20
 
 export type RangeInfo = { min: number; max: number; step: number; bins: number[]; n: number }
 
-/** `rangeInfo()`: ends from every deal of the picked type, rounded out to the step; 24-bin histogram. */
-export function rangeInfo(def: FDef, deals: DealJSON[], fType: string, t: TypeInfo): RangeInfo {
-  const vals = deals.filter((d) => typeKeyOf(d) === fType).map((d) => def.range!(d)).filter((a): a is number => !!a && a > 0)
+/**
+ * `rangeInfo()` (v2 04 §2.12): ends from every deal of the picked type (every deal when none is
+ * picked) in the pool, not only the filtered ones, rounded out to the step; 24-bin histogram.
+ */
+export function rangeInfo(def: FDef, deals: DealJSON[], fType: string, t: TypeInfo | null): RangeInfo {
+  const vals = (fType ? deals.filter((d) => typeKeyOf(d) === fType) : deals).map((d) => def.range!(d)).filter((a): a is number => !!a && a > 0)
   let lo: number
   let hi: number
   if (vals.length >= 2) {
     lo = Math.min(...vals)
     hi = Math.max(...vals)
   } else {
-    const dflt = def.k === 'larea' ? (t.form === 'lot' ? [100, 5000] : [50, 1000]) : t.form === 'condo' ? [15, 200] : [30, 1000]
+    // With no type the defaults cover both forms: lots and houses for lot area, condos and houses for floor area.
+    const dflt = def.k === 'larea' ? (!t ? [50, 5000] : t.form === 'lot' ? [100, 5000] : [50, 1000]) : !t ? [15, 1000] : t.form === 'condo' ? [15, 200] : [30, 1000]
     lo = Math.min(dflt[0], ...vals)
     hi = Math.max(dflt[1], ...vals)
   }
