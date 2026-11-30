@@ -64,6 +64,18 @@ const COLLECTIONS: Record<string, Row> = {
   'comps-property-types': COMPS_ONLY,
   // delete without data = permanent delete (admin only); trash is covered in its own test below.
   'comps-deals': { ...COMPS_ONLY, delete: { anon: 'none', editor: 'none', comps: 'none', admin: 'all' } },
+  // v2 Listings (L1): trash for staff, permanent delete admin only, like deals.
+  'comps-listings': { ...COMPS_ONLY, delete: { anon: 'none', editor: 'none', comps: 'none', admin: 'all' } },
+  'comps-listing-periods': { ...COMPS_ONLY, delete: { anon: 'none', editor: 'none', comps: 'none', admin: 'all' } },
+  'comps-listing-photos': { ...COMPS_ONLY, delete: { anon: 'none', editor: 'none', comps: 'none', admin: 'all' } },
+  'comps-listing-documents': { ...COMPS_ONLY, delete: { anon: 'none', editor: 'none', comps: 'none', admin: 'all' } },
+  'comps-uploads': { ...COMPS_ONLY, delete: { anon: 'none', editor: 'none', comps: 'none', admin: 'all' } },
+  // History is append-only: nobody updates or deletes through Payload, not even an admin.
+  'comps-listing-history': {
+    ...COMPS_ONLY,
+    update: { anon: 'none', editor: 'none', comps: 'none', admin: 'none' },
+    delete: { anon: 'none', editor: 'none', comps: 'none', admin: 'none' },
+  },
 }
 
 const GLOBALS: Record<string, Record<'read' | 'update', Record<Actor, Outcome>>> = {
