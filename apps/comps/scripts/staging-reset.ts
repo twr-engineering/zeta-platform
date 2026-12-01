@@ -11,6 +11,7 @@ import config from '@payload-config'
 import { getPayload } from 'payload'
 
 import { ensureDefaultSettings } from '../src/lib/data'
+import { purgeListings } from '../src/lib/purge'
 
 if (process.env.APP_ENV === 'production' || !process.env.APP_ENV) {
   console.error('staging:reset refuses to run without APP_ENV, or with APP_ENV=production.')
@@ -32,6 +33,7 @@ if (process.argv.includes('--test-users')) {
 }
 const staging = process.env.STAGING_ADMIN_EMAIL?.trim().toLowerCase()
 
+await purgeListings(payload)
 const deals = await payload.delete({ collection: 'comps-deals', where: { id: { exists: true } }, trash: true, ...opts })
 await payload.delete({ collection: 'comps-locations', where: { id: { exists: true } }, ...opts })
 await payload.delete({ collection: 'comps-property-types', where: { id: { exists: true } }, ...opts })

@@ -7,6 +7,9 @@ export type ApiErrorCode =
   | 'not_found'
   | 'conflict'
   | 'version_conflict'
+  | 'status_changed'
+  | 'duplicate_warning'
+  | 'sale_already_entered'
   | 'validation'
   | 'rate_limited'
   | 'server'
@@ -19,6 +22,9 @@ export const STATUS: Record<ApiErrorCode, number> = {
   not_found: 404,
   conflict: 409,
   version_conflict: 409,
+  status_changed: 409,
+  duplicate_warning: 409,
+  sale_already_entered: 409,
   validation: 422,
   rate_limited: 429,
   server: 500,

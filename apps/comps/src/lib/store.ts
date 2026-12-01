@@ -22,6 +22,10 @@ type DataState = {
   status: LoadStatus
   user: BootstrapJSON['user'] | null
   people: BootstrapJSON['people']
+  /** Listings (v2 part 03 §3); the screens arrive in L6. */
+  listings: BootstrapJSON['listings']
+  /** The Manila day from the server; rules never read the device date (API-020). */
+  today: string
   /** Cities in forms, used for comps or holding a place, each with its barangays (v2 part 03 §3). */
   cities: CityJSON[]
   locations: LocationJSON[]
@@ -204,6 +208,8 @@ export const useData = create<DataState>()((set, get) => ({
   status: 'loading',
   user: null,
   people: [],
+  listings: [],
+  today: '',
   cities: [],
   locations: [],
   types: [],
