@@ -1,6 +1,7 @@
 import { idParam, readBody } from '@/lib/api'
 import { route } from '@/lib/route'
-import { DEAL_PATCH_KEYS, isFail, trashDeal, updateDeal } from '@/lib/data'
+import { DEAL_PATCH_KEYS, isFail } from '@/lib/data'
+import { trashDeal, updateDeal } from '@/lib/data-actions'
 
 type P = { id: string }
 

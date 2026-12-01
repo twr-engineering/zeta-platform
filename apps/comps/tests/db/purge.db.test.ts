@@ -5,7 +5,8 @@ import { getPayload, type Payload } from 'payload'
 import type { User } from '@zeta/cms-config/types'
 import { beforeAll, describe, expect, it } from 'vitest'
 
-import { createDeal, isFail, trashDeal, type Ctx } from '@/lib/data'
+import { createDeal, isFail, type Ctx } from '@/lib/data'
+import { trashDeal } from '@/lib/data-actions'
 import { cronAuthorized, runPurge } from '@/lib/purge'
 
 // The nightly purge (comps.md C10, app PRD Q5): deals trashed more than 30 days ago are deleted

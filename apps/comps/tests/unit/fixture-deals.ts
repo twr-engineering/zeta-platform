@@ -23,6 +23,7 @@ export function fixtureDeals(now = new Date('2026-11-04T04:00:00Z')): (DealJSON 
     const price = Number(d.price)
     return {
       ref: d.ref,
+      listingId: null,
       id: i + 1,
       location: loc ? { id: loc.id, name: loc.name, kind: loc.kind } : { id: null, name: String(d.legacyLocationName), kind: '' as const },
       type: type ? { id: type.id, name: type.name, form: type.form, category: type.category } : { id: null, name: String(d.legacyTypeName), form: 'house' as Form, category: 'Residential' as Category },

@@ -10,7 +10,7 @@ import type { CompsCity, CompsDeal, CompsLocation, CompsPropertyType, User } fro
 
 import type { ApiErrorCode } from './api-codes'
 import type { ListingJSON } from './data-listings'
-import { DEAL_INPUT_KEYS, LEGACY_TYPE, buildRecord, checkDeal, inputShapeOk, refKey, type DealInput, type DupCandidate, type TypeInfo } from './deals'
+import { LEGACY_TYPE, buildRecord, checkDeal, inputShapeOk, refKey, type DealInput, type DupCandidate, type TypeInfo } from './deals'
 import { manilaISO } from './format'
 import { SAMPLE_DIR, importPsgc, looseName, readPsgcDir } from './psgc'
 import {
@@ -155,6 +155,7 @@ export function serializeDeal(d: CompsDeal, locs: Map<number, LocationJSON>, typ
   const num = (v: number | null | undefined) => (v === null || v === undefined ? null : Number(v))
   return {
     id: d.id,
+    listingId: relId(d.listing),
     location: loc ? { id: loc.id, name: loc.name, kind: loc.kind as Kind | '' } : { id: null, name: d.legacyLocationName ?? '', kind: '' as const },
     type: type
       ? { id: type.id, name: type.name, form: type.form, category: type.category }
@@ -358,10 +359,15 @@ type VersionedTable = 'comps_locations' | 'comps_property_types' | 'comps_cities
  * raised by a database trigger on every update.
  */
 export async function lockVersion(payload: Payload, req: Req, table: VersionedTable, id: number): Promise<number | null> {
+  const rows = await txSql(payload, req, `select "version" from "cms"."${table}" where "id" = ${Math.trunc(id)} for update`)
+  return rows[0] ? Number(rows[0].version) : null
+}
+
+/** Raw SQL on the transaction's own connection (or the pool outside one). Callers build `q` from integers and constants only. */
+export async function txSql(payload: Payload, req: Req, q: string): Promise<Record<string, unknown>[]> {
   const adapter = payload.db as unknown as { sessions: Record<string, { db: Drz } | undefined>; drizzle: Drz }
   const db = (req.transactionID !== undefined ? adapter.sessions[String(req.transactionID)]?.db : undefined) ?? adapter.drizzle
-  const res = await db.execute(`select "version" from "cms"."${table}" where "id" = ${Math.trunc(id)} for update`)
-  return res.rows[0] ? Number(res.rows[0].version) : null
+  return (await db.execute(q)).rows
 }
 
 const conflict: Fail = { error: 'version_conflict', message: SETTINGS_COPY.conflict }
@@ -717,8 +723,37 @@ export async function updateCity(ctx: Ctx, id: number, body: Body): Promise<{ ci
     await ctx.payload.update({ collection: 'comps-cities', id, data, ...as(ctx, req) })
     const { cities } = await loadSettings(ctx, [], req)
     const city = cities.find((c) => c.id === id) ?? cityJSON({ ...cur, ...data, version: saved + 1 }, [])
-    return { city, soldToAdd: { ready: 0, missing: 0 } }
+    const sold = data.usedForComps ? await soldListingsToAdd(ctx, req, id) : { ready: [], missing: 0 }
+    return { city, soldToAdd: { ready: sold.ready.length, missing: sold.missing } }
   })
+}
+
+/**
+ * Sold sales in a city that S14 can add to the comps (v2 06 Settings §Cities, 02 §5 S14): a sold
+ * price and date, no live deal, not removed from the comps on purpose. Ready ones also have an
+ * area of 10 sqm or more, a pin and a price per sqm from ₱100 to ₱1,000,000; `missing` counts
+ * the rest.
+ */
+export async function soldListingsToAdd(ctx: Ctx, req: Req, cityId: number): Promise<{ ready: number[]; missing: number }> {
+  const rows = await txSql(
+    ctx.payload,
+    req,
+    `select l."id", l."area", l."lat", l."closed_price" from "cms"."comps_listings" l
+       join "cms"."comps_locations" p on p."id" = l."place_id"
+      where p."city_id" = ${Math.trunc(cityId)} and l."deleted_at" is null and l."status" = 'Closed' and l."mode" = 'Sale'
+        and l."closed_price" is not null and l."closed_on" is not null and not l."comps_deal_removed"
+        and not exists (select 1 from "cms"."comps_deals" d where d."listing_id" = l."id" and d."deleted_at" is null)
+      order by l."id"`,
+  )
+  const ready: number[] = []
+  let missing = 0
+  for (const r of rows) {
+    const area = r.area === null ? 0 : Number(r.area)
+    const pp = area > 0 ? Number(r.closed_price) / area : 0
+    if (area >= 10 && r.lat !== null && pp >= 100 && pp <= 1_000_000) ready.push(Number(r.id))
+    else missing++
+  }
+  return { ready, missing }
 }
 
 // ---------- default lists (v2 part 02 §8) ----------
@@ -797,7 +832,7 @@ async function resolveRefs(ctx: Ctx, req: Req, body: DealInput, current: CompsDe
 }
 
 /** Runs §8.6.3 and builds §8.6.4 for a create (current = null) or a replace. */
-async function prepareDeal(ctx: Ctx, req: Req, body: DealInput, current: CompsDeal | null) {
+export async function prepareDeal(ctx: Ctx, req: Req, body: DealInput, current: CompsDeal | null) {
   const r = await resolveRefs(ctx, req, body, current)
   if (!r.type && !r.legacyType) return { fail: bad }
   const typeInfo: TypeInfo = r.type ? { form: r.type.form, category: r.type.category } : LEGACY_TYPE
@@ -882,59 +917,4 @@ export function dealToInput(d: CompsDeal): DealInput {
 
 export const DEAL_PATCH_KEYS = ['version', 'changes', 'overwrite'] as const
 
-/**
- * PATCH /api/deals/{id} (v2 part 03 §7, §9): `{ version, changes, overwrite? }`. The changed
- * fields are laid over the saved deal and the whole result runs the same checks as a new deal.
- * The row is locked and its version compared inside the transaction: an older version answers
- * 409 `version_conflict` with the deal as saved now, unless `overwrite` is true ("Save anyway").
- * Keeps createdAt/createdBy (ADD-012).
- */
-export async function updateDeal(ctx: Ctx, id: number, body: Body): Promise<DealOut | Fail> {
-  const version = versionOf(body.version)
-  const changes = obj(body.changes)
-  if (!version || !changes || !onlyKeys(changes, [...DEAL_INPUT_KEYS]) || (body.overwrite !== undefined && typeof body.overwrite !== 'boolean')) return bad
-  if (!inputShapeOk(changes)) return bad
-  return inTx(ctx.payload, async (req) => {
-    const saved = await lockVersion(ctx.payload, req, 'comps_deals', id)
-    const current = saved === null ? null : await findLive(ctx, req, id)
-    if (!current) return { error: 'not_found' }
-    if (saved !== version && body.overwrite !== true) {
-      const { locations, types } = await loadSettings(ctx, [], req)
-      return { error: 'version_conflict', current: serializeDeal(current, new Map(locations.map((l) => [l.id, l])), new Map(types.map((t) => [t.id, t]))) }
-    }
-    const input: DealInput = { ...dealToInput(current), ...(changes as DealInput) }
-    const p = await prepareDeal(ctx, req, input, current)
-    if ('fail' in p) return p.fail!
-    const doc = await ctx.payload.update({ collection: 'comps-deals', id, data: p.data, depth: 0, ...as(ctx, req) })
-    return { deal: serializeDeal(doc, p.L, p.T) }
-  })
-}
-
-async function findLive(ctx: Ctx, req: Req, id: number): Promise<CompsDeal | null> {
-  const res = await ctx.payload.find({ collection: 'comps-deals', where: { id: { equals: id } }, depth: 0, limit: 1, ...as(ctx, req) })
-  return res.docs[0] ?? null
-}
-
-/** DELETE /api/deals/{id}: soft delete (Payload trash; the hook stamps deletedBy). */
-export async function trashDeal(ctx: Ctx, id: number): Promise<{ id: number; listing: null } | Fail> {
-  return inTx(ctx.payload, async (req) => {
-    if (!(await findLive(ctx, req, id))) return { error: 'not_found' }
-    await ctx.payload.update({ collection: 'comps-deals', id, data: { deletedAt: new Date().toISOString(), deletedReason: 'deleted' }, depth: 0, ...as(ctx, req) })
-    // `listing`: the listing the deal came from (v2 part 03 §7); deals get listings in L1.
-    return { id, listing: null }
-  })
-}
-
-/** POST /api/deals/{id}/restore: Undo. Clears deletedAt/deletedBy; the edit stamps stay as they were (DATA-003). */
-export async function restoreDeal(ctx: Ctx, id: number): Promise<(DealOut & { listing: null }) | Fail> {
-  return inTx(ctx.payload, async (req) => {
-    const res = await ctx.payload.find({ collection: 'comps-deals', where: { id: { equals: id } }, trash: true, depth: 0, limit: 1, ...as(ctx, req) })
-    const cur = res.docs[0]
-    if (!cur) return { error: 'not_found' }
-    const doc = cur.deletedAt
-      ? await ctx.payload.update({ collection: 'comps-deals', id, data: { deletedAt: null, deletedReason: null }, trash: true, depth: 0, ...as(ctx, req) })
-      : cur
-    const { locations, types } = await loadSettings(ctx, [], req)
-    return { deal: serializeDeal(doc, new Map(locations.map((l) => [l.id, l])), new Map(types.map((t) => [t.id, t]))), listing: null }
-  })
-}
+// updateDeal, trashDeal and restoreDeal live in data-actions.ts (deals made from listings, v2 03 §7).
