@@ -15,6 +15,7 @@ import type { CompsDeal } from '@zeta/cms-config/types'
 import fixture from './fixtures/sample-deals.json' with { type: 'json' }
 import { createDeal, ensureDefaultSettings, isFail } from '../src/lib/data'
 import { propertyKey, type DealInput } from '../src/lib/deals'
+import { purgeListings } from '../src/lib/purge'
 import { resolveSeedDate, type SeedDate } from '../src/lib/seed-dates'
 
 if (process.env.APP_ENV === 'production' || !process.env.APP_ENV) {
@@ -42,6 +43,8 @@ const opts = { user: admin, overrideAccess: true as const }
 
 await payload.delete({ collection: 'comps-deals', where: { id: { exists: true } }, trash: true, ...opts })
 if (process.argv.includes('--reset')) {
+  // Listings point to places and types, so they go first (v2 L3).
+  await purgeListings(payload)
   await payload.delete({ collection: 'comps-locations', where: { id: { exists: true } }, ...opts })
   await payload.delete({ collection: 'comps-property-types', where: { id: { exists: true } }, ...opts })
 }

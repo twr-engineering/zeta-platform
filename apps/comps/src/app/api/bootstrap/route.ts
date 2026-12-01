@@ -1,5 +1,5 @@
 import { route } from '@/lib/route'
-import { loadBootstrap } from '@/lib/data'
+import { loadFullBootstrap } from '@/lib/data-listings'
 
-/** GET /api/bootstrap (§14.3): user, Settings lists with deal counts, and every non-deleted deal. */
-export const GET = route(async ({ ctx }) => Response.json(await loadBootstrap(ctx), { headers: { 'cache-control': 'no-store' } }))
+/** GET /api/bootstrap (v2 part 03 §3): user, Settings, deals, listings and the Manila day. */
+export const GET = route(async ({ ctx }) => Response.json(await loadFullBootstrap(ctx)))

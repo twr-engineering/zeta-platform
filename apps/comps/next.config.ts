@@ -15,7 +15,11 @@ const nextConfig: NextConfig = {
   // NFR-004, NFR-010: fixed security headers on every response (the CSP itself is set per request
   // in proxy.ts, because it carries a nonce).
   async headers() {
-    return [{ source: '/:path*', headers: SECURITY_HEADERS }]
+    return [
+      { source: '/:path*', headers: SECURITY_HEADERS },
+      // v2 API-018: every API answer (auth included) is private and never cached.
+      { source: '/api/:path*', headers: [{ key: 'Cache-Control', value: 'no-store' }] },
+    ]
   },
   poweredByHeader: false,
 }

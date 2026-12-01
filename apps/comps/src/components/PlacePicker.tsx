@@ -166,7 +166,7 @@ export const PlacePicker = forwardRef<{ focus: () => void }, Props>(function Pla
           <button
             type="button"
             className="ppx"
-            aria-label="Clear"
+            aria-label="Clear the search"
             // Keeps focus in the box (a mousedown would blur it first).
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => {

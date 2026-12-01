@@ -4,10 +4,13 @@ import { STATUS, type ApiErrorCode } from './api-codes'
 
 export type { ApiErrorCode }
 
-/** `{ "error": { "code", "message"?, "field"?, "current"? } }` with the code's status. */
-export const apiError = (code: ApiErrorCode, message?: string, field?: string, current?: unknown) =>
+/**
+ * `{ "error": { "code", "message"?, "field"?, "current"? }, ...extra }` with the code's status.
+ * `extra` sits beside `error` (v2 part 03 §6.1: `duplicates`; §6: `deal`).
+ */
+export const apiError = (code: ApiErrorCode, message?: string, field?: string, current?: unknown, extra?: Record<string, unknown>) =>
   NextResponse.json(
-    { error: { code, ...(message ? { message } : {}), ...(field ? { field } : {}), ...(current !== undefined ? { current } : {}) } },
+    { error: { code, ...(message ? { message } : {}), ...(field ? { field } : {}), ...(current !== undefined ? { current } : {}) }, ...(extra ?? {}) },
     { status: STATUS[code] },
   )
 

@@ -9,6 +9,7 @@ import type { Payload, PayloadRequest, Where } from 'payload'
 import type { CompsCity, CompsDeal, CompsLocation, CompsPropertyType, User } from '@zeta/cms-config/types'
 
 import type { ApiErrorCode } from './api-codes'
+import type { ListingJSON } from './data-listings'
 import { DEAL_INPUT_KEYS, LEGACY_TYPE, buildRecord, checkDeal, inputShapeOk, refKey, type DealInput, type DupCandidate, type TypeInfo } from './deals'
 import { manilaISO } from './format'
 import { SAMPLE_DIR, importPsgc, looseName, readPsgcDir } from './psgc'
@@ -81,7 +82,7 @@ export type TypeJSON = {
   listingCount: number
 }
 export type DealJSON = ReturnType<typeof serializeDeal>
-export type BootstrapJSON = {
+export type BootstrapCore = {
   user: { id: number; name: string; email: string }
   cities: CityJSON[]
   locations: LocationJSON[]
@@ -90,18 +91,20 @@ export type BootstrapJSON = {
   /** Names of the accounts that entered deals, for the panel's "Added by" (P30). */
   people: { id: number; name: string }[]
 }
+/** The whole start-up answer (v2 part 03 §3): the core plus listings and the Manila day. */
+export type BootstrapJSON = BootstrapCore & { listings: ListingJSON[]; today: string }
 
 /** A failed rule: the API answers with this code, exact UI copy and (for 422) the field. */
 /** `current`: the row as saved now, sent with a deal's 409 `version_conflict` (v2 part 03 §7). */
-export type Fail = { error: ApiErrorCode; message?: string; field?: string; current?: unknown }
+export type Fail = { error: ApiErrorCode; message?: string; field?: string; current?: unknown; extra?: Record<string, unknown> }
 export const isFail = (x: unknown): x is Fail => !!x && typeof x === 'object' && 'error' in x
 
-type Req = Partial<PayloadRequest>
-const as = (ctx: Ctx, req?: Req) => ({ user: ctx.user, overrideAccess: false as const, ...(req ? { req } : {}) })
+export type Req = Partial<PayloadRequest>
+export const as = (ctx: Ctx, req?: Req) => ({ user: ctx.user, overrideAccess: false as const, ...(req ? { req } : {}) })
 
-const relId = (v: unknown): number | null => (v && typeof v === 'object' ? ((v as { id: number }).id ?? null) : typeof v === 'number' ? v : null)
+export const relId = (v: unknown): number | null => (v && typeof v === 'object' ? ((v as { id: number }).id ?? null) : typeof v === 'number' ? v : null)
 
-const locJSON = (l: CompsLocation, phases: PhaseJSON[], dealCount: number): LocationJSON => ({
+const locJSON = (l: CompsLocation, phases: PhaseJSON[], dealCount: number, listingCount = 0): LocationJSON => ({
   id: l.id,
   name: l.name,
   kind: l.kind,
@@ -114,10 +117,9 @@ const locJSON = (l: CompsLocation, phases: PhaseJSON[], dealCount: number): Loca
   version: Number(l.version),
   phases,
   dealCount,
-  // Listings arrive with the Listings module (v2 M5); nothing uses a place yet.
-  listingCount: 0,
+  listingCount,
 })
-const typeJSON = (t: CompsPropertyType, dealCount: number): TypeJSON => ({
+const typeJSON = (t: CompsPropertyType, dealCount: number, listingCount = 0): TypeJSON => ({
   id: t.id,
   name: t.name,
   form: t.form,
@@ -127,7 +129,7 @@ const typeJSON = (t: CompsPropertyType, dealCount: number): TypeJSON => ({
   sortOrder: t.sortOrder,
   version: Number(t.version),
   dealCount,
-  listingCount: 0,
+  listingCount,
 })
 const cityJSON = (c: CompsCity, barangays: BarangayJSON[]): CityJSON => ({
   id: c.id,
@@ -221,6 +223,16 @@ export async function loadSettings(ctx: Ctx, deals?: CompsDeal[], req?: Req) {
     if (l !== null) byLoc.set(l, (byLoc.get(l) ?? 0) + 1)
     if (t !== null) byType.set(t, (byType.get(t) ?? 0) + 1)
   }
+  // Live listings per place and type (v2 part 03 §3 `listingCount`).
+  const ls = await ctx.payload.find({ collection: 'comps-listings', depth: 0, pagination: false, select: { place: true, propertyType: true }, ...as(ctx, req) })
+  const lByLoc = new Map<number, number>()
+  const lByType = new Map<number, number>()
+  for (const l of ls.docs) {
+    const a = relId(l.place)
+    const b = relId(l.propertyType)
+    if (a !== null) lByLoc.set(a, (lByLoc.get(a) ?? 0) + 1)
+    if (b !== null) lByType.set(b, (lByType.get(b) ?? 0) + 1)
+  }
   const phasesOf = new Map<number, PhaseJSON[]>()
   for (const p of phases.docs) {
     const place = relId(p.place)!
@@ -259,13 +271,13 @@ export async function loadSettings(ctx: Ctx, deals?: CompsDeal[], req?: Req) {
   }
   return {
     cities: cities.docs.map((c) => cityJSON(c, brgysOf.get(c.id) ?? [])),
-    locations: locs.docs.map((l) => locJSON(l, phasesOf.get(l.id) ?? [], byLoc.get(l.id) ?? 0)),
-    types: types.docs.map((t) => typeJSON(t, byType.get(t.id) ?? 0)),
+    locations: locs.docs.map((l) => locJSON(l, phasesOf.get(l.id) ?? [], byLoc.get(l.id) ?? 0, lByLoc.get(l.id) ?? 0)),
+    types: types.docs.map((t) => typeJSON(t, byType.get(t.id) ?? 0, lByType.get(t.id) ?? 0)),
   }
 }
 
 /** GET /api/bootstrap (v2 part 03 §3): everything the app needs at start. */
-export async function loadBootstrap(ctx: Ctx): Promise<BootstrapJSON> {
+export async function loadBootstrap(ctx: Ctx): Promise<BootstrapCore> {
   const deals = await allDeals(ctx)
   const { cities, locations, types } = await loadSettings(ctx, deals)
   const L = new Map(locations.map((l) => [l.id, l]))
@@ -292,7 +304,7 @@ export async function loadBootstrap(ctx: Ctx): Promise<BootstrapJSON> {
 // ---------- transactions ----------
 
 /** One transaction per Settings write (§14.4). Rolls back on a thrown error or a returned Fail. */
-async function inTx<T>(payload: Payload, fn: (req: Req) => Promise<T | Fail>): Promise<T | Fail> {
+export async function inTx<T>(payload: Payload, fn: (req: Req) => Promise<T | Fail>): Promise<T | Fail> {
   const transactionID = await payload.db.beginTransaction()
   if (!transactionID) return fn({})
   const req: Req = { transactionID }
@@ -311,7 +323,7 @@ async function inTx<T>(payload: Payload, fn: (req: Req) => Promise<T | Fail>): P
  * The case-insensitive unique index (comps migration) caught a race the pre-check missed.
  * Payload's Postgres adapter turns error 23505 into a ValidationError "Value must be unique".
  */
-const isUniqueViolation = (e: unknown): boolean => {
+export const isUniqueViolation = (e: unknown): boolean => {
   const o = (x: unknown) => (x && typeof x === 'object' ? (x as Record<string, unknown>) : {})
   const err = o(e)
   const errors = o(err.data).errors
@@ -325,20 +337,27 @@ const isUniqueViolation = (e: unknown): boolean => {
 const dealCount = async (ctx: Ctx, req: Req, field: 'location' | 'propertyType', id: number) =>
   (await ctx.payload.count({ collection: 'comps-deals', where: { [field]: { equals: id } }, ...as(ctx, req) })).totalDocs
 
+/**
+ * Listings that use a place or type, deleted ones too: a listing keeps its place and type in the
+ * trash (Undo restores it whole), so a place or type with any listing cannot be deleted.
+ */
+const listingCount = async (ctx: Ctx, req: Req, field: 'place' | 'propertyType', id: number) =>
+  (await ctx.payload.count({ collection: 'comps-listings', where: { [field]: { equals: id } }, trash: true, ...as(ctx, req) })).totalDocs
+
 const nextSort = (rows: { sortOrder: number }[]) => rows.reduce((m, r) => Math.max(m, r.sortOrder), 0) + 1
 
 
 // ---------- version locks (v2 part 03 §9, PLATFORM.md P19) ----------
 
 type Drz = { execute: (q: string) => Promise<{ rows: Record<string, unknown>[] }> }
-type VersionedTable = 'comps_locations' | 'comps_property_types' | 'comps_cities' | 'comps_deals'
+type VersionedTable = 'comps_locations' | 'comps_property_types' | 'comps_cities' | 'comps_deals' | 'comps_listings'
 
 /**
  * Locks the row for the rest of the transaction (`select … for update` on the transaction's own
  * connection) and returns its version, or null when there is no such row. The version itself is
  * raised by a database trigger on every update.
  */
-async function lockVersion(payload: Payload, req: Req, table: VersionedTable, id: number): Promise<number | null> {
+export async function lockVersion(payload: Payload, req: Req, table: VersionedTable, id: number): Promise<number | null> {
   const adapter = payload.db as unknown as { sessions: Record<string, { db: Drz } | undefined>; drizzle: Drz }
   const db = (req.transactionID !== undefined ? adapter.sessions[String(req.transactionID)]?.db : undefined) ?? adapter.drizzle
   const res = await db.execute(`select "version" from "cms"."${table}" where "id" = ${Math.trunc(id)} for update`)
@@ -535,7 +554,7 @@ export async function deleteLocation(ctx: Ctx, id: number): Promise<{ ok: true }
     const { locations } = await loadSettings(ctx, [], req)
     const cur = locations.find((l) => l.id === id)
     if (!cur) return { error: 'not_found' }
-    const n = await dealCount(ctx, req, 'location', id)
+    const n = (await dealCount(ctx, req, 'location', id)) + (await listingCount(ctx, req, 'place', id))
     if (n) return { error: 'conflict', message: SETTINGS_COPY.usedBy(n) }
     if (locations.length <= 1) return { error: 'conflict', message: SETTINGS_COPY.lastPlace }
     if (!locations.some((l) => l.id !== id && !l.hidden)) return { error: 'conflict', message: SETTINGS_COPY.noneShownLeft }
@@ -638,7 +657,7 @@ export async function deleteType(ctx: Ctx, id: number): Promise<{ ok: true } | F
     const { types } = await loadSettings(ctx, [], req)
     const cur = types.find((t) => t.id === id)
     if (!cur) return { error: 'not_found' }
-    const n = await dealCount(ctx, req, 'propertyType', id)
+    const n = (await dealCount(ctx, req, 'propertyType', id)) + (await listingCount(ctx, req, 'propertyType', id))
     if (n) return { error: 'conflict', message: SETTINGS_COPY.usedBy(n) }
     if (types.length <= 1) return { error: 'conflict', message: SETTINGS_COPY.lastType }
     if (!types.some((t) => t.id !== id && !t.hidden)) return { error: 'conflict', message: SETTINGS_COPY.noneShownLeft }
