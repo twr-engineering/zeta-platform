@@ -5,6 +5,7 @@
  *    resolved relative to today in Asia/Manila (D.3). The 71 non-direct deals go through
  *    createDeal (the API's rules and record builder); the 4 DB-direct ones are written as-is.
  * Stamps are the admin (the comps-admin from seed:admin, or the first one found).
+ * 3. Adds sample listings in every status when there are none (v2 L4).
  * `--reset` also deletes every Settings row first, so the lists are exactly the defaults plus
  * D.2 (the test suites use it; without it, Settings edits made in the app are kept).
  */
@@ -17,6 +18,7 @@ import { createDeal, ensureDefaultSettings, isFail } from '../src/lib/data'
 import { propertyKey, type DealInput } from '../src/lib/deals'
 import { purgeListings } from '../src/lib/purge'
 import { resolveSeedDate, type SeedDate } from '../src/lib/seed-dates'
+import { seedSampleListings } from './sample-listings'
 
 if (process.env.APP_ENV === 'production' || !process.env.APP_ENV) {
   console.error('seed:sample refuses to run without APP_ENV, or with APP_ENV=production (NFR-008).')
@@ -133,4 +135,7 @@ for (const d of fixture.deals as FixtureDeal[]) {
   direct++
 }
 console.log(`seed:sample: ${fixture.deals.length} deals loaded (${fixture.deals.length - direct} through the record builder, ${direct} direct).`)
+// v2 L4: sample listings in every status, added when there are none (always after --reset).
+const listingsNow = (await payload.count({ collection: 'comps-listings', trash: true, ...opts })).totalDocs
+if (!listingsNow) console.log(`seed:sample: ${await seedSampleListings(ctx)} sample listings added.`)
 process.exit(0)

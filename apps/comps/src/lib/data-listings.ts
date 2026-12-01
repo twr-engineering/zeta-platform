@@ -1,18 +1,18 @@
 /**
  * Listings on the Payload Local API (v2 PRD part 03 §5, §6 publish, §9, §12): the ListingSummary
  * shape, read, add, edit, publish, delete and restore, with History, market periods, the
- * same-property warning and version conflicts. Status actions (reserve, close, take off, reopen,
- * …) come in L4; files in L5. Not `server-only`, so scripts and db tests can call it.
+ * same-property warning and version conflicts. Status actions are in `data-actions.ts`; files in L5. Not `server-only`, so scripts and db tests can call it.
  */
 import type { CompsListing, CompsLocation, CompsPropertyType } from '@zeta/cms-config/types'
 
-import { as, inTx, isFail, loadBootstrap, lockVersion, relId, type BootstrapJSON, type Ctx, type Fail, type Req } from './data'
-import { COND_OPTS, FURN_OPTS, hasFurnish, hasParking, hasRooms, propertyKey, type TypeInfo } from './deals'
+import { as, inTx, isFail, loadBootstrap, lockVersion, relId, txSql, type BootstrapJSON, type Ctx, type Fail, type Req } from './data'
+import { COND_OPTS, FURN_OPTS, buildRecord, hasFurnish, hasParking, hasRooms, propertyKey, type TypeInfo } from './deals'
 import { fmtDate, manilaISO, peso } from './format'
 import {
   COUNTRIES,
   PLATFORMS,
   checkListing,
+  dealFromListing,
   daysOnMarket,
   fixUrl,
   listingDuplicates,
@@ -22,6 +22,7 @@ import {
   phoneSaved,
   socParse,
   type Country,
+  type ListingForDeal,
   type ListingInput,
   type Mode,
   type Platform,
@@ -153,14 +154,14 @@ export async function loadListings(ctx: Ctx, req?: Req): Promise<ListingJSON[]> 
     .map((l) => serializeListing(l, x.get(l.id)))
 }
 
-async function oneListing(ctx: Ctx, req: Req, id: number): Promise<ListingJSON | null> {
-  const res = await ctx.payload.find({ collection: 'comps-listings', where: { id: { equals: id } }, depth: 0, limit: 1, ...as(ctx, req) })
+export async function oneListing(ctx: Ctx, req: Req, id: number, trash = false): Promise<ListingJSON | null> {
+  const res = await ctx.payload.find({ collection: 'comps-listings', where: { id: { equals: id } }, trash, depth: 0, limit: 1, ...as(ctx, req) })
   const l = res.docs[0]
   if (!l) return null
   return serializeListing(l, (await listingExtras(ctx, [id], req)).get(id))
 }
 
-async function historyOf(ctx: Ctx, req: Req | undefined, id: number): Promise<HistoryJSON[]> {
+export async function historyOf(ctx: Ctx, req: Req | undefined, id: number): Promise<HistoryJSON[]> {
   const res = await ctx.payload.find({ collection: 'comps-listing-history', where: { listing: { equals: id } }, sort: ['enteredOn', 'createdAt'], depth: 0, pagination: false, ...as(ctx, req) })
   return res.docs.map((h) => ({ id: h.id, enteredOn: h.enteredOn ?? '', kind: h.kind, text: h.text }))
 }
@@ -415,9 +416,9 @@ async function buildListing(ctx: Ctx, req: Req, b: ListingBody, o: { soft: boole
 
 // ---------- History (part 09 §B) ----------
 
-const priceWords = (mode: Mode, p: number | null) => (p ? `${peso(p)}${mode === 'Rent' ? ' a month' : ''}` : 'no price')
+export const priceWords = (mode: Mode, p: number | null) => (p ? `${peso(p)}${mode === 'Rent' ? ' a month' : ''}` : 'no price')
 
-async function addHistory(ctx: Ctx, req: Req, listing: number, kind: string, text: string, enteredOn?: string) {
+export async function addHistory(ctx: Ctx, req: Req, listing: number, kind: string, text: string, enteredOn?: string) {
   const h = await ctx.payload.create({
     collection: 'comps-listing-history',
     data: { listing, kind: kind as 'status', text, createdBy: ctx.user.id, ...(enteredOn ? { enteredOn } : {}) },
@@ -448,14 +449,9 @@ const duplicateWarning = (duplicates: DupJSON[]): Fail => ({ error: 'duplicate_w
 
 // ---------- POST /api/listings (S1, S2) ----------
 
-type Drz = { execute: (q: string) => Promise<{ rows: Record<string, unknown>[] }> }
-
 /** The next listing code from the sequence (v2 02 §4.5), drawn on the transaction's connection. */
 async function nextCode(ctx: Ctx, req: Req): Promise<string> {
-  const adapter = ctx.payload.db as unknown as { sessions: Record<string, { db: Drz } | undefined>; drizzle: Drz }
-  const db = (req.transactionID !== undefined ? adapter.sessions[String(req.transactionID)]?.db : undefined) ?? adapter.drizzle
-  const res = await db.execute(`select 'ZTP' || nextval('"cms"."comps_listing_code_seq"') as code`)
-  return String(res.rows[0].code)
+  return String((await txSql(ctx.payload, req, `select 'ZTP' || nextval('"cms"."comps_listing_code_seq"') as code`))[0].code)
 }
 
 export type ListingOut = { listing: ListingJSON; history: HistoryJSON[] }
@@ -496,7 +492,7 @@ export async function createListing(ctx: Ctx, body: ListingBody & { publish?: un
 // ---------- PATCH /api/listings/{id} (S3, S15) ----------
 
 /** Locks the listing for the transaction; null when it does not exist or is deleted. */
-async function lockListing(ctx: Ctx, req: Req, id: number): Promise<{ version: number; listing: ListingJSON } | null> {
+export async function lockListing(ctx: Ctx, req: Req, id: number): Promise<{ version: number; listing: ListingJSON } | null> {
   const version = await lockVersion(ctx.payload, req, 'comps_listings', id)
   if (version === null) return null
   const listing = await oneListing(ctx, req, id)
@@ -508,7 +504,7 @@ async function lockListing(ctx: Ctx, req: Req, id: number): Promise<{ version: n
  * The changed fields are laid over the saved listing; the checks follow its status (draft and
  * soft saves skip the publish must-haves; a Closed sale with a live deal does not). A changed
  * date listed moves the first market period; price changes keep the previous price; the live deal
- * of a Closed sale follows in L4.
+ * of a Closed sale follows (S15).
  */
 export async function patchListing(ctx: Ctx, id: number, body: Partial<Record<(typeof LISTING_PATCH_KEYS)[number], unknown>>): Promise<ListingOut | Fail> {
   const version = typeof body.version === 'number' && Number.isInteger(body.version) && body.version > 0 ? body.version : null
@@ -570,13 +566,16 @@ export async function patchListing(ctx: Ctx, id: number, body: Partial<Record<(t
     }
     const written: HistoryJSON[] = []
     for (const h of history) written.push(await addHistory(ctx, req, id, h.kind, h.text))
-    return { listing: (await oneListing(ctx, req, id))!, history: written }
+    const after = (await oneListing(ctx, req, id))!
+    // S15: a Closed sale's live deal follows the listing's facts in the same transaction.
+    await syncLiveDeal(ctx, req, after)
+    return { listing: after, history: written }
   })
 }
 
 // ---------- publish (S4), delete (S16), restore (S17) ----------
 
-const statusChanged = (code: string): Fail => ({ error: 'status_changed', message: `${code} was already changed by someone else. Open it again to check.` })
+export const statusChanged = (code: string): Fail => ({ error: 'status_changed', message: `${code} was already changed by someone else. Open it again to check.` })
 
 /**
  * POST /api/listings/{id}/publish: a Draft only (else 409 status_changed); every publish check
@@ -630,4 +629,64 @@ export const listingDom = (l: ListingJSON, today: string) => daysOnMarket({ stat
 export async function loadFullBootstrap(ctx: Ctx): Promise<BootstrapJSON> {
   const [core, listings] = await Promise.all([loadBootstrap(ctx), loadListings(ctx)])
   return { ...core, listings, today: manilaISO() }
+}
+
+// ---------- the closed deal of a sold listing (02 §5 S7, S13 to S15, S18; decision 3) ----------
+
+/** The listing as the deal builder reads it. */
+export function listingForDeal(l: ListingJSON, type: TypeInfo): ListingForDeal {
+  return {
+    id: l.id, code: l.code, status: l.status, mode: l.mode, placeId: l.placeId, phaseId: l.phaseId, propertyKey: l.propertyKey, type,
+    area: l.area, lotArea: l.lotArea, lat: l.lat, lng: l.lng, title: l.title, price: l.price, prevPrice: l.prevPrice, priceChangedOn: l.priceChangedOn,
+    dateListed: l.dateListed, createdOn: l.createdOn, reservedOn: l.reservedOn, closedPrice: l.closedPrice, closedOn: l.closedOn, offOn: l.offOn,
+    agreementType: l.agreementType, agreementEndsOn: l.agreementEndsOn, compsDealRemoved: l.compsDealRemoved, photoCount: l.photoCount,
+    hasAgreement: l.documentSlots.agreement > 0, periods: l.marketPeriods, typeId: l.typeId, details: l.propertyDetails, frontage: l.frontage,
+    corner: l.corner, ridgeView: l.ridgeView, terrain: l.terrain, condition: l.condition, yearBuilt: l.yearBuilt, floorLevel: l.floorLevel,
+    furnishing: l.furnishing, beds: l.beds, baths: l.baths, parking: l.parking, parkingIncluded: l.parkingIncluded, storeys: l.storeys,
+    paymentMode: l.paymentMode,
+  }
+}
+
+export async function typeInfoOf(ctx: Ctx, req: Req, typeId: number): Promise<TypeInfo> {
+  const t = await ctx.payload.findByID({ collection: 'comps-property-types', id: typeId, depth: 0, ...as(ctx, req) })
+  return { form: t.form, category: t.category }
+}
+
+/** The listing's days to sell as the database counts them (`comps_days_to_sell`), so the deal always matches at commit. */
+export async function daysToSell(ctx: Ctx, req: Req, id: number): Promise<number> {
+  return Number((await txSql(ctx.payload, req, `select "cms"."comps_days_to_sell"(${Math.trunc(id)}) as d`))[0].d)
+}
+
+/**
+ * The deal record a sold listing makes or keeps in step (decision 3): place, type, area, pin,
+ * sale and days to sell are the listing's; fields that do not fit the type are dropped. `keep`
+ * is the deal's own note and code or link (S15: "keeping the deal's own notes, link and who
+ * entered it"). Null when the listing makes no deal (not a sale, no price, no area or no pin).
+ */
+export async function listingDealData(ctx: Ctx, req: Req, l: ListingJSON, keep?: { note: string | null; code: string | null; link: string | null }): Promise<Record<string, unknown> | null> {
+  const type = await typeInfoOf(ctx, req, l.typeId)
+  const input = dealFromListing(listingForDeal(l, type), manilaISO())
+  if (!input) return null
+  const rec = buildRecord({ ...input, details: input.details ? input.details.slice(0, 120) : null, ...(keep ? { codeOrLink: keep.code || keep.link || null, note: keep.note } : {}) }, type)
+  return {
+    ...rec,
+    // The listing's own six decimals (the pin text has five).
+    lat: l.lat,
+    lng: l.lng,
+    dom: await daysToSell(ctx, req, l.id),
+    location: l.placeId,
+    legacyLocationName: null,
+    propertyType: l.typeId,
+    legacyTypeName: null,
+    phase: l.phaseId,
+    listing: l.id,
+  }
+}
+
+/** S15 and S18: the live deal of a Closed sale follows the listing; no-op without one. */
+export async function syncLiveDeal(ctx: Ctx, req: Req, l: ListingJSON): Promise<void> {
+  if (!l.liveDealId || l.status !== 'Closed' || l.mode !== 'Sale') return
+  const deal = await ctx.payload.findByID({ collection: 'comps-deals', id: l.liveDealId, depth: 0, ...as(ctx, req) })
+  const data = await listingDealData(ctx, req, l, { note: deal.note ?? null, code: deal.code ?? null, link: deal.link ?? null })
+  if (data) await ctx.payload.update({ collection: 'comps-deals', id: deal.id, data: data as never, depth: 0, ...as(ctx, req) })
 }

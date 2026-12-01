@@ -115,3 +115,19 @@ test('the listings API: no-store on every answer, origin checked, status never a
   expect(missing.status()).toBe(404)
   expect(missing.headers()['cache-control']).toBe('no-store')
 })
+
+test('the status actions: origin checked, 404 for unknown, 409 status_changed from the wrong status, a reserved sample listing (v2 API-010)', async ({ page, baseURL }) => {
+  const headers = { origin: baseURL! }
+  for (const path of ['reserve', 'activate', 'close', 'sold-price', 'add-to-comps', 'use-existing-deal', 'take-off', 'reopen']) {
+    expect((await page.request.post(`/api/listings/999999/${path}`, { data: { version: 1 }, headers: { origin: 'https://evil.example' } })).status(), path).toBe(403)
+  }
+  expect((await page.request.post('/api/listings/999999/reserve', { data: { version: 1 }, headers })).status()).toBe(404)
+  expect((await page.request.post('/api/listings/999999/reserve', { data: { version: 1, extra: true }, headers })).status()).toBe(400)
+  const { listings } = await (await page.request.get('/api/bootstrap')).json()
+  const reserved = (listings as { id: number; code: string; status: string; version: number }[]).find((l) => l.status === 'Reserved')!
+  expect(reserved).toBeTruthy()
+  const res = await page.request.post(`/api/listings/${reserved.id}/reopen`, { data: { version: reserved.version }, headers })
+  expect(res.status()).toBe(409)
+  expect(res.headers()['cache-control']).toBe('no-store')
+  expect((await res.json()).error).toEqual({ code: 'status_changed', message: `${reserved.code} was already reopened by someone else.` })
+})

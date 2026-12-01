@@ -5,7 +5,8 @@ import { getPayload, type Payload } from 'payload'
 import type { User } from '@zeta/cms-config/types'
 import { beforeAll, describe, expect, it } from 'vitest'
 
-import { createDeal, isFail, loadBootstrap, restoreDeal, trashDeal, updateDeal, type Ctx, type DealJSON } from '@/lib/data'
+import { createDeal, isFail, loadBootstrap, type Ctx, type DealJSON } from '@/lib/data'
+import { restoreDeal, trashDeal, updateDeal } from '@/lib/data-actions'
 import { DEAL_COPY, type DealInput } from '@/lib/deals'
 
 // The deal API layer (app PRD §14.3) against the Appendix D set: every §8.6.3 row answers 422
