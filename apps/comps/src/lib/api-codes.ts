@@ -11,7 +11,9 @@ export type ApiErrorCode =
   | 'duplicate_warning'
   | 'sale_already_entered'
   | 'validation'
+  | 'too_large'
   | 'rate_limited'
+  | 'unavailable'
   | 'server'
 
 export const STATUS: Record<ApiErrorCode, number> = {
@@ -26,6 +28,8 @@ export const STATUS: Record<ApiErrorCode, number> = {
   duplicate_warning: 409,
   sale_already_entered: 409,
   validation: 422,
+  too_large: 413,
   rate_limited: 429,
+  unavailable: 503,
   server: 500,
 }

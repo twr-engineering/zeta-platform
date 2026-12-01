@@ -1,10 +1,12 @@
 /**
  * Listings on the Payload Local API (v2 PRD part 03 §5, §6 publish, §9, §12): the ListingSummary
  * shape, read, add, edit, publish, delete and restore, with History, market periods, the
- * same-property warning and version conflicts. Status actions are in `data-actions.ts`; files in L5. Not `server-only`, so scripts and db tests can call it.
+ * same-property warning and version conflicts. Status actions are in `data-actions.ts`; files in
+ * `data-files.ts` (claimed here by a save). Not `server-only`, so scripts and db tests can call it.
  */
 import type { CompsListing, CompsLocation, CompsPropertyType } from '@zeta/cms-config/types'
 
+import { applyDocuments, applyPhotos, documentsOf, documentsShapeOk, fileHistory, photosOf, photosShapeOk, type DocumentsInput, type PhotosInput } from './data-files'
 import { as, inTx, isFail, loadBootstrap, lockVersion, relId, txSql, type BootstrapJSON, type Ctx, type Fail, type Req } from './data'
 import { COND_OPTS, FURN_OPTS, buildRecord, hasFurnish, hasParking, hasRooms, propertyKey, type TypeInfo } from './deals'
 import { fmtDate, manilaISO, peso } from './format'
@@ -28,7 +30,9 @@ import {
   type Platform,
   type Status,
 } from './listings'
+import { LINK_SECONDS } from './files'
 import { parsePin, pinOk, round6 } from './settings'
+import { presignGet, storageConfigured } from './storage'
 
 // ---------- the ListingSummary shape (part 03 §3) ----------
 
@@ -39,8 +43,8 @@ export type HistoryJSON = { id: number; enteredOn: string; kind: string; text: s
 
 const num = (v: number | null | undefined) => (v === null || v === undefined ? null : Number(v))
 
-export type ListingExtras = { periods: PeriodJSON[]; liveDealId: number | null; photoCount: number; documentSlots: DocSlots }
-const NO_EXTRAS: ListingExtras = { periods: [], liveDealId: null, photoCount: 0, documentSlots: { agreement: 0, title: 0, taxdec: 0, plan: 0, other: 0 } }
+export type ListingExtras = { periods: PeriodJSON[]; liveDealId: number | null; photoCount: number; documentSlots: DocSlots; cover: { id: number; key: string; position: number } | null }
+const NO_EXTRAS: ListingExtras = { periods: [], liveDealId: null, photoCount: 0, documentSlots: { agreement: 0, title: 0, taxdec: 0, plan: 0, other: 0 }, cover: null }
 
 export function serializeListing(l: CompsListing, x: ListingExtras = NO_EXTRAS) {
   return {
@@ -106,7 +110,7 @@ export function serializeListing(l: CompsListing, x: ListingExtras = NO_EXTRAS) 
     sellerSocial: l.sellerSocialPlatform && (l.sellerSocialUrl || l.sellerSocialUser) ? { platform: l.sellerSocialPlatform as Platform, url: l.sellerSocialUrl ?? '', user: l.sellerSocialUser ?? '' } : null,
     teamNotes: l.teamNotes ?? null,
     photoCount: x.photoCount,
-    // Signed 400 px links arrive with files (L5).
+    // Signed by `withCovers` (async), 400 px, valid 12 h.
     coverPhoto: null as { id: number; url: string } | null,
     documentSlots: x.documentSlots,
     createdAt: l.createdAt,
@@ -119,13 +123,13 @@ export function serializeListing(l: CompsListing, x: ListingExtras = NO_EXTRAS) 
 /** The extras of many listings at once: periods, live deal, photo and document counts. */
 export async function listingExtras(ctx: Ctx, ids: number[], req?: Req): Promise<Map<number, ListingExtras>> {
   const out = new Map<number, ListingExtras>()
-  for (const id of ids) out.set(id, { periods: [], liveDealId: null, photoCount: 0, documentSlots: { agreement: 0, title: 0, taxdec: 0, plan: 0, other: 0 } })
+  for (const id of ids) out.set(id, { periods: [], liveDealId: null, photoCount: 0, documentSlots: { agreement: 0, title: 0, taxdec: 0, plan: 0, other: 0 }, cover: null })
   if (!ids.length) return out
   const inIds = { in: ids }
   const [periods, deals, photos, docs] = await Promise.all([
     ctx.payload.find({ collection: 'comps-listing-periods', where: { listing: inIds }, sort: 'startedOn', depth: 0, pagination: false, ...as(ctx, req) }),
     ctx.payload.find({ collection: 'comps-deals', where: { listing: inIds }, depth: 0, pagination: false, select: { listing: true }, ...as(ctx, req) }),
-    ctx.payload.find({ collection: 'comps-listing-photos', where: { listing: inIds }, depth: 0, pagination: false, select: { listing: true }, ...as(ctx, req) }),
+    ctx.payload.find({ collection: 'comps-listing-photos', where: { listing: inIds }, depth: 0, pagination: false, select: { listing: true, position: true, variants: true }, ...as(ctx, req) }),
     ctx.payload.find({ collection: 'comps-listing-documents', where: { listing: inIds }, depth: 0, pagination: false, select: { listing: true, slot: true }, ...as(ctx, req) }),
   ])
   for (const p of periods.docs) out.get(relId(p.listing)!)?.periods.push({ startedOn: p.startedOn, endedOn: p.endedOn ?? null, endReason: (p.endReason as PeriodJSON['endReason']) ?? null })
@@ -135,7 +139,10 @@ export async function listingExtras(ctx: Ctx, ids: number[], req?: Req): Promise
   }
   for (const p of photos.docs) {
     const e = out.get(relId(p.listing)!)
-    if (e) e.photoCount++
+    if (!e) continue
+    e.photoCount++
+    const key = (p.variants as Record<string, string> | null)?.['400']
+    if (key && (!e.cover || Number(p.position) < e.cover.position)) e.cover = { id: p.id, key, position: Number(p.position) }
   }
   for (const d of docs.docs) {
     const e = out.get(relId(d.listing)!)
@@ -144,21 +151,33 @@ export async function listingExtras(ctx: Ctx, ids: number[], req?: Req): Promise
   return out
 }
 
+/** Signs each listing's cover link (400 px, 12 h; 03 §3). Presigning is local, no network call. */
+async function withCovers(list: ListingJSON[], x: Map<number, ListingExtras>): Promise<ListingJSON[]> {
+  if (!storageConfigured()) return list
+  await Promise.all(
+    list.map(async (l) => {
+      const c = x.get(l.id)?.cover
+      if (c) l.coverPhoto = { id: c.id, url: await presignGet('photos', c.key, { expiresIn: LINK_SECONDS.photo }) }
+    }),
+  )
+  return list
+}
+
 /** Every live listing for the bootstrap (part 03 §3): date listed newest first, drafts by created day. */
 export async function loadListings(ctx: Ctx, req?: Req): Promise<ListingJSON[]> {
   const res = await ctx.payload.find({ collection: 'comps-listings', depth: 0, pagination: false, ...as(ctx, req) })
   const x = await listingExtras(ctx, res.docs.map((l) => l.id), req)
   const day = (l: CompsListing) => l.dateListed ?? l.createdOn ?? ''
-  return res.docs
-    .sort((a, b) => (day(a) === day(b) ? b.id - a.id : day(a) < day(b) ? 1 : -1))
-    .map((l) => serializeListing(l, x.get(l.id)))
+  const list = res.docs.sort((a, b) => (day(a) === day(b) ? b.id - a.id : day(a) < day(b) ? 1 : -1)).map((l) => serializeListing(l, x.get(l.id)))
+  return withCovers(list, x)
 }
 
 export async function oneListing(ctx: Ctx, req: Req, id: number, trash = false): Promise<ListingJSON | null> {
   const res = await ctx.payload.find({ collection: 'comps-listings', where: { id: { equals: id } }, trash, depth: 0, limit: 1, ...as(ctx, req) })
   const l = res.docs[0]
   if (!l) return null
-  return serializeListing(l, (await listingExtras(ctx, [id], req)).get(id))
+  const x = await listingExtras(ctx, [id], req)
+  return (await withCovers([serializeListing(l, x.get(id))], x))[0]
 }
 
 export async function historyOf(ctx: Ctx, req: Req | undefined, id: number): Promise<HistoryJSON[]> {
@@ -170,14 +189,8 @@ export async function historyOf(ctx: Ctx, req: Req | undefined, id: number): Pro
 export async function getListing(ctx: Ctx, id: number) {
   const listing = await oneListing(ctx, {}, id)
   if (!listing) return { error: 'not_found' } as Fail
-  const docs = await ctx.payload.find({ collection: 'comps-listing-documents', where: { listing: { equals: id } }, depth: 0, pagination: false, ...as(ctx) })
-  return {
-    listing,
-    history: await historyOf(ctx, undefined, id),
-    // Photos with signed links arrive with files (L5).
-    photos: [] as { id: number; position: number; width: number; height: number; urls: Record<string, string> }[],
-    documents: docs.docs.map((d) => ({ id: d.id, slot: d.slot, fileName: d.fileName, bytes: Number(d.bytes), uploadedOn: d.uploadedOn ?? '' })),
-  }
+  const [history, photos, documents] = await Promise.all([historyOf(ctx, undefined, id), photosOf(ctx, undefined, id), documentsOf(ctx, undefined, id)])
+  return { listing, history, photos, documents }
 }
 
 // ---------- listing input (part 03 §5) ----------
@@ -190,7 +203,11 @@ export const LISTING_INPUT_KEYS = [
 ] as const
 export type ListingKey = (typeof LISTING_INPUT_KEYS)[number]
 export type ListingBody = Partial<Record<ListingKey, unknown>>
-export const LISTING_POST_KEYS = [...LISTING_INPUT_KEYS, 'publish', 'confirmDuplicate'] as const
+/** Files in the listing input (03 §5): claimed uploads and removals, applied after the fields. */
+export const FILE_INPUT_KEYS = ['photos', 'documents'] as const
+type FileBody = { photos?: unknown; documents?: unknown }
+const filesShapeOk = (b: FileBody) => (b.photos === undefined || photosShapeOk(b.photos)) && (b.documents === undefined || documentsShapeOk(b.documents))
+export const LISTING_POST_KEYS = [...LISTING_INPUT_KEYS, ...FILE_INPUT_KEYS, 'publish', 'confirmDuplicate'] as const
 export const LISTING_PATCH_KEYS = ['version', 'changes', 'overwrite', 'confirmDuplicate'] as const
 export const ACTION_KEYS = ['version', 'confirmDuplicate'] as const
 
@@ -457,9 +474,10 @@ async function nextCode(ctx: Ctx, req: Req): Promise<string> {
 export type ListingOut = { listing: ListingJSON; history: HistoryJSON[] }
 
 /** POST /api/listings: `publish` false saves a draft (S1), true publishes (S2) after the duplicate check. */
-export async function createListing(ctx: Ctx, body: ListingBody & { publish?: unknown; confirmDuplicate?: unknown }): Promise<ListingOut | Fail> {
-  const { publish, confirmDuplicate, ...input } = body
+export async function createListing(ctx: Ctx, body: ListingBody & FileBody & { publish?: unknown; confirmDuplicate?: unknown }): Promise<ListingOut | Fail> {
+  const { publish, confirmDuplicate, photos, documents, ...input } = body
   if (typeof publish !== 'boolean' || (confirmDuplicate !== undefined && typeof confirmDuplicate !== 'boolean')) return { error: 'bad_request' }
+  if (!filesShapeOk({ photos, documents })) return { error: 'bad_request' }
   if (input.mode === undefined || !listingShapeOk(input)) return { error: 'bad_request' }
   return inTx(ctx.payload, async (req) => {
     const byHand = input.dateListed !== undefined && input.dateListed !== null
@@ -485,6 +503,15 @@ export async function createListing(ctx: Ctx, body: ListingBody & { publish?: un
       await ctx.payload.create({ collection: 'comps-listing-periods', data: { listing: doc.id, startedOn: dateListed! }, depth: 0, ...as(ctx, req) })
       history.push(await addHistory(ctx, req, doc.id, 'status', `Listed at ${priceWords(built.data.mode as Mode, built.data.price as number | null)}`, dateListed!))
     } else history.push(await addHistory(ctx, req, doc.id, 'created', 'Draft created'))
+    // Photos and documents picked in the form are claimed in the same transaction (03 §12).
+    if (photos) {
+      const f = await applyPhotos(ctx, req, doc.id, photos as PhotosInput)
+      if (f) return f
+    }
+    if (documents) {
+      const r = await applyDocuments(ctx, req, doc.id, { add: (documents as DocumentsInput).add })
+      if (isFail(r)) return r
+    }
     return { listing: (await oneListing(ctx, req, doc.id))!, history }
   })
 }
@@ -510,7 +537,9 @@ export async function patchListing(ctx: Ctx, id: number, body: Partial<Record<(t
   const version = typeof body.version === 'number' && Number.isInteger(body.version) && body.version > 0 ? body.version : null
   const changes = body.changes && typeof body.changes === 'object' && !Array.isArray(body.changes) ? (body.changes as ListingBody) : null
   if (!version || !changes || (body.overwrite !== undefined && typeof body.overwrite !== 'boolean') || (body.confirmDuplicate !== undefined && typeof body.confirmDuplicate !== 'boolean')) return { error: 'bad_request' }
-  if (Object.keys(changes).some((k) => !(LISTING_INPUT_KEYS as readonly string[]).includes(k)) || !listingShapeOk(changes)) return { error: 'bad_request' }
+  const { photos, documents, ...fieldChanges } = changes as ListingBody & FileBody
+  if (Object.keys(fieldChanges).some((k) => !(LISTING_INPUT_KEYS as readonly string[]).includes(k)) || !listingShapeOk(fieldChanges)) return { error: 'bad_request' }
+  if (!filesShapeOk({ photos, documents })) return { error: 'bad_request' }
   return inTx(ctx.payload, async (req) => {
     const locked = await lockListing(ctx, req, id)
     if (!locked) return { error: 'not_found' }
@@ -518,8 +547,8 @@ export async function patchListing(ctx: Ctx, id: number, body: Partial<Record<(t
     if (locked.version !== version && body.overwrite !== true) return { error: 'version_conflict', current: cur }
     const published = cur.status !== 'Draft'
     const soft = cur.status === 'Draft' || ((cur.status === 'Closed' || cur.status === 'Off') && !(cur.status === 'Closed' && cur.mode === 'Sale' && cur.liveDealId))
-    const input: ListingBody = { ...listingToInput(cur), ...changes }
-    const dateChanged = 'dateListed' in changes && changes.dateListed !== (cur.dateListedByHand || published ? cur.dateListed : null)
+    const input: ListingBody = { ...listingToInput(cur), ...fieldChanges }
+    const dateChanged = 'dateListed' in fieldChanges && fieldChanges.dateListed !== (cur.dateListedByHand || published ? cur.dateListed : null)
     const first = [...cur.marketPeriods].sort((a, b) => (a.startedOn < b.startedOn ? -1 : 1))[0]
     const saved: ListingInput['saved'] = {
       status: cur.status,
@@ -566,6 +595,16 @@ export async function patchListing(ctx: Ctx, id: number, body: Partial<Record<(t
     }
     const written: HistoryJSON[] = []
     for (const h of history) written.push(await addHistory(ctx, req, id, h.kind, h.text))
+    // Files added or removed in the form are saved with the listing (03 §5, S15 H23/H24).
+    if (photos) {
+      const f = await applyPhotos(ctx, req, id, photos as PhotosInput)
+      if (f) return f
+    }
+    if (documents) {
+      const r = await applyDocuments(ctx, req, id, documents as DocumentsInput)
+      if (isFail(r)) return r
+      written.push(...(await fileHistory(ctx, req, id, r)))
+    }
     const after = (await oneListing(ctx, req, id))!
     // S15: a Closed sale's live deal follows the listing's facts in the same transaction.
     await syncLiveDeal(ctx, req, after)

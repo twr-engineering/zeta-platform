@@ -22,6 +22,9 @@ const nextConfig: NextConfig = {
     ]
   },
   poweredByHeader: false,
+  // v2 L5: image work and the S3 client run as plain Node packages (the HEIC decoder carries its
+  // WASM inline, which bundling would only slow down).
+  serverExternalPackages: ['heic-decode', 'libheif-js', '@aws-sdk/client-s3', '@aws-sdk/s3-request-presigner'],
 }
 
 // withPayload keeps Payload's server-only dependencies (db driver, sharp) out of the bundle.

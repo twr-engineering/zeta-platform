@@ -131,3 +131,38 @@ test('the status actions: origin checked, 404 for unknown, 409 status_changed fr
   expect(res.headers()['cache-control']).toBe('no-store')
   expect((await res.json()).error).toEqual({ code: 'status_changed', message: `${reserved.code} was already reopened by someone else.` })
 })
+
+test('the file routes: origin checked, 413 over the size, 404 for unknown, an upload through the signed link (v2 API-014, SEC-003, SEC-006)', async ({ page, baseURL }) => {
+  const headers = { origin: baseURL! }
+  const evil = { origin: 'https://evil.example' }
+  expect((await page.request.post('/api/uploads', { data: { kind: 'photo', fileName: 'a.jpg', bytes: 10 }, headers: evil })).status()).toBe(403)
+  expect((await page.request.post('/api/uploads/00000000-0000-4000-8000-000000000000/confirm', { headers: evil })).status()).toBe(403)
+  expect((await page.request.post('/api/listings/999999/documents', { data: { version: 1, add: [] }, headers: evil })).status()).toBe(403)
+  expect((await page.request.delete('/api/listings/999999/documents/1?version=1', { headers: evil })).status()).toBe(403)
+  const big = await page.request.post('/api/uploads', { data: { kind: 'photo', fileName: 'big.jpg', bytes: 16_000_000 }, headers })
+  expect(big.status()).toBe(413)
+  expect(big.headers()['cache-control']).toBe('no-store')
+  expect((await big.json()).error).toEqual({ code: 'too_large', message: 'big.jpg is over 15 MB. Try a smaller copy.' })
+  expect((await page.request.post('/api/uploads/00000000-0000-4000-8000-000000000000/confirm', { headers })).status()).toBe(404)
+  expect((await page.request.get('/api/listings/999999/photos/links')).status()).toBe(404)
+  expect((await page.request.get('/api/listings/999999/documents/1/link')).status()).toBe(404)
+  expect((await page.request.delete('/api/listings/999999/documents/1?version=1', { headers })).status()).toBe(404)
+
+  // The store is local MinIO in the gate; staging and production use Supabase Storage.
+  const start = await page.request.post('/api/uploads', { data: { kind: 'document', fileName: 'notes.txt', bytes: 5, contentType: 'text/plain' }, headers })
+  if (start.status() === 503) return
+  expect(start.status()).toBe(200)
+  const { uploadId, uploadUrl } = await start.json()
+  expect((await fetch(uploadUrl, { method: 'PUT', body: 'hello' })).status).toBe(200)
+  const confirm = await page.request.post(`/api/uploads/${uploadId}/confirm`, { headers })
+  expect(await confirm.json()).toEqual({ uploadId, kind: 'document', fileName: 'notes.txt', bytes: 5 })
+  // A HEIC photo goes through the WASM decoder in the built server.
+  const heic = readFileSync(new URL('../fixtures/sample.heic', import.meta.url))
+  const p = await (await page.request.post('/api/uploads', { data: { kind: 'photo', fileName: 'IMG_1.HEIC', bytes: heic.length }, headers })).json()
+  expect((await fetch(p.uploadUrl, { method: 'PUT', body: new Uint8Array(heic) })).status).toBe(200)
+  const pc = await (await page.request.post(`/api/uploads/${p.uploadId}/confirm`, { headers })).json()
+  expect(pc).toMatchObject({ uploadId: p.uploadId, kind: 'photo', fileName: 'IMG_1.HEIC' })
+  expect((await fetch(pc.previewUrl)).headers.get('content-type')).toBe('image/webp')
+  const csp = (await page.request.get('/login')).headers()['content-security-policy']
+  expect(csp).toContain(`connect-src 'self' ${new URL(uploadUrl).origin}`)
+})
