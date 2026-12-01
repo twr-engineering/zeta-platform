@@ -1,5 +1,6 @@
 /**
- * Content-Security-Policy (app PRD NFR-010): the app itself, the map tile host and nothing else.
+ * Content-Security-Policy (app PRD NFR-010, v2 SEC-003): the app itself, the map tile host, the
+ * file storage host (signed photo links and the browser's upload PUT) and nothing else.
  * Scripts carry a fresh per-request nonce (set by proxy.ts; Next applies it to its own scripts).
  * Styles allow 'unsafe-inline': React renders `style` attributes and Leaflet positions markers with
  * inline styles, which a nonce cannot cover. Fonts are self-hosted by next/font, so no font host.
@@ -17,15 +18,25 @@ export function tileOrigin(template = process.env.NEXT_PUBLIC_TILE_URL || DEFAUL
   }
 }
 
-export function buildCsp(opts: { nonce: string; dev: boolean; https: boolean; tile?: string }): string {
+/** The origin of the S3 endpoint (`STORAGE_S3_ENDPOINT`), or '' when unset. Kept here so the proxy does not load the S3 client. */
+export function fileOrigin(endpoint = process.env.STORAGE_S3_ENDPOINT): string {
+  try {
+    return endpoint ? new URL(endpoint).origin : ''
+  } catch {
+    return ''
+  }
+}
+
+export function buildCsp(opts: { nonce: string; dev: boolean; https: boolean; tile?: string; files?: string }): string {
   const tile = opts.tile ?? tileOrigin()
+  const files = opts.files ?? fileOrigin()
   const parts = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${opts.nonce}' 'strict-dynamic'${opts.dev ? " 'unsafe-eval'" : ''}`,
     "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' data: blob:${tile ? ' ' + tile : ''}`,
+    `img-src 'self' data: blob:${tile ? ' ' + tile : ''}${files ? ' ' + files : ''}`,
     "font-src 'self'",
-    "connect-src 'self'",
+    `connect-src 'self'${files ? ' ' + files : ''}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
