@@ -9,6 +9,8 @@ import type { TrendBy } from './rates'
 import { DEFAULT_CMA_SETTINGS, type CmaSettings } from './cma'
 import type { Furn } from './deals'
 import { compsPool } from './pool'
+import type { ListingJSON } from './data-listings'
+import { DEFAULT_LBAR, type LBar, type LSort, type LTab } from './listings/view'
 
 /**
  * The one client store for the browser tab (app PRD §5.1). M2 holds the bootstrap data
@@ -90,7 +92,25 @@ type DataState = {
   setCma: (f: CmaForm | null) => void
   cmaSettings: CmaSettings
   setCmaSettings: (s: CmaSettings) => void
+
+  /** Listings (v2 06a): the bar, the search as typed, the tab, the sort, "Show all", the open listing. */
+  lst: ListingsView
+  setLst: (patch: Partial<ListingsView>) => void
+  /** The bar's type: also drops the sheet filters that no longer fit (04 §14). */
+  setLType: (type: string) => void
+  /** "Sale and rent": a new mode clears the price (04 §2.8). */
+  setLMode: (mode: LBar['mode']) => void
+  /** "Clear" and "Clear filters": search, mode, price, type and sheet filters off. */
+  clearListingFilters: () => void
+  selListing: number | null
+  setSelListing: (id: number | null) => void
+  /** After a listing write: the answer replaces the row (no full reload). */
+  upsertListing: (l: ListingJSON) => void
+  removeListing: (id: number) => void
 }
+
+export type ListingsView = { bar: LBar; query: string; tab: LTab; sort: LSort; showAll: boolean }
+const DEFAULT_LST: ListingsView = { bar: DEFAULT_LBAR, query: '', tab: 'active', sort: 'newest', showAll: false }
 
 /** The CMA property card as typed (§7.3.2). Place and type are `id:N`; sizes and numbers as typed. */
 export type CmaForm = {
@@ -278,13 +298,23 @@ export const useData = create<DataState>()((set, get) => ({
   setCma: (cma) => set({ cma }),
   cmaSettings: DEFAULT_CMA_SETTINGS,
   setCmaSettings: (cmaSettings) => set({ cmaSettings }),
+  lst: DEFAULT_LST,
+  setLst: (patch) => set((st) => ({ lst: { ...st.lst, ...patch } })),
+  setLType: (type) =>
+    set((st) => ({ lst: { ...st.lst, showAll: false, bar: { ...st.lst.bar, type, fx: keepFitting(st.lst.bar.fx, typeInfoOf(type, st.types)) } } })),
+  setLMode: (mode) => set((st) => ({ lst: { ...st.lst, showAll: false, bar: { ...st.lst.bar, mode, lo: null, hi: null } } })),
+  clearListingFilters: () => set((st) => ({ lst: { ...st.lst, bar: DEFAULT_LBAR, query: '', showAll: false } })),
+  selListing: null,
+  setSelListing: (selListing) => set({ selListing }),
+  upsertListing: (l) => set((st) => ({ listings: st.listings.some((x) => x.id === l.id) ? st.listings.map((x) => (x.id === l.id ? l : x)) : [l, ...st.listings] })),
+  removeListing: (id) => set((st) => ({ listings: st.listings.filter((x) => x.id !== id) })),
 }))
 
 /** Only text fields count as unsaved work in a new draft (§7.4.8): the type select always has a value. */
 export const DRAFT_TEXT_KEYS = ['pin', 'details', 'area', 'lotArea', 'frontage', 'price', 'date', 'asking', 'dom', 'codeOrLink', 'note', 'year', 'floor'] as const
 export const draftHasText = (d: DealDraft | null) => !!d && DRAFT_TEXT_KEYS.some((k) => d[k].trim() !== '')
 
-export type ApiResult<T> = { ok: true; status: number; data: T } | { ok: false; status: number; code: string; message?: string; field?: string }
+export type ApiResult<T> = { ok: true; status: number; data: T } | { ok: false; status: number; code: string; message?: string; field?: string; body?: unknown }
 
 /** JSON call to the Comps API. 401 sends the user to login; network errors come back as status 0. */
 export async function api<T>(path: string, method: string, body?: unknown): Promise<ApiResult<T>> {
@@ -303,7 +333,7 @@ export async function api<T>(path: string, method: string, body?: unknown): Prom
   const json = res.status === 204 ? null : await res.json().catch(() => null)
   if (res.ok) return { ok: true, status: res.status, data: json as T }
   const err = (json as { error?: { code?: string; message?: string; field?: string } } | null)?.error
-  return { ok: false, status: res.status, code: err?.code ?? 'server', message: err?.message, field: err?.field }
+  return { ok: false, status: res.status, code: err?.code ?? 'server', message: err?.message, field: err?.field, body: json }
 }
 
 /** Deals in cities used for comps (lib/pool): what Closed deals, Market rates and the CMA count. */

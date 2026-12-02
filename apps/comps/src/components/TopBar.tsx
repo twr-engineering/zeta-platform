@@ -10,6 +10,7 @@ import { Icon } from './Icon'
 import { Logo } from './Logo'
 
 const TABS = [
+  { href: '/listings', label: 'Listings', icon: 'tabListings' },
   { href: '/deals', label: 'Closed deals', icon: 'tabDeals' },
   { href: '/market-rates', label: 'Market rates', icon: 'tabRates' },
   { href: '/cma', label: 'CMA', icon: 'tabCma', title: 'Comparative Market Analysis' },
@@ -23,6 +24,8 @@ export function TopBar({ name }: { name: string }) {
   const acct = useRef<HTMLDivElement>(null)
   const btn = useRef<HTMLButtonElement>(null)
   const onAddOrEdit = pathname === '/deals/new' || /^\/deals\/[^/]+\/edit$/.test(pathname)
+  const onListingForm = pathname === '/listings/new' || /^\/listings\/[^/]+\/edit$/.test(pathname)
+  const onListings = pathname === '/listings' || pathname.startsWith('/listings/')
   const initial = (name.trim()[0] || 'J').toUpperCase()
 
   useEffect(() => {
@@ -61,18 +64,24 @@ export function TopBar({ name }: { name: string }) {
         </GuardedLink>
         <nav className="tabs" aria-label="Sections">
           {TABS.map((t) => (
-            <GuardedLink key={t.href} className="tab" href={t.href} aria-current={pathname === t.href ? 'page' : undefined} title={'title' in t ? t.title : undefined}>
+            <GuardedLink key={t.href} className="tab" href={t.href} aria-current={pathname === t.href || (t.href === '/listings' && onListings) ? 'page' : undefined} title={'title' in t ? t.title : undefined}>
               <Icon name={t.icon} className="tabicon" />
               <span>{t.label}</span>
             </GuardedLink>
           ))}
         </nav>
         <div className="topright">
-          {!onAddOrEdit && (
-            <Link className="btn primary" href="/deals/new">
-              + Add a deal
-            </Link>
-          )}
+          {onListings
+            ? !onListingForm && (
+                <Link className="btn primary" href="/listings/new">
+                  + Add a listing
+                </Link>
+              )
+            : !onAddOrEdit && (
+                <Link className="btn primary" href="/deals/new">
+                  + Add a deal
+                </Link>
+              )}
           <div className="acct" ref={acct}>
             <button
               ref={btn}

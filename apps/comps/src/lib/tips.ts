@@ -37,6 +37,8 @@ export const TIPS = {
   phase: ['Phase or tower', 'Shows when this place has phases or towers saved in Settings. It reads Tower or building for condos and Phase for lots and houses. Pick from the list. The place stays one place for comps, and the phase lets you split it later, for example by drawing phase boundaries.'],
   usecomps: ['Used for comps', 'Only resale deals in cities with this on show in Closed deals, Market rates and the CMA. Turn a city on once there are enough sales there to compare.'],
   pricedby: ['Priced per sqm of', 'Lots are priced per sqm of lot area. Houses, buildings and condo units are priced per sqm of floor area. For houses and buildings, the lot area is saved too.'],
+  listingSold: ['Sold price', 'The real agreed price, if you know it is accurate. Leave it blank if not: the listing is still marked sold, but it is not added to the comps.'],
+  team: ['Team only', 'Only the Zeta team sees this. It never shows on the public website or in posts.'],
 } as const satisfies Record<string, readonly [string, string]>
 
 export type TipKey = keyof typeof TIPS

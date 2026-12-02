@@ -17,6 +17,19 @@ export function LoadError() {
   )
 }
 
+/** The same banner with a screen's own words (v2 06a §10). */
+export function LoadErrorText({ text }: { text: string }) {
+  const load = useData((s) => s.load)
+  return (
+    <div className="err loaderr" role="alert">
+      {text}{' '}
+      <button type="button" className="link bad" onClick={() => void load()}>
+        Try again
+      </button>
+    </div>
+  )
+}
+
 /** A table skeleton (§10.6.21): `rows` blocks in --surface-2. */
 export function TableSkeleton({ rows = 6, height = 44 }: { rows?: number; height?: number }) {
   return (
