@@ -38,6 +38,35 @@ test('axe: every screen and open dialog, in this theme (E13, A11Y-001, A11Y-006)
   await axe(page, 'Filters sheet')
   await page.keyboard.press('Escape')
 
+  await ready(page, '/listings', '.lcard')
+  await axe(page, 'Listings')
+  await page.locator('#lPrice').click()
+  await axe(page, 'Listings price picker')
+  await page.keyboard.press('Escape')
+  await page.locator('#lMore').click()
+  await axe(page, 'Listings Filters sheet')
+  await page.keyboard.press('Escape')
+  await page.locator('#ltab-all').click()
+  await page.locator('.lcard').first().click()
+  await axe(page, 'Listing panel')
+  for (const t of ['price', 'agreement', 'history']) {
+    await page.locator(`#lpt-${t}`).click()
+    await axe(page, `Listing panel, ${t} tab`)
+  }
+  await page.locator('#lpClose').click()
+  await page.locator('#ltab-active').click()
+  await page.locator('.lcard').first().click()
+  await page.locator('#lpMain').click()
+  await expect(page.locator('#closeDlg')).toBeVisible()
+  await axe(page, 'Mark sold dialog')
+  await page.keyboard.press('Escape')
+  await page.locator('#lpMore').click()
+  await axe(page, 'Listing panel menu')
+  await page.locator('#lpOff').click()
+  await expect(page.locator('#offDlg')).toBeVisible()
+  await axe(page, 'Take off the market dialog')
+  await page.keyboard.press('Escape')
+
   await ready(page, '/market-rates', '#summary tbody tr')
   await page.locator('#lowToggle').click()
   await axe(page, 'Market rates')
@@ -91,6 +120,7 @@ test('axe: login', async ({ browser }) => {
 // ---------- responsive (E12, RSP-001, RSP-002) ----------
 
 const SCREENS: [string, string, string][] = [
+  ['Listings', '/listings', '.lcard'],
   ['Closed deals', '/deals', '.drow'],
   ['Market rates', '/market-rates', '#summary tbody tr'],
   ['CMA', '/cma', '#sArea'],
@@ -273,6 +303,20 @@ test.describe('touch', () => {
     await page.locator('#fMore').click()
     expect(await smallTargets(page), 'Filters sheet').toEqual([])
     await page.locator('#fDone').click()
+    await ready(page, '/listings', '.lcard')
+    expect(await smallTargets(page), 'Listings').toEqual([])
+    await page.locator('#lPrice').click()
+    expect(await smallTargets(page), 'Listings price picker').toEqual([])
+    await page.keyboard.press('Escape')
+    await page.locator('.lcard').first().click()
+    for (const t of ['overview', 'agreement']) {
+      await page.locator(`#lpt-${t}`).click()
+      expect(await smallTargets(page), `Listing panel ${t}`).toEqual([])
+    }
+    await page.locator('#lpMore').click()
+    expect(await smallTargets(page), 'Listing panel menu').toEqual([])
+    await page.keyboard.press('Escape')
+    await page.locator('#lpClose').click()
     await ready(page, '/market-rates', '#summary tbody tr')
     expect(await smallTargets(page), 'Market rates').toEqual([])
     await ready(page, '/cma', '#sArea')

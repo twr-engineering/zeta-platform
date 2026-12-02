@@ -5,6 +5,7 @@
  * reference build so the two can be compared.
  */
 import type { DealJSON, TypeJSON } from './data'
+import type { Form } from './settings'
 import { FIN_OPTS, FURN_OPTS, COND_OPTS, LEGACY_TYPE, hasFurnish, hasRooms, refKey, type TypeInfo } from './deals'
 import { MIN_DEALS, pctSorted } from './stats'
 
@@ -51,7 +52,34 @@ export function typeInfoOf(typeKey: string, types: TypeJSON[]): TypeInfo | null 
 
 export type Range = [number, number]
 export type FxValue = string | Range
-export type FKey = 'larea' | 'farea' | 'fin' | 'front' | 'feat' | 'terrain' | 'beds' | 'cbeds' | 'baths' | 'park' | 'cpark' | 'cond' | 'furn' | 'floor'
+export type FKey = 'larea' | 'farea' | 'fin' | 'front' | 'feat' | 'terrain' | 'beds' | 'cbeds' | 'baths' | 'park' | 'cpark' | 'cond' | 'furn' | 'floor' | 'ag' | 'pur' | 'recent'
+/**
+ * What a filter reads from a record. A closed deal is one as it is; a listing is mapped to one
+ * (`listingRow` in lib/listings/view). The last three are for listings only.
+ */
+export type FRow = {
+  type: { form: Form }
+  area: number | null
+  lotArea: number | null
+  frontage: number | null
+  beds: number | null
+  baths: number | null
+  parking: number | null
+  floor: number | null
+  corner: boolean
+  view: string | null
+  terrain: string | null
+  cond: string | null
+  furn: string | null
+  fin: string | null
+  ag?: string | null
+  /** Price upon request with a price. */
+  pur?: boolean
+  /** Days since the date listed; null for drafts and dates in the future. */
+  listedDays?: number | null
+}
+/** Which screen's sheet a filter is on (v2 04 §14): both when unset. */
+export type FScope = 'deals' | 'listings'
 /** The count filters, which have a "Use exact match" tick stored as the key plus `x` (v2 04 §14). */
 export type CountKey = 'beds' | 'cbeds' | 'baths' | 'park' | 'cpark'
 export type ExactKey = `${CountKey}x`
@@ -68,15 +96,16 @@ export type FDef = {
   /** Count filters: the labels with "Use exact match" ticked, in the same order as `opts`. */
   exact?: readonly string[]
   /** The value a slider reads from a deal (lots: area; houses: lotArea…). */
-  range?: (d: DealJSON) => number | null
-  test?: (d: DealJSON, v: string, exact: boolean) => boolean
+  range?: (d: FRow) => number | null
+  test?: (d: FRow, v: string, exact: boolean) => boolean
+  only?: FScope
 }
 
 /**
  * A count filter: at least n, or with "Use exact match" exactly n with the top choice meaning that
  * many or more. A choice of 0 (Studio, None) always means exactly 0.
  */
-const count = (pick: (d: DealJSON) => number | null, top: number) => (d: DealJSON, v: string, exact: boolean) => {
+const count = (pick: (d: FRow) => number | null, top: number) => (d: FRow, v: string, exact: boolean) => {
   const x = pick(d)
   if (x === null || x === undefined) return false
   const n = Number(v)
@@ -84,7 +113,7 @@ const count = (pick: (d: DealJSON) => number | null, top: number) => (d: DealJSO
   if (!exact || n >= top) return x >= n
   return x === n
 }
-const bandIn = (pick: (d: DealJSON) => number | null, lo: number, hi: number) => (d: DealJSON, v: string) => {
+const bandIn = (pick: (d: FRow) => number | null, lo: number, hi: number) => (d: FRow, v: string) => {
   const x = pick(d)
   if (!(x && x > 0)) return false
   return v === 'a' ? x < lo : v === 'b' ? x >= lo && x <= hi : x > hi
@@ -108,8 +137,17 @@ export const FDEFS: readonly FDef[] = [
   },
   { k: 'cond', label: 'Condition', when: 'house', kind: 'select', opts: any(COND_OPTS), test: (d, v) => d.cond === v },
   { k: 'furn', label: 'Furnishing', when: 'furnish', kind: 'select', opts: any(FURN_OPTS), test: (d, v) => d.furn === v },
-  { k: 'fin', label: 'Mode of payment', when: 'all', kind: 'select', opts: any(FIN_OPTS), test: (d, v) => d.fin === v },
+  { k: 'fin', label: 'Mode of payment', when: 'all', kind: 'select', opts: any(FIN_OPTS), test: (d, v) => d.fin === v, only: 'deals' },
+  { k: 'ag', label: 'Agreement type', when: 'all', kind: 'choice', opts: [['Exclusive', 'Exclusive'], ['Non-exclusive', 'Non-exclusive']], test: (d, v) => d.ag === v, only: 'listings' },
+  { k: 'pur', label: 'Price on the website', when: 'all', kind: 'choice', opts: [['shown', 'Shown'], ['hidden', 'Price upon request']], test: (d, v) => (v === 'hidden' ? !!d.pur : !d.pur), only: 'listings' },
+  {
+    k: 'recent', label: 'Listed', when: 'all', kind: 'choice', opts: [['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['old', '90+ days']],
+    test: (d, v) => (d.listedDays === null || d.listedDays === undefined ? false : v === 'old' ? d.listedDays > 90 : d.listedDays <= Number(v)),
+    only: 'listings',
+  },
 ]
+
+const inScope = (d: FDef, scope: FScope) => !d.only || d.only === scope
 
 /** The note at the top of the sheet with no type picked (v2 06a, K8: one note, only with no type). */
 export const NO_TYPE_NOTE =
@@ -145,17 +183,18 @@ export function keepFitting(fx: Fx, t: TypeInfo | null): Fx {
 
 const RANK = { range: 0, choice: 1, select: 2 } as const
 /** The sheet's sections: sliders, then choice buttons, then selects, FDEFS order inside each. */
-export const visibleDefs = (t: TypeInfo | null) =>
+export const visibleDefs = (t: TypeInfo | null, scope: FScope = 'deals') =>
   FDEFS.map((d, i) => [d, i] as const)
-    .filter(([d]) => fitsType(d, t))
+    .filter(([d]) => fitsType(d, t) && inScope(d, scope))
     .sort((a, b) => RANK[a[0].kind] - RANK[b[0].kind] || a[1] - b[1])
     .map(([d]) => d)
 
 /** The sheet filters that are on and visible for the type: the badge count (§6.3). */
-export const activeDefs = (fx: Fx, t: TypeInfo | null) => FDEFS.filter((d) => fitsType(d, t) && fx[d.k] !== undefined && fx[d.k] !== '')
+export const activeDefs = (fx: Fx, t: TypeInfo | null, scope: FScope = 'deals') =>
+  FDEFS.filter((d) => fitsType(d, t) && inScope(d, scope) && fx[d.k] !== undefined && fx[d.k] !== '')
 
-/** Does a deal pass one sheet filter? A filter leaves out deals where the detail was not recorded. */
-function passes(def: FDef, d: DealJSON, v: FxValue, exact = false): boolean {
+/** Does a record pass one sheet filter? A filter leaves out records where the detail was not recorded. */
+export function passes(def: FDef, d: FRow, v: FxValue, exact = false): boolean {
   if (def.kind === 'range') {
     const a = def.range!(d)
     const [lo, hi] = v as Range
@@ -281,8 +320,9 @@ export type RangeInfo = { min: number; max: number; step: number; bins: number[]
  * `rangeInfo()` (v2 04 §2.12): ends from every deal of the picked type (every deal when none is
  * picked) in the pool, not only the filtered ones, rounded out to the step; 24-bin histogram.
  */
-export function rangeInfo(def: FDef, deals: DealJSON[], fType: string, t: TypeInfo | null): RangeInfo {
-  const vals = (fType ? deals.filter((d) => typeKeyOf(d) === fType) : deals).map((d) => def.range!(d)).filter((a): a is number => !!a && a > 0)
+export function rangeInfo<R extends FRow>(def: FDef, deals: readonly R[], fType: string, t: TypeInfo | null, keyOf?: (r: R) => string): RangeInfo {
+  const key = keyOf ?? ((r: R) => typeKeyOf(r as unknown as DealJSON))
+  const vals = (fType ? deals.filter((d) => key(d) === fType) : deals).map((d) => def.range!(d)).filter((a): a is number => !!a && a > 0)
   let lo: number
   let hi: number
   if (vals.length >= 2) {

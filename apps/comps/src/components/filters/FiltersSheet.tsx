@@ -11,6 +11,8 @@ import {
   visibleDefs,
   type ExactKey,
   type FDef,
+  type FRow,
+  type FScope,
   type Fx,
   type Range,
   type RangeInfo,
@@ -26,14 +28,48 @@ import { useCompsDeals, useData } from '@/lib/store'
  * once; the button counts what the list will show (search included on Closed deals, R8).
  */
 export function FiltersSheet({ open, countSearch, onClose }: { open: boolean; countSearch: boolean; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  const title = useRef<HTMLHeadingElement>(null)
   const bar = useData((s) => s.bar)
   const types = useData((s) => s.types)
   const deals = useCompsDeals()
   const query = useData((s) => s.query)
   const setFx = useData((s) => s.setFx)
   const resetFx = useData((s) => s.resetFx)
+  const shown = shownDeals(deals, types, bar, query)
+  const n = (countSearch ? shown.list : shown.inFilters).length
+  return (
+    <SheetView
+      open={open}
+      onClose={onClose}
+      scope="deals"
+      fType={bar.fType}
+      fx={bar.fx}
+      rows={deals}
+      setFx={setFx}
+      resetFx={resetFx}
+      showText={`Show ${n} deal${n === 1 ? '' : 's'}`}
+    />
+  )
+}
+
+type SheetProps<R extends FRow> = {
+  open: boolean
+  onClose: () => void
+  scope: FScope
+  fType: string
+  fx: Fx
+  /** Every record of the screen: the sliders' ends and histograms. */
+  rows: readonly R[]
+  keyOf?: (r: R) => string
+  setFx: (fx: Fx) => void
+  resetFx: () => void
+  showText: string
+}
+
+/** The sheet itself, for either screen's bar. */
+export function SheetView<R extends FRow>({ open, onClose, scope, fType, fx, rows, keyOf, setFx, resetFx, showText }: SheetProps<R>) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const title = useRef<HTMLHeadingElement>(null)
+  const types = useData((s) => s.types)
 
   useEffect(() => {
     const d = ref.current!
@@ -43,15 +79,14 @@ export function FiltersSheet({ open, countSearch, onClose }: { open: boolean; co
     } else if (!open && d.open) d.close()
   }, [open])
 
-  const t = typeInfoOf(bar.fType, types)
-  const defs = visibleDefs(t)
-  const shown = shownDeals(deals, types, bar, query)
-  const n = (countSearch ? shown.list : shown.inFilters).length
+  const t = typeInfoOf(fType, types)
+  const defs = visibleDefs(t, scope)
+  const bar = { fType, fx }
   const put = (k: FDef['k'] | ExactKey, v: Fx[FDef['k']] | undefined) => {
-    const fx: Record<string, unknown> = { ...bar.fx }
-    if (v === undefined || v === '') delete fx[k]
-    else fx[k] = v
-    setFx(fx as Fx)
+    const next: Record<string, unknown> = { ...fx }
+    if (v === undefined || v === '') delete next[k]
+    else next[k] = v
+    setFx(next as Fx)
   }
 
   return (
@@ -78,7 +113,7 @@ export function FiltersSheet({ open, countSearch, onClose }: { open: boolean; co
         {open &&
           defs.map((d) =>
             d.kind === 'range' ? (
-              <RangeSection key={`${bar.fType}-${d.k}`} def={d} info={rangeInfo(d, deals, bar.fType, t)} value={bar.fx[d.k] as Range | undefined} onChange={(v) => put(d.k, v)} />
+              <RangeSection key={`${bar.fType}-${d.k}`} def={d} info={rangeInfo(d, rows, bar.fType, t, keyOf)} value={bar.fx[d.k] as Range | undefined} onChange={(v) => put(d.k, v)} />
             ) : (
               <div className="fsec" key={d.k}>
                 <span className="k" id={`fk-${d.k}`}>
@@ -124,7 +159,7 @@ export function FiltersSheet({ open, countSearch, onClose }: { open: boolean; co
           Reset
         </button>
         <button type="button" className="btn primary" id="fDone" onClick={() => ref.current?.close()}>
-          Show {n} deal{n === 1 ? '' : 's'}
+          {showText}
         </button>
       </div>
     </dialog>
