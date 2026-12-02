@@ -27,19 +27,25 @@ export function useListingRows(): LRow[] {
   return listingRows(listings, types, locations, cities, today)
 }
 
-export type Shown = { counts: Record<LTab, number>; list: LRow[]; inTabNoPrice: LRow[] }
+/**
+ * `list`: what the cards show (a clicked map group narrows it); `all`: the list without the group,
+ * which the map draws; `inTabNoPrice`: the tab's rows without the price filter (the histogram).
+ */
+export type Shown = { counts: Record<LTab, number>; list: LRow[]; all: LRow[]; inTabNoPrice: LRow[] }
 
 let shownCache: { key: unknown[]; out: Shown } | null = null
 
-export function shownListings(rows: LRow[], types: TypeJSON[], bar: LBar, query: string, tab: LTab, sort: LSort): Shown {
+export function shownListings(rows: LRow[], types: TypeJSON[], bar: LBar, query: string, tab: LTab, sort: LSort, group: number[] | null = null): Shown {
   const q = query.trim()
-  const key = [rows, types, bar, q, tab, sort]
+  const key = [rows, types, bar, q, tab, sort, group]
   if (!shownCache || !same(shownCache.key, key)) {
     const counts = tabCounts(rows, bar, types, q)
     const inTabRows = rows.filter((r) => inTab(r, tab))
-    const list = sortRows(inTabRows.filter((r) => passesBar(r, bar, types, q)), sort)
+    const all = sortRows(inTabRows.filter((r) => passesBar(r, bar, types, q)), sort)
+    const ids = group ? new Set(group) : null
+    const list = ids ? all.filter((r) => ids.has(r.l.id)) : all
     const inTabNoPrice = inTabRows.filter((r) => passesBar(r, bar, types, q, { price: false }))
-    shownCache = { key, out: { counts, list, inTabNoPrice } }
+    shownCache = { key, out: { counts, list, all, inTabNoPrice } }
   }
   return shownCache.out
 }
@@ -49,5 +55,5 @@ export function useShownListings(): Shown {
   const rows = useListingRows()
   const types = useData((s) => s.types)
   const lst = useData((s) => s.lst)
-  return shownListings(rows, types, lst.bar, lst.query, lst.tab, lst.sort)
+  return shownListings(rows, types, lst.bar, lst.query, lst.tab, lst.sort, lst.mapGroup)
 }

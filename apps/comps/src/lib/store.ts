@@ -104,13 +104,35 @@ type DataState = {
   clearListingFilters: () => void
   selListing: number | null
   setSelListing: (id: number | null) => void
+  /** The listing hovered on the map or in the cards: the other side shows it too (06a §5). */
+  hovListing: number | null
+  setHovListing: (id: number | null) => void
   /** After a listing write: the answer replaces the row (no full reload). */
   upsertListing: (l: ListingJSON) => void
   removeListing: (id: number) => void
 }
 
-export type ListingsView = { bar: LBar; query: string; tab: LTab; sort: LSort; showAll: boolean }
-const DEFAULT_LST: ListingsView = { bar: DEFAULT_LBAR, query: '', tab: 'active', sort: 'newest', showAll: false }
+export type ListingsView = {
+  bar: LBar
+  query: string
+  tab: LTab
+  sort: LSort
+  showAll: boolean
+  /** The last city zoomed into on the map (07 §3.1); cleared by a new search. */
+  mapCity: number | null
+  /** The listings of a clicked map group: the list narrows to them (06a §5.1, MAP-021). */
+  mapGroup: number[] | null
+}
+const DEFAULT_LST: ListingsView = { bar: DEFAULT_LBAR, query: '', tab: 'active', sort: 'newest', showAll: false, mapCity: null, mapGroup: null }
+
+/** A change of filters, tab or search clears a clicked group; a new search also forgets the map city (06a §2). */
+function nextLst(cur: ListingsView, patch: Partial<ListingsView>): ListingsView {
+  const out = { ...cur, ...patch }
+  const filters = ('bar' in patch && patch.bar !== cur.bar) || ('tab' in patch && patch.tab !== cur.tab) || ('query' in patch && patch.query !== cur.query)
+  if (filters && !('mapGroup' in patch)) out.mapGroup = null
+  if ('query' in patch && patch.query !== cur.query && !('mapCity' in patch)) out.mapCity = null
+  return out
+}
 
 /** The CMA property card as typed (§7.3.2). Place and type are `id:N`; sizes and numbers as typed. */
 export type CmaForm = {
@@ -299,11 +321,13 @@ export const useData = create<DataState>()((set, get) => ({
   cmaSettings: DEFAULT_CMA_SETTINGS,
   setCmaSettings: (cmaSettings) => set({ cmaSettings }),
   lst: DEFAULT_LST,
-  setLst: (patch) => set((st) => ({ lst: { ...st.lst, ...patch } })),
+  setLst: (patch) => set((st) => ({ lst: nextLst(st.lst, patch) })),
   setLType: (type) =>
-    set((st) => ({ lst: { ...st.lst, showAll: false, bar: { ...st.lst.bar, type, fx: keepFitting(st.lst.bar.fx, typeInfoOf(type, st.types)) } } })),
-  setLMode: (mode) => set((st) => ({ lst: { ...st.lst, showAll: false, bar: { ...st.lst.bar, mode, lo: null, hi: null } } })),
-  clearListingFilters: () => set((st) => ({ lst: { ...st.lst, bar: DEFAULT_LBAR, query: '', showAll: false } })),
+    set((st) => ({ lst: nextLst(st.lst, { showAll: false, bar: { ...st.lst.bar, type, fx: keepFitting(st.lst.bar.fx, typeInfoOf(type, st.types)) } }) })),
+  setLMode: (mode) => set((st) => ({ lst: nextLst(st.lst, { showAll: false, bar: { ...st.lst.bar, mode, lo: null, hi: null } }) })),
+  clearListingFilters: () => set((st) => ({ lst: { ...st.lst, bar: DEFAULT_LBAR, query: '', showAll: false, mapCity: null, mapGroup: null } })),
+  hovListing: null,
+  setHovListing: (hovListing) => set({ hovListing }),
   selListing: null,
   setSelListing: (selListing) => set({ selListing }),
   upsertListing: (l) => set((st) => ({ listings: st.listings.some((x) => x.id === l.id) ? st.listings.map((x) => (x.id === l.id ? l : x)) : [l, ...st.listings] })),
