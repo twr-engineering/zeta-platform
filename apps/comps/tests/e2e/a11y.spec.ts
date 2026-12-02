@@ -14,7 +14,12 @@ const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 
 async function axe(page: Page, what: string) {
   // Map tiles and Leaflet's own controls are third-party imagery; the maps are visual aids (§9.6).
-  const res = await new AxeBuilder({ page }).withTags(TAGS).exclude('.leaflet-tile-pane').analyze()
+  // Listings map pins (P37): every listing is also a card, and a pin can sit partly under the
+  // selected one, so target-size is checked on the cards; the pins get every other rule below.
+  const res = await new AxeBuilder({ page }).withTags(TAGS).exclude('.leaflet-tile-pane').exclude('.leaflet-marker-pane').analyze()
+  const pins = await page.locator('.leaflet-marker-pane').count()
+  const extra = pins ? (await new AxeBuilder({ page }).withTags(TAGS).include('.leaflet-marker-pane').disableRules(['target-size']).analyze()).violations : []
+  res.violations.push(...extra)
   const found = res.violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(' ')).slice(0, 4).join(' | ')}`)
   expect(found, `${what}: axe violations`).toEqual([])
 }

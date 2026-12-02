@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 
 import { SheetView } from '@/components/filters/FiltersSheet'
 import { Icon } from '@/components/Icon'
@@ -21,7 +21,7 @@ const SEARCH_MS = 120
  * The listing filter bar (06a §1 item 2): search, "Sale and rent", the price button, "Property
  * type", Filters with its badge, and "Clear". Each dropdown is as wide as the choice showing.
  */
-export function ListingBar({ searchRef }: { searchRef: RefObject<HTMLInputElement | null> }) {
+export function ListingBar({ searchRef, right }: { searchRef: RefObject<HTMLInputElement | null>; right?: ReactNode }) {
   const lst = useData((s) => s.lst)
   const types = useData((s) => s.types)
   const setLst = useData((s) => s.setLst)
@@ -155,6 +155,7 @@ export function ListingBar({ searchRef }: { searchRef: RefObject<HTMLInputElemen
           </button>
         )}
       </div>
+      {right}
       <SheetView
         open={sheet}
         onClose={() => {

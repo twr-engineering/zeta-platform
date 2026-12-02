@@ -1033,3 +1033,50 @@ dialog.ldlg { width: min(520px, 100vw - 32px); max-height: calc(100dvh - 32px); 
 @media (pointer: coarse) { .lpattn .item.fix { min-height: 44px; } }
 @media (pointer: coarse) { .lpmenu button { min-height: 44px; } }
 .lpmenu [role="none"] { display: flex; flex-direction: column; }
+
+/* ---------- v2 Listings map (PRD v2 06a §1, §6; 07 §3) ---------- */
+.lbody.withmap { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: start; }
+.lmapcol { position: sticky; top: calc(84px + env(safe-area-inset-top, 0px)); display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.lbody.narrow .lmapcol { position: static; }
+.lbody.narrow { padding-bottom: 76px; }
+.lmapcol.full { position: fixed; inset: 0; z-index: 44; background: var(--bg); padding: calc(12px + env(safe-area-inset-top, 0px)) 16px calc(12px + env(safe-area-inset-bottom, 0px)); }
+.lmapcol.full .lmapwrap { flex: 1; min-height: 0; display: flex; }
+.lmapcol.full .lmap { height: 100%; flex: 1; }
+.lmap { width: 100%; border-radius: 14px; }
+.lmapbtn { margin-left: auto; font: inherit; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; min-height: 40px; cursor: pointer; }
+.lmapbtn:hover { border-color: var(--ink); }
+.lmapbtn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+@media (max-width: 1100px) { .lmapbtn .t { display: none; } .lmapbtn { padding: 8px 11px; } }
+@media (pointer: coarse) { .lmapbtn { min-height: 44px; min-width: 44px; justify-content: center; } }
+.lfloat { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); z-index: 30; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); padding: 12px 22px; }
+.lpin { display: grid !important; place-items: center; border-radius: 12px; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; box-sizing: border-box; cursor: pointer; line-height: 1; }
+.lpin.pa { background: var(--ink); color: var(--surface); border: 1.5px solid var(--surface); }
+.lpin.pr { background: var(--c2); color: var(--surface); border: 1.5px solid var(--surface); }
+.lpin.po { background: var(--surface); color: var(--muted); border: 1.5px solid var(--muted); }
+.lpin.pc { background: var(--muted); color: var(--surface); border: 1.5px solid var(--surface); }
+.lpin.psel { background: #FEDD00; color: #000000; border: 2px solid #000000; }
+.lpin:hover, .lpin.hov { border: 3px solid var(--sunbeam); }
+.lpin:focus-visible, .lgroup:focus-visible, .lbubble:focus-visible { outline: 3px solid var(--ring); outline-offset: 0; }
+.lgroup { display: grid !important; place-items: center; border-radius: 50%; background: var(--ink); color: var(--surface); border: 2px solid var(--surface); font-size: 12px; font-weight: 700; box-sizing: border-box; cursor: pointer; }
+.lbubble { display: flex !important; align-items: center; justify-content: center; gap: 6px; border-radius: 15px; background: var(--ink); color: var(--surface); border: 2px solid var(--surface); font-size: 13px; font-weight: 700; white-space: nowrap; box-sizing: border-box; cursor: pointer; }
+.lbubble b { font-weight: 600; opacity: 0.75; }
+.lplab { font-size: 11px; font-weight: 500; }
+.lpop { position: absolute; z-index: 900; width: 240px; background: var(--surface); border-radius: 14px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2); overflow: hidden; display: flex; flex-direction: column; }
+.lpopph { display: block; aspect-ratio: 16 / 9; width: 100%; border: 0; padding: 0; background: var(--surface-2); cursor: pointer; }
+.lpopph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lpopph .none { display: grid; place-items: center; gap: 4px; height: 100%; color: var(--muted); font-size: 13px; align-content: center; }
+.lpopph svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.lpopx { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; border: 0; border-radius: 999px; background: rgba(0, 0, 0, 0.55); color: #FFFFFF; font-size: 20px; cursor: pointer; }
+@media (pointer: coarse) { .lpopx { width: 44px; height: 44px; top: 4px; right: 4px; } }
+.lpopbody { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.lpopbody strong { font-size: 16px; font-weight: 600; }
+.lpopbody .btn { margin-top: 8px; justify-content: center; }
+.lmapfoot { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.lkeys { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--ink); }
+.lkey { display: inline-flex; align-items: center; gap: 6px; }
+.lkey::before { content: ""; width: 10px; height: 10px; border-radius: 50%; box-sizing: border-box; }
+.lkey.ka::before { background: var(--ink); }
+.lkey.kr::before { background: var(--c2); }
+.lkey.ko::before { border: 1.5px solid var(--muted); }
+.lkey.kc::before { background: var(--muted); }
+.lmapfoot .hint { font-size: 12px; color: var(--muted); }

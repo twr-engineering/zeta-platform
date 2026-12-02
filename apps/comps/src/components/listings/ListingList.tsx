@@ -37,7 +37,7 @@ export function ListingList() {
   const setSel = useData((s) => s.setSelListing)
   const clear = useData((s) => s.clearListingFilters)
   const rows = useListingRows()
-  const { list } = useShownListings()
+  const { list, all } = useShownListings()
   const unfiltered = useMemo(() => tabCounts(rows, DEFAULT_LBAR, types, ''), [rows, types])
   const found = !!lst.query.trim()
   const selIdx = sel === null ? -1 : list.findIndex((r) => r.l.id === sel)
@@ -50,7 +50,16 @@ export function ListingList() {
         <div>
           <h2 id="lCount">{countWords(list.length, found)}</h2>
           <p className="muted" id="lSub">
-            {listSub(lst.tab)}
+            {lst.mapGroup ? (
+              <>
+                In this part of the map.{' '}
+                <button type="button" className="link" id="lShowAllMap" onClick={() => setLst({ mapGroup: null })}>
+                  Show all {all.length}
+                </button>
+              </>
+            ) : (
+              listSub(lst.tab)
+            )}
           </p>
         </div>
         <label className="lsort">
@@ -112,6 +121,8 @@ const SASH_CLS = { bad: 'sash bad', warn: 'sash warn', ink: 'sash ink', plain: '
 /** One listing card (06a §5, 05 §6.13): a button that opens the side panel. */
 function Card({ r, selected, onOpen }: { r: LRow; selected: boolean; onOpen: () => void }) {
   const deals = useCompsDeals()
+  const hov = useData((s) => s.hovListing === r.l.id)
+  const setHov = useData((s) => s.setHovListing)
   const today = useData((s) => s.today)
   const l = r.l
   const price = cardPrice(l)
@@ -122,7 +133,9 @@ function Card({ r, selected, onOpen }: { r: LRow; selected: boolean; onOpen: () 
   const where = placeLine(r)
   return (
     <div
-      className={'lcard' + (selected ? ' sel' : '')}
+      className={'lcard' + (selected ? ' sel' : '') + (hov ? ' hov' : '')}
+      onMouseEnter={() => setHov(l.id)}
+      onMouseLeave={() => setHov(null)}
       role="button"
       tabIndex={0}
       data-id={l.id}

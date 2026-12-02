@@ -1,7 +1,9 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useEffect, useRef, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+
+import { Icon } from '@/components/Icon'
 
 import { LoadErrorText } from '@/components/LoadState'
 import { PageHead } from '@/components/PageHead'
@@ -12,7 +14,9 @@ import { useData } from '@/lib/store'
 import { ListingBar } from './ListingBar'
 import { ListingList } from './ListingList'
 import { ListingPanel } from './ListingPanel'
+import { ListingsMap } from './ListingsMap'
 import { useShownListings } from './useListingRows'
+import { useNarrow } from './useNarrow'
 
 export const LISTINGS_FAILED = 'The listings could not be loaded. Check your connection and try again.'
 
@@ -67,15 +71,90 @@ export function ListingsScreen() {
       ) : status === 'loading' ? (
         <Skeleton />
       ) : (
-        <>
-          <StatusTabs />
-          <ListingBar searchRef={search} />
-          <div className="lbody">
-            <ListingList />
-          </div>
-          <ListingPanel />
-        </>
+        <Body search={search} />
       )}
+    </>
+  )
+}
+
+const VIEW_KEY = 'zetaComps.listingsView'
+const readView = (): 'map' | 'list' => {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'map'
+  } catch {
+    return 'map'
+  }
+}
+
+/**
+ * Map and list (06a §6): from 761 px the map button toggles "Map and list" and "List" (kept on this
+ * device); at 760 px and under the list shows first and a floating button swaps list and map.
+ */
+function Body({ search }: { search: React.RefObject<HTMLInputElement | null> }) {
+  const narrow = useNarrow()
+  // Body mounts only after the bootstrap arrives (never on the server), so the device's choice can be read at once.
+  const [view, setView] = useState<'map' | 'list'>(readView)
+  const [phoneMap, setPhoneMap] = useState(false)
+  const [full, setFull] = useState(false)
+  const showMap = narrow ? phoneMap : view === 'map'
+  const showList = narrow ? !phoneMap : true
+  const toggle = () => {
+    const v = view === 'map' ? 'list' : 'map'
+    setView(v)
+    try {
+      localStorage.setItem(VIEW_KEY, v)
+    } catch {
+      // Blocked storage: the choice lasts until the page closes.
+    }
+  }
+  // Escape leaves full screen when no panel, pop-up or dialog is open (07 §1).
+  useEffect(() => {
+    if (!full) return
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      if (useData.getState().selListing !== null || document.querySelector('dialog[open], #lpop')) return
+      setFull(false)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [full])
+  const label = view === 'map' ? 'Hide map' : 'Show map'
+  return (
+    <>
+      <StatusTabs />
+      <ListingBar
+        searchRef={search}
+        right={
+          !narrow && (
+            <button type="button" className="lmapbtn" id="lMapToggle" aria-pressed={view === 'map'} aria-label={label} onClick={toggle}>
+              <Icon name="map" />
+              <span className="t">{label}</span>
+            </button>
+          )
+        }
+      />
+      <div className={'lbody' + (showMap && showList ? ' withmap' : '') + (narrow ? ' narrow' : '')}>
+        {showMap && (
+          <div className={'lmapcol' + (full ? ' full' : '')}>
+            <ListingsMap full={full} onFull={() => setFull(!full)} alone={narrow} />
+          </div>
+        )}
+        {showList && <ListingList />}
+      </div>
+      {narrow && !full && (
+        <button
+          type="button"
+          className="btn primary lfloat"
+          id="lFloat"
+          onClick={() => {
+            setPhoneMap(!phoneMap)
+            window.scrollTo({ top: 0 })
+          }}
+        >
+          {phoneMap ? 'Show list' : 'Show map'}
+        </button>
+      )}
+      <ListingPanel />
     </>
   )
 }
