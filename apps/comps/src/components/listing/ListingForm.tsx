@@ -29,6 +29,8 @@ import {
   type LForm,
   type Step,
 } from '@/lib/listings/form'
+import { NO_FILES, filesBody, filesChanged, filesFromSaved, uploading, type FilesState } from '@/lib/listings/formFiles'
+import type { DocumentJSON, PhotoJSON } from '@/lib/data-files'
 import { api, useData } from '@/lib/store'
 
 import { FormSteps } from './FormSteps'
@@ -81,6 +83,8 @@ export function ListingForm({ id }: { id: number | null }) {
   const [err, setErr] = useState<FormErr>(null)
   const [saving, setSaving] = useState(false)
   const [marksFor, setMarksFor] = useState<LForm | null>(null)
+  const [files, setFiles] = useState<FilesState>(NO_FILES)
+  const [loadedFiles, setLoadedFiles] = useState<FilesState>(NO_FILES)
   const leaving = useRef(false)
   /** One save at a time: a double click on Publish sends once (LF-044). */
   const busy = useRef(false)
@@ -107,7 +111,7 @@ export function ListingForm({ id }: { id: number | null }) {
   useEffect(() => {
     if (status !== 'ready' || f || !isEdit) return
     let dead = false
-    void api<{ listing: ListingJSON }>(`/api/listings/${id}`, 'GET').then((res) => {
+    void api<{ listing: ListingJSON; photos: PhotoJSON[]; documents: DocumentJSON[] }>(`/api/listings/${id}`, 'GET').then((res) => {
       if (dead) return
       if (!res.ok) return setGone(true)
       const form = formFromListing(res.data.listing)
@@ -115,6 +119,9 @@ export function ListingForm({ id }: { id: number | null }) {
       setF(form)
       setLoaded(form)
       setMarksFor(form)
+      const fs = filesFromSaved(res.data.photos, res.data.documents)
+      setFiles(fs)
+      setLoadedFiles(fs)
       setVisited(new Set(STEPS))
       const q = new URLSearchParams(window.location.search)
       const focus = q.get('focus')
@@ -144,8 +151,11 @@ export function ListingForm({ id }: { id: number | null }) {
   const ctx: FormCtx = { info, kind, soft }
   const markForm = marksFor ?? f
   const needs = markForm ? needList(markForm, ctx) : []
-  const done = markForm ? stepDone(markForm, ctx, { photos: saved?.photoCount ?? 0, agreementFiles: saved?.documentSlots.agreement ?? 0 }) : null
-  const dirty = !!f && !!loaded && formDirty(f, loaded)
+  const photosOk = files.photos.filter((x) => x.state === 'ok').length
+  const agreementOk = files.docs.filter((x) => x.slot === 'agreement' && x.state === 'ok').length
+  const done = markForm ? stepDone(markForm, ctx, { photos: photosOk, agreementFiles: agreementOk }) : null
+  const dirty = !!f && !!loaded && (formDirty(f, loaded) || filesChanged(files, loadedFiles))
+  const busyFiles = uploading(files)
 
   // ----- leave guards (06b §12) -----
   const discardAsk = useCallback(
@@ -310,7 +320,7 @@ export function ListingForm({ id }: { id: number | null }) {
   const saveNew = async (publish: boolean, o: { confirmDuplicate?: boolean } = {}) => {
     if (!f) return
     setSaving(true)
-    const res = await api<Saved>('/api/listings', 'POST', { ...formBody(f), publish, ...(o.confirmDuplicate ? { confirmDuplicate: true } : {}) })
+    const res = await api<Saved>('/api/listings', 'POST', { ...formBody(f), ...filesBody(files, loadedFiles), publish, ...(o.confirmDuplicate ? { confirmDuplicate: true } : {}) })
     setSaving(false)
     if (res.ok) return finish(res.data.listing, publish ? 'published' : 'draft')
     failed(res, (x) => void saveNew(publish, x), { publishing: publish, asNew: () => {} })
@@ -318,7 +328,7 @@ export function ListingForm({ id }: { id: number | null }) {
 
   const patch = async (o: { overwrite?: boolean; confirmDuplicate?: boolean } = {}): Promise<ListingJSON | null> => {
     if (!f || !loaded || !saved) return null
-    const changes = changedBody(f, loaded)
+    const changes = { ...changedBody(f, loaded), ...filesBody(files, loadedFiles) }
     if (!Object.keys(changes).length) return saved
     const res = await api<Saved>(`/api/listings/${saved.id}`, 'PATCH', { version: saved.version, changes, ...o })
     if (res.ok) {
@@ -326,6 +336,7 @@ export function ListingForm({ id }: { id: number | null }) {
       setSaved(res.data.listing)
       setLoaded(form)
       setF((p) => (p ? { ...p, placeManual: true } : p))
+      setLoadedFiles(files)
       return res.data.listing
     }
     failed(res, (x) => void (published ? saveChanges(x) : saveDraft(false, x)), { publishing: false, asNew: () => void saveNew(published) })
@@ -421,7 +432,7 @@ export function ListingForm({ id }: { id: number | null }) {
               Cancel
             </button>
             {draftish && (
-              <button type="button" className="btn" id="lfSaveExit" disabled={saving} onClick={() => void once(() => saveDraft(true))()}>
+              <button type="button" className="btn" id="lfSaveExit" disabled={saving || busyFiles} onClick={() => void once(() => saveDraft(true))()}>
                 Save and exit
               </button>
             )}
@@ -469,6 +480,8 @@ export function ListingForm({ id }: { id: number | null }) {
               focusField={focusField}
               onNext={() => step < 7 && goStep((step + 1) as Step)}
               cities={cities}
+              files={files}
+              setFiles={setFiles}
             />
             {bannerErr && (
               <div className="err" role="alert" id="lfBanner">
@@ -490,17 +503,17 @@ export function ListingForm({ id }: { id: number | null }) {
                   </button>
                 )}
                 {step === 7 && draftish && (
-                  <button type="button" className="btn" id="lfSaveDraft" disabled={saving} onClick={() => void once(() => saveDraft(false))()}>
+                  <button type="button" className="btn" id="lfSaveDraft" disabled={saving || busyFiles} onClick={() => void once(() => saveDraft(false))()}>
                     {isEdit ? 'Save draft' : 'Save as draft'}
                   </button>
                 )}
                 {step === 7 && draftish && (
-                  <button type="button" className="btn primary" id="lfPublish" disabled={saving} onClick={() => void once(() => publish())()}>
+                  <button type="button" className="btn primary" id="lfPublish" disabled={saving || busyFiles} onClick={() => void once(() => publish())()}>
                     Publish
                   </button>
                 )}
                 {published && (
-                  <button type="button" className="btn primary" id="lfSave" disabled={saving} onClick={() => void once(() => saveChanges())()}>
+                  <button type="button" className="btn primary" id="lfSave" disabled={saving || busyFiles} onClick={() => void once(() => saveChanges())()}>
                     Save changes
                   </button>
                 )}
