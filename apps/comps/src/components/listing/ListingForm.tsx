@@ -268,11 +268,12 @@ export function ListingForm({ id }: { id: number | null }) {
   }
 
   const set = (patch: Partial<LForm>) => {
-    setF((p) => {
-      const next = p ? { ...p, ...patch } : p
-      latest.current = { ...latest.current, f: next }
-      return next
-    })
+    // Updated here, at the keystroke: React may run a state updater only at the next render, after a click.
+    const cur = latest.current.f
+    if (!cur) return
+    const next = { ...cur, ...patch }
+    latest.current = { ...latest.current, f: next }
+    setF(next)
     if (err?.field && Object.keys(patch).some((k) => k === err.field || (err.field === 'details' && k === 'details'))) setErr(null)
   }
 
