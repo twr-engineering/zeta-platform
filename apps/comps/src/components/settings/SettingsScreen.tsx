@@ -77,7 +77,9 @@ export function SettingsScreen({ initialTab }: { initialTab: Tab }) {
       useData.getState().applySettingsRow(r.data)
       toast(message(r.data))
       if (inDialog) setDlg(null)
-      await refresh()
+      // The saved row is already on screen: the next action need not wait for the full reload,
+      // which brings the counts and anything else that changed (v2 M9 pass).
+      void refresh()
     } else {
       const msg = (r.status === 409 || r.status === 422) && r.message ? r.message : SETTINGS_COPY.saveFailed
       if (inDialog) setDlgErr(msg)
