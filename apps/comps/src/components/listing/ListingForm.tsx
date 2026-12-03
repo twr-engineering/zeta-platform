@@ -179,8 +179,13 @@ export function ListingForm({ id }: { id: number | null }) {
   // The latest values, kept in step on every keystroke (not only after the next render), so a
   // click that lands right after typing still sees the typing (v2 M9 pass: WebKit on staging).
   const latest = useRef({ f, loaded, files, loadedFiles })
+  // The form copy only follows the state when the state's form changed: a render that was already
+  // under way when a key was typed must not write the older form back over the typed one.
+  const syncedF = useRef(f)
   useEffect(() => {
-    latest.current = { f, loaded, files, loadedFiles }
+    const nextF = f !== syncedF.current ? f : latest.current.f
+    syncedF.current = f
+    latest.current = { f: nextF, loaded, files, loadedFiles }
   })
   const isDirty = useCallback(() => {
     const x = latest.current
