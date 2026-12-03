@@ -283,7 +283,16 @@ test.describe('touch', () => {
     await expect(page.locator('#dealMap')).toHaveAttribute('data-markers', /\d+/)
     await expect(page.locator('#mapMoveHint')).toHaveText('Use two fingers to move the map. Pinch or use + and − to zoom.')
     const at = async () => page.locator('#dealMap').evaluate((el) => JSON.stringify((el as HTMLElement & { __map: { getCenter: () => unknown } }).__map.getCenter()))
-    const c0 = await at()
+    // The map fits the deals once they arrive (later on a deployment): wait until it stops moving.
+    let c0 = await at()
+    await expect
+      .poll(async () => {
+        const before = c0
+        await page.waitForTimeout(400)
+        c0 = await at()
+        return c0 === before
+      }, { timeout: 10_000 })
+      .toBe(true)
     await page.locator('#dealMap').evaluate((el) => {
       const r = el.getBoundingClientRect()
       const t = (y: number) => new Touch({ identifier: 1, target: el, clientX: r.left + r.width / 2, clientY: r.top + y })
