@@ -37,7 +37,7 @@ function TeamOnly() {
     <span className="team">
       <Icon name="lock" />
       Team only
-      <InfoButton tip="team" />
+      <InfoButton tip="teamonly" />
     </span>
   )
 }

@@ -59,7 +59,7 @@ export function TopBar({ name }: { name: string }) {
   return (
     <header className="top">
       <div className="wrap topin">
-        <GuardedLink className="brand" href="/deals" aria-label="Zeta, closed deals">
+        <GuardedLink className="brand" href="/listings" aria-label="Zeta, listings">
           <Logo />
         </GuardedLink>
         <nav className="tabs" aria-label="Sections">

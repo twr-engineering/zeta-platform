@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 
-// "/" goes to Closed deals (app PRD §5).
+// "/" goes to Listings (v2 PRD 06a).
 export default function Home() {
-  redirect('/deals')
+  redirect('/listings')
 }

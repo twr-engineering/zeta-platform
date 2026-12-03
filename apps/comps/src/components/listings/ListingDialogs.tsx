@@ -145,7 +145,7 @@ export function CloseDialog({ r, addPrice, onClose }: { r: LRow; addPrice: boole
         <div className="fld">
           <span className="fldlab" id="cdPriceL">
             {sale ? 'Sold price (₱)' : 'Monthly rent agreed (₱)'}
-            {sale && !addPrice && <InfoButton tip="listingSold" />}
+            {sale && !addPrice && <InfoButton tip="lsold" />}
           </span>
           <PesoInput data-autofocus id="cdPrice" aria-labelledby="cdPriceL" placeholder={placeholder} value={price} onChange={(v) => { setPrice(v); setErr(null) }} />
         </div>

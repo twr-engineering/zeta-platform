@@ -48,11 +48,11 @@ test('after 5 failed tries the 6th is refused for 15 minutes (AUTH-004)', async 
   await expect(page.locator('.err[role=alert]')).toHaveText('Too many tries. Wait 15 minutes and try again.')
 })
 
-test('signed in, /login goes to Closed deals; log out ends the session (AUTH-005)', async ({ page, context, baseURL }, info) => {
+test('signed in, /login goes to Listings; log out ends the session (AUTH-005)', async ({ page, context, baseURL }, info) => {
   const res = await context.request.post('/api/auth/login', { headers: { origin: baseURL! }, data: uiUser(info.project.name) })
   expect(res.status()).toBe(200)
   await page.goto('/login')
-  await expect(page).toHaveURL(/\/deals$/)
+  await expect(page).toHaveURL(/\/listings$/)
   await page.goto('/market-rates')
   await page.getByRole('button', { name: 'Your account' }).click()
   await page.getByRole('menuitem', { name: 'Log out' }).click()

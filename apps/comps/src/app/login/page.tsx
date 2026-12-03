@@ -8,10 +8,10 @@ export const dynamic = 'force-dynamic'
 
 /** Login (app PRD §7.7). Already signed in → /deals. */
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
-  if (await getSessionUser()) redirect('/deals')
+  if (await getSessionUser()) redirect('/listings')
   const { next } = await searchParams
   // Only same-app paths, never another origin.
-  const target = next && next.startsWith('/') && !next.startsWith('//') ? next : '/deals'
+  const target = next && next.startsWith('/') && !next.startsWith('//') ? next : '/listings'
   return (
     <main className="loginpage">
       <div className="card logincard">
