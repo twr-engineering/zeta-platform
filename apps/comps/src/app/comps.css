@@ -95,7 +95,7 @@ a { color: inherit; }
 @media (max-width: 760px) {
   .topin { gap: 8px 12px; }
   .tabs { order: 3; width: 100%; justify-content: space-between; gap: 4px; }
-  .tab { padding: 8px 6px; gap: 6px; font-size: 13px; }
+  .tab { padding: 8px 6px; gap: 6px; font-size: 13px; min-width: 44px; justify-content: center; }
   .tab[aria-current="page"]::after { left: 6px; right: 6px; }
   /* No icons on phones (v2 05 §5, Jong 27 Nov 2026): the four tabs fit at 390 px. */
   .tabicon { display: none; }
