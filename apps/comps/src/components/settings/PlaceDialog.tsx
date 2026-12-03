@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { InfoButton } from '@/components/Tips'
 import { pinText } from '@/lib/format'
@@ -31,6 +31,7 @@ export function PlaceDialog({
   initialName,
   nearestCityId,
   subOverride,
+  focusPhases,
 }: {
   open: boolean
   editing: LocationJSON | null
@@ -45,8 +46,15 @@ export function PlaceDialog({
   /** Opened from a form with a pin: the nearest place's city is picked. */
   nearestCityId?: number | null
   subOverride?: string
+  /** Opened from the listing form's "Add them": the cursor starts in the phases box (06b §5). */
+  focusPhases?: boolean
 }) {
   const cities = useData((x) => x.cities)
+  useEffect(() => {
+    if (!open || !focusPhases) return
+    const t = setTimeout(() => document.getElementById('nlPhases')?.focus(), 50)
+    return () => clearTimeout(t)
+  }, [open, focusPhases])
   // Mounted fresh for each opening (keyed by the caller), so the draft starts from the row.
   const [d, setD] = useState<PlaceDraft>(() =>
     editing

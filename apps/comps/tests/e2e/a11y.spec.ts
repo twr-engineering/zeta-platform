@@ -72,6 +72,13 @@ test('axe: every screen and open dialog, in this theme (E13, A11Y-001, A11Y-006)
   await axe(page, 'Take off the market dialog')
   await page.keyboard.press('Escape')
 
+  await ready(page, '/listings/new', '#lfq-1')
+  for (const n of [1, 2, 3, 4, 5, 6, 7]) {
+    await page.locator(`#lfs-${n}`).click()
+    await expect(page.locator(`#lfq-${n}`)).toBeVisible()
+    await axe(page, `Add a listing, step ${n}`)
+  }
+
   await ready(page, '/market-rates', '#summary tbody tr')
   await page.locator('#lowToggle').click()
   await axe(page, 'Market rates')
@@ -130,6 +137,7 @@ const SCREENS: [string, string, string][] = [
   ['Market rates', '/market-rates', '#summary tbody tr'],
   ['CMA', '/cma', '#sArea'],
   ['Add a deal', '/deals/new', '#aType'],
+  ['Add a listing', '/listings/new', '#lfq-1'],
   ['Settings', '/settings', 'tbody tr'],
   ['Settings types', '/settings?tab=types', 'tbody tr'],
 ]
@@ -322,6 +330,11 @@ test.describe('touch', () => {
     expect(await smallTargets(page), 'Listing panel menu').toEqual([])
     await page.keyboard.press('Escape')
     await page.locator('#lpClose').click()
+    await ready(page, '/listings/new', '#lfq-1')
+    for (const n of [1, 2, 3, 5, 6, 7]) {
+      await page.locator(`#lfs-${n}`).click()
+      expect(await smallTargets(page), `Add a listing, step ${n}`).toEqual([])
+    }
     await ready(page, '/market-rates', '#summary tbody tr')
     expect(await smallTargets(page), 'Market rates').toEqual([])
     await ready(page, '/cma', '#sArea')

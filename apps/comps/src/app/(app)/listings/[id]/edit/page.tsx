@@ -1,6 +1,8 @@
-import { FormComing } from '@/components/listings/FormComing'
+import { ListingForm } from '@/components/listing/ListingForm'
 
-/** Edit a listing: the form arrives in L7 (P36). */
-export default function EditListingPage() {
-  return <FormComing title="Edit listing" />
+/** Edit a listing (v2 PRD 06b); an id that is not a number shows "That listing is no longer saved." */
+export default async function EditListingPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  const n = /^\d+$/.test(id) ? Number(id) : -1
+  return <ListingForm id={n} />
 }

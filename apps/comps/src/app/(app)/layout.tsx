@@ -17,7 +17,7 @@ export const dynamic = 'force-dynamic'
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const user = await getSessionUser()
   if (!user) {
-    const path = (await headers()).get('x-comps-path') ?? '/deals'
+    const path = (await headers()).get('x-comps-path') ?? '/listings'
     redirect(`/login?next=${encodeURIComponent(path)}`)
   }
   return (

@@ -1,6 +1,6 @@
-import { FormComing } from '@/components/listings/FormComing'
+import { ListingForm } from '@/components/listing/ListingForm'
 
-/** Add a listing: the form arrives in L7 (P36). */
+/** Add a listing (v2 PRD 06b). */
 export default function AddListingPage() {
-  return <FormComing title="Add a listing" />
+  return <ListingForm id={null} />
 }

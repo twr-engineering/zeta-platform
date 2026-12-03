@@ -37,8 +37,14 @@ export const TIPS = {
   phase: ['Phase or tower', 'Shows when this place has phases or towers saved in Settings. It reads Tower or building for condos and Phase for lots and houses. Pick from the list. The place stays one place for comps, and the phase lets you split it later, for example by drawing phase boundaries.'],
   usecomps: ['Used for comps', 'Only resale deals in cities with this on show in Closed deals, Market rates and the CMA. Turn a city on once there are enough sales there to compare.'],
   pricedby: ['Priced per sqm of', 'Lots are priced per sqm of lot area. Houses, buildings and condo units are priced per sqm of floor area. For houses and buildings, the lot area is saved too.'],
-  listingSold: ['Sold price', 'The real agreed price, if you know it is accurate. Leave it blank if not: the listing is still marked sold, but it is not added to the comps.'],
-  team: ['Team only', 'Only the Zeta team sees this. It never shows on the public website or in posts.'],
+  lsold: ['Sold price', 'The real agreed price, if you know it is accurate. Leave it blank if not: the listing is still marked sold, but it is not added to the comps.'],
+  teamonly: ['Team only', 'Only the Zeta team sees this. It never shows on the public website or in posts.'],
+  furnish: ['Furnishing', 'Fully furnished: ready to move in, with furniture and appliances. Semi-furnished: some pieces, like beds, aircon or kitchen cabinets. Unfurnished: finished and livable, but no furniture. Bare: turned over without finishes, like a bare condo unit with plain floors and walls.'],
+  ldetails: ['Block and lot or address', 'Block and lot for lots and houses in a subdivision, or the unit number for condos. Outside subdivisions, write the street address, with a landmark if it helps. Up to 120 characters. Leave out owner names and title numbers.'],
+  saletype: ['For sale or for rent', 'Resale and rentals only. Pre-selling projects are not entered here; they get their own pages on the website later. Rentals never go into the sale comps.'],
+  agsigned: ['Date signed', 'The day the seller signed the listing agreement, also called the authority to sell or ATS. Zeta may market the property from this date. It can be before or after the date listed, which is the day the listing went live.'],
+  agreement: ['Listing agreement', 'Exclusive means only Zeta can sell or rent it out during the agreement, and it needs an end date. Non-exclusive means the owner can also list it with other brokers.'],
+  commission: ['Commission', 'Either a rate of the price, such as 3%, or a fixed amount agreed with the seller, such as ₱300,000. For rentals, a fixed amount such as one month’s rent is usual.'],
 } as const satisfies Record<string, readonly [string, string]>
 
 export type TipKey = keyof typeof TIPS
