@@ -22,7 +22,8 @@
     "perf:bootstrap": "node --env-file-if-exists=.env --import tsx scripts/perf-bootstrap.ts",
     "screenshots": "node --import tsx scripts/screenshots.ts",
     "perf:filters": "node --import tsx scripts/perf-filters.ts",
-    "storage:setup": "node --env-file-if-exists=.env --import tsx scripts/storage-setup.ts"
+    "storage:setup": "node --env-file-if-exists=.env --import tsx scripts/storage-setup.ts",
+    "storage:check": "node --import tsx scripts/storage-check.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1117.0",
