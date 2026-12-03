@@ -41,3 +41,12 @@ export async function setDate(page: Page, iso: string, id = 'aDate') {
   await pop.locator(`button[data-day="${iso}"]`).click()
   await expect(page.locator(`#${id}`)).toHaveAttribute('data-value', iso)
 }
+
+/**
+ * Is file storage set up on the server under test? A deployment without the storage variables
+ * answers the file routes with 503 (PLATFORM.md P35), so file tests skip there.
+ */
+export async function storageReady(r: import('@playwright/test').APIRequestContext, baseURL: string): Promise<boolean> {
+  const res = await r.post('/api/uploads', { data: { kind: 'document', fileName: 'probe.txt', bytes: 1 }, headers: { origin: baseURL } })
+  return res.status() !== 503
+}

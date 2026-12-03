@@ -2,11 +2,15 @@ import sharp from 'sharp'
 
 import { expect, test, type APIRequestContext, type Page } from './fixtures'
 
+import { storageReady } from './helpers'
 import { ADMIN_STATE } from './users'
 
 // Photos (step 4) and documents (step 6) in the listing form (v2 PRD 06b §7.1, §9; L7b), through
 // the real upload flow (MinIO locally). Uploads are only kept when the form is saved.
 test.use({ storageState: ADMIN_STATE })
+test.beforeEach(async ({ request, baseURL }) => {
+  test.skip(!(await storageReady(request, baseURL!)), 'file storage is not set up on this server')
+})
 
 const toast = (page: Page) => page.locator('#toast')
 const jpeg = (color: string) => sharp({ create: { width: 40, height: 30, channels: 3, background: color } }).jpeg().toBuffer()

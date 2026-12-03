@@ -1,6 +1,6 @@
 import { expect, test, type Page } from './fixtures'
 
-import { expectNoSidewaysScroll } from './helpers'
+import { expectNoSidewaysScroll, storageReady } from './helpers'
 import { ADMIN_STATE } from './users'
 
 // Listings screen, side panel and status dialogs (v2 PRD 06a, L6a), on the sample listings that
@@ -289,7 +289,8 @@ test.describe.serial('status actions', { tag: '@write' }, () => {
     await expect(page.locator('#lpTitle')).toContainText(code)
   })
 
-  test('documents: upload, open and remove (06a §8.7)', async ({ page }) => {
+  test('documents: upload, open and remove (06a §8.7)', async ({ page, baseURL }) => {
+    test.skip(!(await storageReady(page.request, baseURL!)), 'file storage is not set up on this server')
     await open(page)
     await openPanel(page, 'active', 'Blk 12 Lot 3')
     await page.locator('#lpt-agreement').click()

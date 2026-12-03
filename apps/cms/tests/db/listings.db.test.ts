@@ -241,6 +241,19 @@ describe('History is append-only (DATA-008)', () => {
     expect(await failure(tx(sql`DELETE FROM "cms"."comps_listing_history" WHERE "id" = ${h.id}`))).toContain('history_is_append_only')
     await tx(sql`SELECT set_config('zeta.purge', 'on', true)`, sql`DELETE FROM "cms"."comps_listing_history" WHERE "id" = ${h.id}`)
   })
+
+  it('lets a deleted user go: only created_by set to null passes (v2 M9 pass)', async () => {
+    const id = await add()
+    const other = await payload.create({ collection: 'users', data: { email: `${run}-gone@example.test`, password: `pw-${run}-gone-long`, roles: ['comps-admin'] }, overrideAccess: true })
+    await tx(sql`INSERT INTO "cms"."comps_listing_history" ("listing_id", "kind", "text", "created_by_id") VALUES (${id}, 'status', ${'By a user who leaves'}, ${other.id})`)
+    const [h] = await rows(sql`SELECT "id" FROM "cms"."comps_listing_history" WHERE "listing_id" = ${id} AND "created_by_id" = ${other.id}`)
+    // Moving the line to another user, or nulling it together with another change, is still refused.
+    expect(await failure(tx(sql`UPDATE "cms"."comps_listing_history" SET "created_by_id" = ${user.id} WHERE "id" = ${h.id}`))).toContain('history_is_append_only')
+    expect(await failure(tx(sql`UPDATE "cms"."comps_listing_history" SET "created_by_id" = NULL, "text" = 'x' WHERE "id" = ${h.id}`))).toContain('history_is_append_only')
+    await payload.delete({ collection: 'users', id: other.id, overrideAccess: true })
+    const [after] = await rows(sql`SELECT "created_by_id", "text" FROM "cms"."comps_listing_history" WHERE "id" = ${h.id}`)
+    expect(after).toEqual({ created_by_id: null, text: 'By a user who leaves' })
+  })
 })
 
 describe('market periods (DATA-009, always-true rule 5)', () => {

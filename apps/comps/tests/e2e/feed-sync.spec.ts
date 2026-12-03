@@ -7,8 +7,12 @@ import { ADMIN_STATE } from './users'
 const KEY = 'e2e-public-feed-key-not-a-secret'
 const auth = { authorization: `Bearer ${KEY}` }
 
+// A deployment has no feed key until the website needs one (P39): the feed tests run on the local server.
+const remote = !!process.env.E2E_BASE_URL
+
 test.describe('public feed', () => {
   test.use({ storageState: ADMIN_STATE })
+  test.skip(remote, 'no feed key on a deployment yet')
   test('needs its key; refuses unknown query keys and off-step prices', async ({ request }) => {
     expect((await request.get('/api/public/listings')).status()).toBe(403)
     expect((await request.get('/api/public/listings', { headers: { authorization: 'Bearer wrong-key-wrong-key' } })).status()).toBe(403)
@@ -44,6 +48,7 @@ test.describe('public feed', () => {
 
 test.describe('price upon request', { tag: '@write' }, () => {
   test.use({ storageState: ADMIN_STATE })
+  test.skip(remote, 'no feed key on a deployment yet')
   test('the hidden price never reaches the feed, with or without a price filter (SEC-013)', async ({ request, baseURL }) => {
     const boot = await (await request.get('/api/bootstrap')).json()
     const l = boot.listings.find((x: { propertyDetails: string }) => x.propertyDetails === 'Blk 12 Lot 3')

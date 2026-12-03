@@ -74,6 +74,7 @@ export function SettingsScreen({ initialTab }: { initialTab: Tab }) {
     setErr('')
     const r = await call()
     if (r.ok) {
+      useData.getState().applySettingsRow(r.data)
       toast(message(r.data))
       if (inDialog) setDlg(null)
       await refresh()
