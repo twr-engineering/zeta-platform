@@ -44,6 +44,11 @@ type DataState = {
   refresh: () => Promise<void>
   /** After a deal write (§14.5): put the answer in the store, no full reload. Deal counts follow. */
   upsertDeal: (deal: DealJSON) => void
+  /**
+   * After a Settings write: the saved row goes into the store at once (its new version too), so a
+   * dialog reopened before the full reload finishes is never stale (v2 M9 pass).
+   */
+  applySettingsRow: (data: unknown) => void
   removeDeal: (id: number) => void
 
   /** The last main screen visited (§5.1): the "go back" target of Add, Edit and Settings. */
@@ -315,6 +320,12 @@ export const useData = create<DataState>()((set, get) => ({
   upsertDeal: (deal) => {
     const { locations, types, deals } = get()
     set(withCounts(locations, types, [...deals.filter((d) => d.id !== deal.id), deal].sort(byDate)))
+  },
+  applySettingsRow: (data) => {
+    const d = (data ?? {}) as { location?: LocationJSON; type?: TypeJSON; city?: CityJSON }
+    const put = <T extends { id: number }>(list: T[], row: T | undefined): T[] =>
+      !row ? list : list.some((x) => x.id === row.id) ? list.map((x) => (x.id === row.id ? { ...x, ...row } : x)) : [...list, row]
+    set((st) => ({ locations: put(st.locations, d.location), types: put(st.types, d.type), cities: put(st.cities, d.city) }))
   },
   removeDeal: (id) => {
     const { locations, types, deals } = get()

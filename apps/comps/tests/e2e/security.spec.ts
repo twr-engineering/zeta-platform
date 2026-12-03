@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 
 import { expect, test, type Page } from './fixtures'
+import { storageReady } from './helpers'
 
 import { ADMIN_STATE } from './users'
 
@@ -133,6 +134,7 @@ test('the status actions: origin checked, 404 for unknown, 409 status_changed fr
 })
 
 test('the file routes: origin checked, 413 over the size, 404 for unknown, an upload through the signed link (v2 API-014, SEC-003, SEC-006)', async ({ page, baseURL }) => {
+  test.skip(!(await storageReady(page.request, baseURL!)), 'file storage is not set up on this server')
   const headers = { origin: baseURL! }
   const evil = { origin: 'https://evil.example' }
   expect((await page.request.post('/api/uploads', { data: { kind: 'photo', fileName: 'a.jpg', bytes: 10 }, headers: evil })).status()).toBe(403)
