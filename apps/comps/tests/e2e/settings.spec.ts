@@ -316,6 +316,8 @@ test.describe('writes', { tag: '@write' }, () => {
     await expect(page.getByRole('tab', { name: /Cities/ }).locator('.cnt')).toHaveText('4')
     await r.getByRole('button', { name: 'Use Gingoog City for comps' }).click()
     await expect(toast(page)).toHaveText('Gingoog City is now used for comps')
+    // The screen reloads Settings after each change and ignores clicks until it is back.
+    await expect(r.getByRole('button', { name: 'Use Gingoog City for comps' })).toHaveText('On')
     await r.getByRole('button', { name: 'Show Gingoog City in forms' }).click()
     await expect(toast(page)).toHaveText('Gingoog City hidden from forms')
     await expect(row(page, 'Gingoog City')).toHaveCount(0)

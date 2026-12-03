@@ -28,7 +28,8 @@ export function proxy(req: NextRequest) {
     return res
   }
 
-  if (PUBLIC_PAGES.includes(pathname) || PUBLIC_API.includes(pathname)) return next()
+  // The public feed checks its own key (v2 03 §10); it never has a session cookie.
+  if (PUBLIC_PAGES.includes(pathname) || PUBLIC_API.includes(pathname) || pathname.startsWith('/api/public/')) return next()
   if (req.cookies.get(COOKIE)?.value) {
     // Pass the requested path on, so a page whose session turns out to be invalid can still
     // send the user back here after login.

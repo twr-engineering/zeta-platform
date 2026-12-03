@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 
 import { ConfirmProvider } from '@/components/Confirm'
 import { DataLoader } from '@/components/DataLoader'
+import { OfflineLine } from '@/components/OfflineLine'
 import { ScrollToTop } from '@/components/ScrollToTop'
 import { TipLayer } from '@/components/Tips'
 import { ToastProvider } from '@/components/Toast'
@@ -25,6 +26,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       <ConfirmProvider>
         <DataLoader />
         <TopBar name={user.name} />
+        <OfflineLine />
         <div className="wrap">{children}</div>
         <TipLayer />
         <ScrollToTop />

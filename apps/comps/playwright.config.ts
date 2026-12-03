@@ -41,6 +41,8 @@ export default defineConfig({
     ? undefined
     : {
         command: `pnpm exec next start -p ${PORT}`,
+        // A test-only public feed key (its plain text is in tests/e2e/feed.spec.ts; never used outside tests).
+        env: { ...(process.env as Record<string, string>), PUBLIC_FEED_KEYS: '5734b772ffa793e10c1d7e4a7a383a592b088cda8e352baa51731967e7ca8354' },
         url: `${baseURL}/login`,
         reuseExistingServer: !process.env.CI,
         timeout: 60_000,

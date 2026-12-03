@@ -163,6 +163,12 @@ async function withCovers(list: ListingJSON[], x: Map<number, ListingExtras>): P
   return list
 }
 
+/** Listing rows as the ListingSummary shape, with their extras and signed covers (bootstrap, sync). */
+export async function summariesOf(ctx: Ctx, docs: CompsListing[], req?: Req): Promise<ListingJSON[]> {
+  const x = await listingExtras(ctx, docs.map((l) => l.id), req)
+  return withCovers(docs.map((l) => serializeListing(l, x.get(l.id))), x)
+}
+
 /** Every live listing for the bootstrap (part 03 §3): date listed newest first, drafts by created day. */
 export async function loadListings(ctx: Ctx, req?: Req): Promise<ListingJSON[]> {
   const res = await ctx.payload.find({ collection: 'comps-listings', depth: 0, pagination: false, ...as(ctx, req) })
@@ -666,8 +672,10 @@ export const listingDom = (l: ListingJSON, today: string) => daysOnMarket({ stat
 
 /** GET /api/bootstrap (part 03 §3): Settings, deals, listings, and the Manila day the rules use. */
 export async function loadFullBootstrap(ctx: Ctx): Promise<BootstrapJSON> {
+  // The cursor is taken first, so a change made while loading comes again in the next sync.
+  const cursor = new Date().toISOString()
   const [core, listings] = await Promise.all([loadBootstrap(ctx), loadListings(ctx)])
-  return { ...core, listings, today: manilaISO() }
+  return { ...core, listings, today: manilaISO(), cursor }
 }
 
 // ---------- the closed deal of a sold listing (02 §5 S7, S13 to S15, S18; decision 3) ----------
