@@ -176,17 +176,28 @@ export function ListingForm({ id }: { id: number | null }) {
       window.history.back()
     } else go()
   }, [])
+  // The latest values, kept in step on every keystroke (not only after the next render), so a
+  // click that lands right after typing still sees the typing (v2 M9 pass: WebKit on staging).
+  const latest = useRef({ f, loaded, files, loadedFiles })
   useEffect(() => {
-    if (!dirty) {
-      useData.getState().setLeaveGuard(null)
-      return
-    }
-    useData.getState().setLeaveGuard((go) => discardAsk(() => leave(go)))
+    latest.current = { f, loaded, files, loadedFiles }
+  })
+  const isDirty = useCallback(() => {
+    const x = latest.current
+    return !!x.f && !!x.loaded && (formDirty(x.f, x.loaded) || filesChanged(x.files, x.loadedFiles))
+  }, [])
+  // The frame's links ask through this guard for as long as the form is open; it decides at click time.
+  useEffect(() => {
+    useData.getState().setLeaveGuard((go) => (isDirty() ? discardAsk(() => leave(go)) : leave(go)))
+  }, [isDirty, discardAsk, leave])
+  // Browser Back: an extra history entry once there is typing catches it.
+  useEffect(() => {
+    if (!dirty) return
     if (!sentinel.current) {
       window.history.pushState(null, '', window.location.href)
       sentinel.current = true
     }
-  }, [dirty, discardAsk, leave])
+  }, [dirty])
   useEffect(() => {
     const onPop = () => {
       if (pendingGo.current) {
@@ -215,23 +226,19 @@ export function ListingForm({ id }: { id: number | null }) {
       useData.getState().setLeaveGuard(null)
     }
   }, [discardAsk])
-  const dirtyRef = useRef(false)
-  useEffect(() => {
-    dirtyRef.current = dirty
-  })
   useEffect(() => {
     const onUnload = (ev: BeforeUnloadEvent) => {
-      if (leaving.current || !dirtyRef.current) return
+      if (leaving.current || !isDirty()) return
       ev.preventDefault()
       ev.returnValue = ''
     }
     window.addEventListener('beforeunload', onUnload)
     return () => window.removeEventListener('beforeunload', onUnload)
-  }, [])
+  }, [isDirty])
 
   const cancel = () => {
     const go = () => router.push('/listings')
-    if (dirty) discardAsk(() => leave(go))
+    if (isDirty()) discardAsk(() => leave(go))
     else leave(go)
   }
 
@@ -261,7 +268,11 @@ export function ListingForm({ id }: { id: number | null }) {
   }
 
   const set = (patch: Partial<LForm>) => {
-    setF((p) => (p ? { ...p, ...patch } : p))
+    setF((p) => {
+      const next = p ? { ...p, ...patch } : p
+      latest.current = { ...latest.current, f: next }
+      return next
+    })
     if (err?.field && Object.keys(patch).some((k) => k === err.field || (err.field === 'details' && k === 'details'))) setErr(null)
   }
 
