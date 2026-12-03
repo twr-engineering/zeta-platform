@@ -92,7 +92,8 @@ export type BootstrapCore = {
   people: { id: number; name: string }[]
 }
 /** The whole start-up answer (v2 part 03 §3): the core plus listings and the Manila day. */
-export type BootstrapJSON = BootstrapCore & { listings: ListingJSON[]; today: string }
+/** `cursor`: the server time the data was read at, for `GET /api/sync?since=` (part 03 §3). */
+export type BootstrapJSON = BootstrapCore & { listings: ListingJSON[]; today: string; cursor: string }
 
 /** A failed rule: the API answers with this code, exact UI copy and (for 422) the field. */
 /** `current`: the row as saved now, sent with a deal's 409 `version_conflict` (v2 part 03 §7). */

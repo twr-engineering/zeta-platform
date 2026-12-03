@@ -1220,3 +1220,6 @@ dialog.ldlg { width: min(520px, 100vw - 32px); max-height: calc(100dvh - 32px); 
 .lfphbtn svg { width: 16px; height: 16px; fill: currentColor; }
 @media (pointer: coarse) { .lfphbtn { width: 44px; height: 44px; } .lfphmenu { top: 0; right: 0; } }
 .lfphpop { top: calc(100% + 4px); bottom: auto; z-index: 5; }
+
+/* ---------- v2 offline line (01 §10, 05 §6.16) ---------- */
+.offline { font-size: 13px; font-weight: 500; background: var(--warn-soft); color: var(--warn); border-left: 4px solid var(--sunbeam); padding: 8px 16px; margin: 0 calc(-1 * var(--pad, 0px)); }

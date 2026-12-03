@@ -10,6 +10,7 @@ import { DEFAULT_CMA_SETTINGS, type CmaSettings } from './cma'
 import type { Furn } from './deals'
 import { compsPool } from './pool'
 import type { ListingJSON } from './data-listings'
+import type { SyncJSON } from './data-sync'
 import { DEFAULT_LBAR, type LBar, type LSort, type LTab } from './listings/view'
 
 /**
@@ -28,6 +29,10 @@ type DataState = {
   listings: BootstrapJSON['listings']
   /** The Manila day from the server; rules never read the device date (API-020). */
   today: string
+  /** Where the next `GET /api/sync` starts (v2 part 03 §3). */
+  cursor: string
+  /** Rows changed by others since the cursor (every 30 s, on focus, back online, at Manila midnight). */
+  sync: () => Promise<void>
   /** Cities in forms, used for comps or holding a place, each with its barangays (v2 part 03 §3). */
   cities: CityJSON[]
   locations: LocationJSON[]
@@ -236,6 +241,8 @@ export function toLogin() {
   window.location.assign(`/login?next=${encodeURIComponent(next)}`)
 }
 
+let syncing = false
+
 async function fetchBootstrap(): Promise<BootstrapJSON> {
   const res = await fetch('/api/bootstrap', { cache: 'no-store', credentials: 'same-origin' })
   if (res.status === 401) {
@@ -252,6 +259,40 @@ export const useData = create<DataState>()((set, get) => ({
   people: [],
   listings: [],
   today: '',
+  cursor: '',
+  sync: async () => {
+    const st = get()
+    if (st.status !== 'ready' || !st.cursor || syncing) return
+    syncing = true
+    try {
+      const res = await fetch(`/api/sync?since=${encodeURIComponent(st.cursor)}`, { cache: 'no-store', credentials: 'same-origin' })
+      if (res.status === 401) return toLogin()
+      if (!res.ok) return
+      const d = (await res.json()) as SyncJSON
+      if (d.settingsChanged) return void (await get().refresh())
+      const cur = get()
+      const goneDeals = new Set(d.deletedDealIds)
+      const newDeals = new Map(d.deals.map((x) => [x.id, x]))
+      const deals = [...cur.deals.filter((x) => !goneDeals.has(x.id) && !newDeals.has(x.id)), ...d.deals.filter((x) => !goneDeals.has(x.id))].sort(byDate)
+      const goneL = new Set(d.deletedListingIds)
+      const newL = new Map(d.listings.map((x) => [x.id, x]))
+      const listings = [
+        ...d.listings.filter((x) => !goneL.has(x.id) && !cur.listings.some((y) => y.id === x.id)),
+        ...cur.listings.filter((x) => !goneL.has(x.id)).map((x) => newL.get(x.id) ?? x),
+      ]
+      const dealsChanged = d.deals.length > 0 || d.deletedDealIds.some((id) => cur.deals.some((x) => x.id === id))
+      set({
+        ...(dealsChanged ? withCounts(cur.locations, cur.types, deals) : {}),
+        ...(d.listings.length || d.deletedListingIds.length ? { listings } : {}),
+        today: d.today,
+        cursor: d.cursor,
+      })
+    } catch {
+      // Offline or a blip: the next tick tries again.
+    } finally {
+      syncing = false
+    }
+  },
   cities: [],
   locations: [],
   types: [],

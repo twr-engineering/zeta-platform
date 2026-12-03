@@ -17,8 +17,9 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: '/:path*', headers: SECURITY_HEADERS },
-      // v2 API-018: every API answer (auth included) is private and never cached.
-      { source: '/api/:path*', headers: [{ key: 'Cache-Control', value: 'no-store' }] },
+      // v2 API-018: every API answer (auth included) is private and never cached, except the public
+      // feed, which sets its own `public, max-age=60` and ETag (v2 03 §10).
+      { source: '/api/:path((?!public/).*)', headers: [{ key: 'Cache-Control', value: 'no-store' }] },
     ]
   },
   poweredByHeader: false,
