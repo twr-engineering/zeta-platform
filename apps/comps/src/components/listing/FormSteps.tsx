@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type Dispatch, type KeyboardEvent, type ReactNode, type SetStateAction } from 'react'
 
 import { DateField } from '@/components/DateField'
 import { Icon } from '@/components/Icon'
@@ -48,6 +48,9 @@ import { parsePin, pinOk, defaultIcon } from '@/lib/settings'
 import { metres } from '@/lib/stats'
 import { api, useCompsDeals, useData } from '@/lib/store'
 
+import type { FilesState } from '@/lib/listings/formFiles'
+
+import { DocsField, PhotosField } from './FormFiles'
 import type { FormErr } from './ListingForm'
 
 type Props = {
@@ -67,6 +70,8 @@ type Props = {
   focusField: (field: string | null, st: Step) => void
   onNext: () => void
   cities: CityJSON[]
+  files: FilesState
+  setFiles: Dispatch<SetStateAction<FilesState>>
 }
 
 const CDO = 'Cagayan de Oro City'
@@ -685,14 +690,10 @@ function Step3(p: Props) {
 
 function Step4(p: Props) {
   const { f, set } = p
-  const n = p.saved?.photoCount ?? 0
   return (
     <>
       <Head n={4} q="Add photos and describe it" line="Buyers look at the photos first. Add at least 5 if you can." p={p} />
-      <div className="lfphotos" id="lfPhotos">
-        <Icon name="camera" />
-        <span>{n ? `${n} photo${n === 1 ? '' : 's'} saved. ` : ''}Adding photos from this form comes in the next update.</span>
-      </div>
+      <PhotosField files={p.files} setFiles={p.setFiles} />
       <div className="lffield">
         <Lab htmlFor="lfTitle">Title</Lab>
         <input id="lfTitle" maxLength={80} placeholder="Such as ridge-view lot in Xavier Estates Phase 1A" value={f.title} onChange={(e) => set({ title: e.target.value })} onKeyDown={onEnterNext(p)} {...errAttrs('title', p)} />
@@ -924,10 +925,8 @@ function Step6(p: Props) {
         </Lab>
         <textarea id="lfNotes" rows={3} maxLength={300} placeholder="Anything the team should know, such as best time to call or keys with the guard" value={f.teamNotes} onChange={(e) => set({ teamNotes: e.target.value })} />
       </div>
-      <p className="lfphotos small">
-        <Icon name="document" />
-        <span>Attaching documents from this form comes in the next update. Until then, attach them from the listing’s panel, Agreement tab.</span>
-      </p>
+      <h3 className="lfh3">Documents</h3>
+      <DocsField files={p.files} setFiles={p.setFiles} />
     </>
   )
 }
@@ -943,8 +942,9 @@ function Step7(p: Props) {
   const draftish = !p.published
   const dups = dupsOf(f, p.saved?.id ?? null, listings)
   const reminders: { text: string; field: string; step: Step }[] = []
-  if (!(p.saved?.photoCount ?? 0)) reminders.push({ text: 'No photos yet', field: 'photos', step: 4 })
-  if (!(p.saved?.documentSlots.agreement ?? 0)) reminders.push({ text: 'No listing agreement attached yet', field: 'agreement', step: 6 })
+  const okPhotos = p.files.photos.filter((x) => x.state === 'ok')
+  if (!okPhotos.length) reminders.push({ text: 'No photos yet', field: 'photos', step: 4 })
+  if (!p.files.docs.some((d) => d.slot === 'agreement' && d.state === 'ok')) reminders.push({ text: 'No listing agreement attached yet', field: 'agreement', step: 6 })
   if (f.agreementType === 'Exclusive' && !f.agreementEndsOn) reminders.push({ text: 'Exclusive agreement has no end date', field: 'agreementEndsOn', step: 6 })
   for (const d of dups) reminders.push({ text: `Same property as ${d.code} (${dupWords(d.status)}${d.sellerName ? `, seller ${d.sellerName}` : ''})`, field: 'details', step: 2 })
 
@@ -968,10 +968,15 @@ function Step7(p: Props) {
           <h3 className="lfh3">How it shows on the Listings page</h3>
           <div className="lcard lfprev" aria-hidden="true">
             <div className="lphoto">
-              <div className="lnophoto">
-                <Icon name="camera" />
-                <span>Add photos</span>
-              </div>
+              {okPhotos[0]?.url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={okPhotos[0].url} alt="" />
+              ) : (
+                <div className="lnophoto">
+                  <Icon name="camera" />
+                  <span>Add photos</span>
+                </div>
+              )}
               {p.saved?.code && <span className="lcode">{p.saved.code}</span>}
             </div>
             <div className="lcbody">

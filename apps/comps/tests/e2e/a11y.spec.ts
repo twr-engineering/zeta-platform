@@ -29,6 +29,8 @@ const ready = async (page: Page, url: string, sel: string) => {
 }
 
 test('axe: every screen and open dialog, in this theme (E13, A11Y-001, A11Y-006)', async ({ page }) => {
+  // Every screen, dialog and form step in one run: longer than the default 30 s.
+  test.setTimeout(120_000)
   test.skip(/webkit/.test(test.info().project.name), 'axe runs in Chromium, both themes')
   await page.setViewportSize(WIDE)
   await ready(page, '/deals', '.drow')

@@ -28,6 +28,8 @@ test.describe('signed in', () => {
   test.use({ storageState: ADMIN_STATE })
 
   test('every screen renders with the header, one h1 and no sideways scroll at every size (A11Y-003)', async ({ page }) => {
+    // Every route at all six sizes in one test: longer than the default 30 s.
+    test.setTimeout(120_000)
     for (const size of SIZES) {
       await page.setViewportSize(size)
       for (const r of ROUTES) {

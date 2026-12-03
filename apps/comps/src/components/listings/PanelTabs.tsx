@@ -18,6 +18,7 @@ import { MIN_DEALS, metres } from '@/lib/stats'
 import { api, useCompsDeals, useData } from '@/lib/store'
 
 import { cmaFromListing } from './cmaFromListing'
+import { uploadFile } from './upload'
 import { DELETED_ELSEWHERE, SAVE_FAILED, reloadListing, useListingAction } from './useListingActions'
 
 function EmptyCard({ icon, title, line }: { icon: IconName; title: string; line: string }) {
@@ -352,24 +353,12 @@ function Documents({ l, documents, onDetail }: { l: ListingJSON; documents: Docu
     setBusy(true)
     const ids: { uploadId: string; slot: DocSlot }[] = []
     for (const f of ok) {
-      const start = await api<{ uploadId: string; uploadUrl: string }>('/api/uploads', 'POST', { kind: 'document', fileName: f.name, bytes: f.size, contentType: f.type || null })
-      if (!start.ok) {
+      const up = await uploadFile('document', f)
+      if (!up.ok) {
         setBusy(false)
-        return toast(start.status === 503 ? FILE_COPY.storageOff : (start.message ?? SAVE_FAILED))
+        return toast(up.message)
       }
-      try {
-        const put = await fetch(start.data.uploadUrl, { method: 'PUT', body: f })
-        if (!put.ok) throw new Error(String(put.status))
-      } catch {
-        setBusy(false)
-        return toast(FILE_COPY.notUploaded)
-      }
-      const conf = await api(`/api/uploads/${start.data.uploadId}/confirm`, 'POST')
-      if (!conf.ok) {
-        setBusy(false)
-        return toast(conf.message ?? FILE_COPY.notUploaded)
-      }
-      ids.push({ uploadId: start.data.uploadId, slot })
+      ids.push({ uploadId: up.uploadId, slot })
     }
     const res = await api<PanelOut>(`/api/listings/${l.id}/documents`, 'POST', { version: l.version, add: ids })
     setBusy(false)

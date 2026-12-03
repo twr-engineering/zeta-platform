@@ -1195,3 +1195,28 @@ dialog.ldlg { width: min(520px, 100vw - 32px); max-height: calc(100dvh - 32px); 
 .lfbar { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 20; background: var(--surface); border: 1px solid var(--line-soft); border-radius: 16px; padding: 10px 12px 10px 16px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.12); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .lfback { font-size: 15px; font-weight: 500; min-height: 44px; }
 .lfbarbtns { display: flex; gap: 8px; flex-wrap: nowrap; }
+
+/* ---------- v2 listing form files (06b §7.1, §9; 05 §6.14) ---------- */
+.lfdrop { border: 2px dashed var(--field); border-radius: 14px; background: var(--surface-2); padding: 26px 16px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; font-size: 14px; color: var(--muted); }
+.lfdrop.over { outline: 3px solid var(--sunbeam); }
+.lfdrop strong { color: var(--ink); font-size: 15px; }
+.lfdrop svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.lfgridph { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.lfphoto { position: relative; aspect-ratio: 4 / 3; border-radius: 10px; background: var(--surface-2); }
+.lfphoto img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 10px; }
+.lfphoto.dragging { opacity: 0.4; }
+.lfphoto.target { outline: 3px solid var(--sunbeam); outline-offset: -3px; }
+.lfphoto.fail { background: var(--bad-soft); }
+.lfphoto.addtile { border: 2px dashed var(--field); background: none; }
+.lfphoto.addtile button { width: 100%; height: 100%; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--ink); cursor: pointer; }
+.lfphbox { position: absolute; inset: 0; display: grid; place-items: center; }
+.lfphbox .ring { width: 26px; height: 26px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--ink); animation: lfspin 0.9s linear infinite; }
+@keyframes lfspin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .lfphbox .ring { animation: none; } }
+.lfcover { position: absolute; top: 6px; left: 6px; font-size: 11px; font-weight: 600; background: rgba(0, 0, 0, 0.62); color: #FFFFFF; padding: 2px 8px; border-radius: 999px; }
+.lfphfail { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+.lfphmenu { position: absolute; top: 6px; right: 6px; }
+.lfphbtn { width: 28px; height: 28px; border-radius: 50%; border: 0; background: rgba(0, 0, 0, 0.55); color: #FFFFFF; display: grid; place-items: center; cursor: pointer; }
+.lfphbtn svg { width: 16px; height: 16px; fill: currentColor; }
+@media (pointer: coarse) { .lfphbtn { width: 44px; height: 44px; } .lfphmenu { top: 0; right: 0; } }
+.lfphpop { top: calc(100% + 4px); bottom: auto; z-index: 5; }
