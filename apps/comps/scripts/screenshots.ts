@@ -28,12 +28,18 @@ const THEMES = ['light', 'dark'] as const
 type Screen = { name: string; url: string; ready: string; then?: (p: Page) => Promise<void>; auth?: false }
 const SCREENS: Screen[] = [
   { name: 'login', url: '/login', ready: 'button[type=submit]', auth: false },
+  { name: 'listings', url: '/listings', ready: '.lcard' },
+  { name: 'listings-all', url: '/listings', ready: '.lcard', then: async (p) => void (await p.locator('#ltab-all').click()) },
+  { name: 'listing-panel', url: '/listings', ready: '.lcard', then: async (p) => void (await p.locator('.lcard').first().click()) },
+  { name: 'add-listing-where', url: '/listings/new', ready: '#lfq-1', then: async (p) => void (await p.locator('#lfs-2').click()) },
+  { name: 'add-listing-review', url: '/listings/new', ready: '#lfq-1', then: async (p) => void (await p.locator('#lfs-7').click()) },
   { name: 'deals', url: '/deals', ready: '.drow' },
   { name: 'deal-details', url: '/deals', ready: '.drow', then: async (p) => void (await p.locator('.drow').first().click()) },
   { name: 'market-rates', url: '/market-rates', ready: '#summary tbody tr' },
   { name: 'cma', url: '/cma', ready: '#sArea', then: async (p) => void (await p.locator('#sArea').fill('500')) },
   { name: 'add-deal', url: '/deals/new', ready: '#aType' },
   { name: 'settings', url: '/settings', ready: 'tbody tr' },
+  { name: 'settings-cities', url: '/settings?tab=cities', ready: 'tbody tr' },
 ]
 
 const browser = await chromium.launch()
