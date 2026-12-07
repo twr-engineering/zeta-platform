@@ -27,8 +27,12 @@ export function fileOrigin(endpoint = process.env.STORAGE_S3_ENDPOINT): string {
   }
 }
 
-export function buildCsp(opts: { nonce: string; dev: boolean; https: boolean; tile?: string; files?: string }): string {
-  const tile = opts.tile ?? tileOrigin()
+/** MapTiler, for the satellite layer, only when its key is set. */
+export const satelliteOrigin = (key = process.env.NEXT_PUBLIC_MAPTILER_KEY) => (key ? 'https://api.maptiler.com' : '')
+
+export function buildCsp(opts: { nonce: string; dev: boolean; https: boolean; tile?: string; files?: string; satellite?: string }): string {
+  const sat = opts.satellite ?? satelliteOrigin()
+  const tile = [opts.tile ?? tileOrigin(), sat].filter(Boolean).join(' ')
   const files = opts.files ?? fileOrigin()
   const parts = [
     "default-src 'self'",

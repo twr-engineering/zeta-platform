@@ -20,6 +20,35 @@ export type MapKind = 'main' | 'static'
 export const TILE_URL = process.env.NEXT_PUBLIC_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 export const TILE_ATTRIBUTION =
   process.env.NEXT_PUBLIC_TILE_ATTRIBUTION || '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+/**
+ * Satellite imagery from MapTiler (Julius, 2026-12-07). The key goes to the browser in the tile
+ * URL, as MapTiler intends: restrict it to the app's domains in the MapTiler account. Without a key
+ * there is no satellite layer and no toggle.
+ */
+export const MAPTILER_KEY = process.env.NEXT_PUBLIC_MAPTILER_KEY || ''
+export const SATELLITE_URL = MAPTILER_KEY ? `https://api.maptiler.com/maps/satellite/256/{z}/{x}/{y}.jpg?key=${MAPTILER_KEY}` : ''
+export const SATELLITE_ATTRIBUTION =
+  '<a href="https://www.maptiler.com/copyright/" target="_blank" rel="noopener">&copy; MapTiler</a> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">&copy; OpenStreetMap contributors</a>'
+export type MapLayer = 'map' | 'satellite'
+const LAYER_KEY = 'zetaComps.mapLayer'
+/** The layer last picked on this device (every map follows it). */
+export function savedLayer(): MapLayer {
+  if (!SATELLITE_URL) return 'map'
+  try {
+    return localStorage.getItem(LAYER_KEY) === 'satellite' ? 'satellite' : 'map'
+  } catch {
+    return 'map'
+  }
+}
+export function saveLayer(l: MapLayer) {
+  try {
+    localStorage.setItem(LAYER_KEY, l)
+  } catch {
+    // Blocked storage: the choice lasts until the page closes.
+  }
+  window.dispatchEvent(new Event('zeta:maplayer'))
+}
+
 /** With nothing to show (§9.1). */
 export const DEFAULT_VIEW = { center: [8.477, 124.647] as [number, number], zoom: 14 }
 /** One zoom box press or key: 1.6 times (log2 1.6, v2 07 §1). */
@@ -59,6 +88,8 @@ function markHintSeen() {
 
 export type ZetaMap = {
   map: Leaflet.Map
+  /** Streets or satellite (only when a MapTiler key is set). */
+  setLayer: (l: MapLayer) => void
   /** Full screen on or off: on touch screens one finger moves the map only in full screen. */
   setFull: (on: boolean) => void
   destroy: () => void
@@ -86,7 +117,20 @@ export function createZetaMap(L: L, el: HTMLElement, label: string, kind: MapKin
   })
   // Canvas markers are not in the DOM: tests and debugging reach the map through its own element.
   ;(el as HTMLElement & { __map?: Leaflet.Map }).__map = map
-  L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTRIBUTION }).addTo(map)
+  const streets = L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTRIBUTION })
+  const satellite = SATELLITE_URL ? L.tileLayer(SATELLITE_URL, { maxZoom: 19, attribution: SATELLITE_ATTRIBUTION, crossOrigin: true }) : null
+  let layer: MapLayer = savedLayer()
+  ;(layer === 'satellite' && satellite ? satellite : streets).addTo(map)
+  el.classList.toggle('sat', layer === 'satellite' && !!satellite)
+  const setLayer = (next: MapLayer) => {
+    if (!satellite || next === layer) return
+    map.removeLayer(next === 'satellite' ? streets : satellite)
+    ;(next === 'satellite' ? satellite : streets).addTo(map)
+    el.classList.toggle('sat', next === 'satellite')
+    layer = next
+  }
+  const onLayer = () => setLayer(savedLayer())
+  window.addEventListener('zeta:maplayer', onLayer)
   L.control.attribution({ position: 'bottomleft', prefix: '<a href="https://leafletjs.com" title="A JavaScript library for interactive maps">Leaflet</a>' }).addTo(map)
   L.control.scale({ metric: true, imperial: false, position: 'bottomleft', maxWidth: 100 }).addTo(map)
   const north = new (L.Control.extend({
@@ -169,8 +213,11 @@ export function createZetaMap(L: L, el: HTMLElement, label: string, kind: MapKin
     }
   }
 
+  off.push(() => window.removeEventListener('zeta:maplayer', onLayer))
+
   return {
     map,
+    setLayer,
     setFull: (v) => {
       full = v
       if (main && touch) {

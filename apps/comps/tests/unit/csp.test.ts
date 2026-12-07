@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { SECURITY_HEADERS, buildCsp, tileOrigin } from '@/lib/csp'
+import { SECURITY_HEADERS, buildCsp, satelliteOrigin, tileOrigin } from '@/lib/csp'
 
 describe('Content-Security-Policy (NFR-010)', () => {
   it('allows the app and the tile host only; scripts by nonce', () => {
@@ -31,5 +31,16 @@ describe('Content-Security-Policy (NFR-010)', () => {
     expect(h['Referrer-Policy']).toBe('strict-origin-when-cross-origin')
     expect(h['Strict-Transport-Security']).toMatch(/^max-age=\d+/)
     expect(h['X-Frame-Options']).toBe('DENY')
+  })
+})
+
+describe('satellite layer (MapTiler)', () => {
+  it('allows MapTiler images only when its key is set', () => {
+    expect(satelliteOrigin('abc')).toBe('https://api.maptiler.com')
+    expect(satelliteOrigin('')).toBe('')
+    const on = buildCsp({ nonce: 'n', dev: false, https: true, tile: 'https://tile.openstreetmap.org', files: '', satellite: 'https://api.maptiler.com' })
+    expect(on).toMatch(/img-src 'self' data: blob: https:\/\/tile\.openstreetmap\.org https:\/\/api\.maptiler\.com/)
+    const off = buildCsp({ nonce: 'n', dev: false, https: true, tile: 'https://tile.openstreetmap.org', files: '', satellite: '' })
+    expect(off).not.toContain('maptiler')
   })
 })
