@@ -6,7 +6,7 @@ import type * as Leaflet from 'leaflet'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { Icon } from '@/components/Icon'
-import { FullScreenButton, MapHint } from '@/components/map/MapControls'
+import { FullScreenButton, LayerToggle, MapHint } from '@/components/map/MapControls'
 import { createZetaMap, cssVar, ZOOM_STEP, type L, type ZetaMap } from '@/components/map/zetaMap'
 import { lPriceText, priceTag, statusWord } from '@/lib/listings'
 import { lFacts, type LRow } from '@/lib/listings/view'
@@ -458,6 +458,7 @@ export function ListingsMap({ full, onFull, alone }: { full: boolean; onFull: ()
           </div>
         )}
         <FullScreenButton full={full} onToggle={onFull} />
+        <LayerToggle />
         {!allView && moved && (
           <button
             type="button"

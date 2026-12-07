@@ -1226,3 +1226,12 @@ dialog.ldlg { width: min(520px, 100vw - 32px); max-height: calc(100dvh - 32px); 
 /* ---------- v2 offline line (01 §10, 05 §6.16) ---------- */
 .offline { font-size: 13px; font-weight: 500; background: var(--warn-soft); color: var(--warn); border-left: 4px solid var(--sunbeam); padding: 8px 16px; margin: 0 calc(-1 * var(--pad, 0px)); }
 @media (prefers-color-scheme: dark) { .pill.forrent { background: #2E2A0E; color: var(--ink); box-shadow: none; } }
+
+/* ---------- satellite layer (Julius 2026-12-07) ---------- */
+.maplayer { right: 12px; top: 56px; display: inline-flex; align-items: center; gap: 6px; }
+.maplayer svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.pinwrap { position: relative; }
+.maplayer.pinlayer { top: 10px; right: 10px; }
+/* Satellite imagery stays as it is in dark mode (only the street tiles are darkened). */
+.zmap.sat .leaflet-tile-pane { filter: none !important; }
+@media (pointer: coarse) { .maplayer { min-height: 44px; } }

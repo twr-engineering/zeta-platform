@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation'
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 
 import { useConfirm } from '@/components/Confirm'
-import { FullScreenButton, ZoomBox } from '@/components/map/MapControls'
+import { FullScreenButton, LayerToggle, ZoomBox } from '@/components/map/MapControls'
 import { createZetaMap, cssVar, DEFAULT_VIEW, type L, type ZetaMap } from '@/components/map/zetaMap'
 import { useToast } from '@/components/Toast'
 import type { DealJSON, LocationJSON } from '@/lib/data'
@@ -340,6 +340,7 @@ export function DealsMap({ full = false, onFull }: { full?: boolean; onFull?: ()
       <div ref={box} className="mapbox zmap dealmap canpin" id="dealMap" />
       {lmap && <ZoomBox map={lmap} />}
       {onFull && <FullScreenButton full={full} onToggle={onFull} />}
+      <LayerToggle />
       {moved && (
         <button
           type="button"

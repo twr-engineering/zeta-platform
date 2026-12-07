@@ -5,6 +5,7 @@ import 'leaflet/dist/leaflet.css'
 import type * as Leaflet from 'leaflet'
 import { useEffect, useRef } from 'react'
 
+import { LayerToggle } from './MapControls'
 import { createZetaMap, cssVar, declutter, DEFAULT_VIEW, type L } from './zetaMap'
 
 export type LatLng = { lat: number; lng: number }
@@ -147,5 +148,10 @@ export function PinMap({
      
   }, [])
 
-  return <div ref={box} className="zmap pinmap pickable" data-testid="pinmap" />
+  return (
+    <div className="pinwrap">
+      <div ref={box} className="zmap pinmap pickable" data-testid="pinmap" />
+      <LayerToggle className="pinlayer" />
+    </div>
+  )
 }
