@@ -10,7 +10,7 @@ Each issue names the prototype version to match. When it is live, the release no
 
 ## How it works
 
-Every issue labelled `app: comps` lands on the **Zeta Comps changes** board (org project, https://github.com/orgs/twr-engineering/projects/4) in **Todo** on its own.
+Every issue labelled `app: comps`, `app: commission` or `app: cms` lands on the **Zeta Platform changes** board (org project, https://github.com/orgs/twr-engineering/projects/4) in **Todo** on its own.
 
 1. **Log it.** Open a new issue with the **Comps bug** or **Comps change request** form. The issue number is its ID. Add a `screen:` label and a severity label (`blocker`, `major`, `minor`).
 2. **Pick it up.** The developer assigns the issue to themselves and moves the card to **In Progress** (linking a pull request does this too).
