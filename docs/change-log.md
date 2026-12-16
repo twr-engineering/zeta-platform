@@ -2,6 +2,12 @@
 
 All bugs and change requests for the client apps are logged as GitHub issues in this repo, so the issue, the fix and the release stay linked.
 
+## The rule
+
+The prototype is the source of truth (agreed by Jong and Julius, 16 Dec 2026). Every change is made in the prototype first, approved by Jong and given a version number (2.1, 2.2…), then filed here as an issue and written into the PRD. If production does not match the prototype, production has the bug. If the PRD and the prototype disagree, follow the prototype and say so in the issue. Things a prototype cannot show (database, login, security, speed, uploads, map imagery) are marked "PRD only" in the issue.
+
+Each issue names the prototype version to match. When it is live, the release notes list the issue numbers, so it is clear which prototype version production has reached.
+
 ## How it works
 
 Every issue labelled `app: comps` lands on the **Zeta Comps changes** board (org project, https://github.com/orgs/twr-engineering/projects/4) in **Todo** on its own.
