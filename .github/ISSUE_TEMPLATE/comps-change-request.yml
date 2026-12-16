@@ -1,0 +1,58 @@
+name: Comps change request
+description: Change how Zeta Comps should work (new or different behaviour from the PRD).
+title: "[Comps] "
+labels: ["change request", "app: comps"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This repo is public for now.** Use test data only in text and screenshots: no real seller or buyer names, phone numbers, emails, addresses or prices.
+
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: Screen and step.
+      placeholder: "Listing form step 2 and the Add a deal form (pick maps)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: What is wrong or missing today, in a sentence or two.
+    validations:
+      required: true
+
+  - type: textarea
+    id: change
+    attributes:
+      label: What it should do
+      description: The new behaviour. List requirement IDs to add or rewrite, and any new on-screen words.
+    validations:
+      required: true
+
+  - type: textarea
+    id: replaces
+    attributes:
+      label: PRD parts this replaces
+      description: Part and section numbers, so the PRD and the code stay in step.
+      placeholder: "07 §5, MAP-015, 12 decision 10"
+
+  - type: textarea
+    id: mockup
+    attributes:
+      label: Screenshot, mockup or prototype
+      description: Drag files in here, or name the prototype screen to copy.
+
+  - type: dropdown
+    id: when
+    attributes:
+      label: When
+      options:
+        - Before launch
+        - Soon after launch
+        - Later
+    validations:
+      required: true
