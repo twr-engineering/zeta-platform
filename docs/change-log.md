@@ -22,6 +22,10 @@ A closed issue means checked and done. Use the existing `duplicate` and `wontfix
 
 Use test data only in issue text and screenshots: no real seller or buyer names, phone numbers, emails, addresses or prices. Don't paste PRD text; give the part and section instead (for example "07 §5, MAP-015").
 
+## Who raised it
+
+Claude is connected to GitHub through a login Jong and Julius share for now, so anything filed through Claude shows as opened by Illamapalooza. Those issues start with "Raised by Jong, filed through Claude." Treat that line as the reporter.
+
 ## For coding agents
 
 When working on an issue, read the whole issue and its comments first. Put `Refs #N` in the pull request description. If the issue changes a PRD requirement, the issue text is the newer rule.
