@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { askingChip, askingGap, bedsLabel, dealTitle, factsLine, panelSections, parkLabel } from '@/lib/details'
+import { askingChip, askingGap, bedsLabel, dealListing, dealTitle, factsLine, noPhotoCaption, panelSections, parkLabel } from '@/lib/details'
 import {
   DEFAULT_BAR,
   FDEFS,
@@ -275,6 +275,16 @@ describe('the deal panel for Appendix D deals (v2 06c §4)', () => {
     const zone = DEALS.find((d) => d.location.kind === 'Zone')!
     expect(panelSections(zone, null)[1].fields[0]).toEqual({ label: 'Subdivision or area', kind: 'text', value: `${zone.location.name} (area)` })
     expect(panelSections(byRef('X01'), null)[1].fields[0].label).toBe('Subdivision or area')
+  })
+  it('a deal from a listing links to it in the app, never to the website (issue #78, CD-031)', () => {
+    const d = { ...byRef('L01'), listingId: 9, code: 'ZTP1109', link: null }
+    const from = dealListing(d, [{ id: 9, code: 'ZTP1109', photoCount: 0 }])
+    expect(noPhotoCaption(from)).toBe('No photos on the listing')
+    expect(panelSections(d, 'Jong', from)[2].fields).toEqual([{ label: 'Listing', kind: 'listing', id: 9, value: 'ZTP1109' }, { label: 'Added by', kind: 'text', value: 'Jong' }])
+    const gone = dealListing(d, [])
+    expect(noPhotoCaption(gone)).toBe('No photos · the listing was deleted')
+    expect(panelSections(d, null, gone)[2].fields).toEqual([{ label: 'Listing', kind: 'text', value: 'ZTP1109' }])
+    expect(noPhotoCaption(dealListing({ ...d, listingId: null }, []))).toBe('No photos · not a Zeta listing')
   })
   it('title and facts line', () => {
     const d = byRef('L01')

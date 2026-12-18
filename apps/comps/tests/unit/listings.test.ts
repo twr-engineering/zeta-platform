@@ -357,6 +357,12 @@ describe('links and labels (T-U-LINK-01..05, T-U-LABEL-01..06)', () => {
     expect(safeHref('javascript:alert(1)')).toBe('')
     expect(fixUrl('youtu.be/x')).toBe('https://youtu.be/x')
     expect(fixUrl('no spaces allowed')).toBeNull()
+    // Other kinds of links are refused; a port is not one (issue #94).
+    for (const bad of ['javascript:alert(1)', 'JavaScript:alert(a.b)', 'mailto:a@example.com', 'data:text/html,x', 'ftp://example.com/a', 'a.b:c.d']) expect(fixUrl(bad), bad).toBeNull()
+    expect(fixUrl('youtu.be/abc')).toBe('https://youtu.be/abc')
+    expect(fixUrl('youtu.be/abc?t=1:20')).toBe('https://youtu.be/abc?t=1:20')
+    expect(fixUrl('example.com:8080/tour')).toBe('https://example.com:8080/tour')
+    expect(fixUrl('http://example.com/a')).toBe('http://example.com/a')
     expect(mediaSite('https://my.matterport.com/show/?m=abc')).toBe('Matterport')
     expect(tourButton('https://my.matterport.com/show/?m=abc')).toBe('Matterport 360 tour')
   })

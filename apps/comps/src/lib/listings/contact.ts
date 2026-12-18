@@ -162,10 +162,16 @@ export function socShown(s: Social): string {
 /** Only http(s) addresses with no spaces become links. */
 export const safeHref = (u: string | null | undefined): string => (u && /^https?:\/\/\S+$/i.test(u.trim()) ? u.trim() : '')
 
-/** Video and 360 tour links: https:// added when missing; then it must look like https://{name}.{rest}. */
+/**
+ * Video and 360 tour links: https:// added when missing; then it must look like
+ * https://{name}.{rest}. Any other kind of link (javascript:, mailto:, data:, ftp:) is refused;
+ * "example.com:8080" is a site with a port, not a kind of link.
+ */
 export function fixUrl(t: string): string | null {
   const s = t.trim()
   if (!s) return null
+  const scheme = /^([a-z][a-z0-9+.-]*):(.*)$/i.exec(s)
+  if (scheme && !/^https?:\/\//i.test(s) && !(scheme[1].includes('.') && /^\d{1,5}([/?#]|$)/.test(scheme[2]))) return null
   const u = /^https?:\/\//i.test(s) ? s : `https://${s}`
   return /^https?:\/\/[^\s/.]+\.[^\s]+$/i.test(u) ? u : null
 }
