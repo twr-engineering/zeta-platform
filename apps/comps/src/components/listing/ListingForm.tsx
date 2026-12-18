@@ -343,7 +343,8 @@ export function ListingForm({ id }: { id: number | null }) {
     failed(res, (x) => void saveNew(publish, x), { publishing: publish, asNew: () => {} })
   }
 
-  const patch = async (o: { overwrite?: boolean; confirmDuplicate?: boolean } = {}): Promise<ListingJSON | null> => {
+  /** `retry`: what "Save anyway" runs again. Publish passes itself, so a conflict on the way still ends published. */
+  const patch = async (o: { overwrite?: boolean; confirmDuplicate?: boolean } = {}, retry: (x: { overwrite?: boolean; confirmDuplicate?: boolean }) => void = (x) => void (published ? saveChanges(x) : saveDraft(false, x))): Promise<ListingJSON | null> => {
     if (!f || !loaded || !saved) return null
     const changes = { ...changedBody(f, loaded), ...filesBody(files, loadedFiles) }
     if (!Object.keys(changes).length) return saved
@@ -356,7 +357,7 @@ export function ListingForm({ id }: { id: number | null }) {
       setLoadedFiles(files)
       return res.data.listing
     }
-    failed(res, (x) => void (published ? saveChanges(x) : saveDraft(false, x)), { publishing: false, asNew: () => void saveNew(published) })
+    failed(res, retry, { publishing: false, asNew: () => void saveNew(published) })
     return null
   }
 
@@ -371,19 +372,24 @@ export function ListingForm({ id }: { id: number | null }) {
     if (l) finish(l, 'draft')
   }
 
-  const publish = async (o: { confirmDuplicate?: boolean } = {}) => {
+  /**
+   * `o.saved`: the draft as this publish already saved it. "Publish anyway" runs from the render
+   * before that save, whose version and loaded form are old: sending the edits again would clash
+   * with our own save (issue #79), so it goes straight to publishing.
+   */
+  const publish = async (o: { confirmDuplicate?: boolean; overwrite?: boolean; saved?: ListingJSON } = {}) => {
     if (!f || saving) return
     const c = checkForm(f, { ...ctx, soft: false }, today)
     if (c) return showErr(c.field, c.message)
     if (!isEdit) return saveNew(true, o)
     setSaving(true)
     // A draft: save the changes first (draft checks), then publish (every check).
-    const l = await patch()
+    const l = o.saved ?? (await patch(o.overwrite ? { overwrite: true } : {}, (x) => void publish({ ...o, ...x })))
     if (!l) return setSaving(false)
     const res = await api<Saved>(`/api/listings/${l.id}/publish`, 'POST', { version: l.version, ...(o.confirmDuplicate ? { confirmDuplicate: true } : {}) })
     setSaving(false)
     if (res.ok) return finish(res.data.listing, 'published')
-    failed(res, (x) => void publish(x), { publishing: true, asNew: () => void saveNew(true) })
+    failed(res, (x) => void publish({ ...x, saved: l }), { publishing: true, asNew: () => void saveNew(true) })
   }
 
   const saveChanges = async (o: { overwrite?: boolean; confirmDuplicate?: boolean } = {}) => {
