@@ -306,6 +306,8 @@ export function DealScreen({ editId }: { editId?: number }) {
   }
 
   // ----- add a place from the list (§7.4.2) -----
+  // A new deal starts on the map's first view.
+  const [mapKey, setMapKey] = useState(0)
   const [placeOpen, setPlaceOpen] = useState(false)
   const [placeKey, setPlaceKey] = useState(0)
   const [placeErr, setPlaceErr] = useState('')
@@ -430,6 +432,7 @@ export function DealScreen({ editId }: { editId?: number }) {
     }
     toast(DEAL_COPY.saved(deal.location.name, deal.pp))
     if (another) {
+      setMapKey((k) => k + 1)
       setD({ ...emptyDraft(), loc: d.loc, type: d.type, date: d.date, locManual: true })
       pinRef.current?.focus()
       window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -570,7 +573,7 @@ export function DealScreen({ editId }: { editId?: number }) {
                   </div>
                   <p className="hint">Paste coordinates from the ERP213 map or Google Maps, or click the map. The location is suggested from the pin.</p>
                 </div>
-                <PinMap pin={mapPin} places={mapPlaces} dots={mapDots} chosenId={place?.id ?? null} label="Click to place the pin" onPick={onMapPick} locked={fromListing} />
+                <PinMap pin={mapPin} places={mapPlaces} dots={mapDots} chosenId={place?.id ?? null} key={mapKey} fitLabel="Show all deals" onPick={onMapPick} locked={fromListing} />
               </div>
             </section>
 

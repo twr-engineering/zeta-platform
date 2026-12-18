@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 
 import { Logo } from '@/components/Logo'
@@ -5,6 +6,8 @@ import { getSessionUser } from '@/lib/session'
 import { LoginForm } from './LoginForm'
 
 export const dynamic = 'force-dynamic'
+
+export const metadata: Metadata = { title: 'Log in' }
 
 /** Login (app PRD §7.7). Already signed in → /deals. */
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {

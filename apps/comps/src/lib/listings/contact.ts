@@ -58,6 +58,21 @@ export function phoneSpaced(p: Phone): string {
   return (d.match(/.{1,3}/g) ?? []).join(' ')
 }
 
+/**
+ * The number box after a keystroke or a paste: the number spaced as it is saved, and the cursor
+ * after the same digits from the end. A "+" whose code is not complete yet stays as typed.
+ */
+export function phoneTyped(raw: string, caret: number, current: Country): Phone & { text: string; caret: number } {
+  const p = phoneInput(raw, current)
+  const t = raw.trim()
+  if (t.startsWith('+') && !COUNTRIES.some((x) => t.replace(/\D/g, '').startsWith(x.dial))) return { ...p, country: current, text: raw, caret }
+  const text = phoneSpaced(p)
+  const after = raw.slice(caret).replace(/\D/g, '').length
+  let at = text.length
+  for (let left = after; at > 0 && left > 0; at--) if (/\d/.test(text[at - 1])) left--
+  return { ...p, text, caret: at }
+}
+
 /** Saved with its code: "+63 917 851 2752". */
 export const phoneSaved = (p: Phone) => (p.digits ? `+${dialOf(p.country)} ${phoneSpaced(p)}` : '')
 

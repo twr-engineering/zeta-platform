@@ -7,7 +7,7 @@ import type { LocationJSON, TypeJSON } from '../data'
 import type { ListingBody, ListingJSON } from '../data-listings'
 import { hasFurnish, hasParking, hasRooms, type TypeInfo } from '../deals'
 import { parsePin, pinOk, type Form } from '../settings'
-import { phoneRead, type Country, type Platform } from './contact'
+import { phoneRead, phoneSpaced, type Country, type Platform } from './contact'
 import { checkListing, type ListingCheck, type ListingInput } from './check'
 import type { Mode, Status } from './core'
 
@@ -87,7 +87,7 @@ export function formFromListing(l: ListingJSON): LForm {
     agreementType: (l.agreementType as LForm['agreementType']) ?? '', agreementSignedOn: l.agreementSignedOn ?? '', agreementEndsOn: l.agreementEndsOn ?? '',
     commissionType: l.mode === 'Rent' ? 'Fixed' : ((l.commissionType as 'Rate' | 'Fixed' | null) ?? 'Rate'),
     commissionValue: l.commissionValue === null ? '' : l.commissionType === 'Fixed' || l.mode === 'Rent' ? commas(l.commissionValue) : String(l.commissionValue),
-    sellerName: l.sellerName ?? '', sellerEmail: l.sellerEmail ?? '', phoneCountry: phone.country, phone: phone.digits,
+    sellerName: l.sellerName ?? '', sellerEmail: l.sellerEmail ?? '', phoneCountry: phone.country, phone: phoneSpaced(phone),
     socialPlatform: (l.sellerSocial?.platform as Platform) ?? 'Facebook',
     social: l.sellerSocial ? (l.sellerSocial.platform === 'Other' ? l.sellerSocial.url : l.sellerSocial.user || l.sellerSocial.url) : '', teamNotes: l.teamNotes ?? '',
   }

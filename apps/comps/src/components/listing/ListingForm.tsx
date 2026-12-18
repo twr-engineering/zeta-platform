@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { useConfirm } from '@/components/Confirm'
 import { Icon } from '@/components/Icon'
+import { pinViewStore } from '@/components/map/PinMap'
 import { useToast } from '@/components/Toast'
 import type { LocationJSON } from '@/lib/data'
 import type { ListingJSON } from '@/lib/data-listings'
@@ -80,12 +81,15 @@ export function ListingForm({ id }: { id: number | null }) {
   const [loaded, setLoaded] = useState<LForm | null>(null)
   const [step, setStep] = useState<Step>(1)
   const [visited, setVisited] = useState<Set<Step>>(() => new Set([1]))
+  // Steps moved away from: what publishing needs shows on them from then on, never on a first visit (issue #72).
+  const [left, setLeft] = useState<Set<Step>>(() => new Set())
   const [err, setErr] = useState<FormErr>(null)
   const [saving, setSaving] = useState(false)
   const [marksFor, setMarksFor] = useState<LForm | null>(null)
   const [files, setFiles] = useState<FilesState>(NO_FILES)
   const [loadedFiles, setLoadedFiles] = useState<FilesState>(NO_FILES)
   const leaving = useRef(false)
+  const [mapView] = useState(pinViewStore)
   /** One save at a time: a double click on Publish sends once (LF-044). */
   const busy = useRef(false)
   const once = (fn: () => Promise<void>) => async () => {
@@ -249,6 +253,7 @@ export function ListingForm({ id }: { id: number | null }) {
 
   // ----- moving between steps -----
   const goStep = (n: Step, focusQ = true) => {
+    if (n !== step) setLeft((v) => new Set(v).add(step))
     setStep(n)
     setVisited((v) => new Set(v).add(n))
     setErr(null)
@@ -266,6 +271,7 @@ export function ListingForm({ id }: { id: number | null }) {
   const showErr = (field: string | null, message: string) => {
     const fld = formField(field)
     const st = fld && FIELD_STEP[fld] ? FIELD_STEP[fld] : step
+    if (st !== step) setLeft((v) => new Set(v).add(step))
     setStep(st)
     setVisited((v) => new Set(v).add(st))
     setErr({ field: fld, message })
@@ -415,6 +421,12 @@ export function ListingForm({ id }: { id: number | null }) {
     setTimeout(() => void publishRef.current(), 0)
   }, [saved])
 
+  // The browser tab names the listing once it is known (A11Y-001).
+  const code = saved?.code
+  useEffect(() => {
+    if (code) document.title = `Edit ${code} · Zeta Comps`
+  }, [code])
+
   // ----- render -----
   if (gone)
     return (
@@ -473,7 +485,7 @@ export function ListingForm({ id }: { id: number | null }) {
                 <button key={n} type="button" className={'lfstep' + (n === step ? ' on' : '')} id={`lfs-${n}`} aria-current={n === step ? 'step' : undefined} onClick={() => goStep(n)}>
                   <span className="srl">{sr}</span>
                   <span className={'num' + (tick ? ' done' : amber ? ' need' : '')} aria-hidden="true">
-                    {tick ? <Icon name="tick" /> : amber ? '!' : n}
+                    {tick ? <Icon name="tick" /> : amber ? '!' : n === 7 ? <Icon name="flag" /> : n}
                   </span>
                   <span className="nm" aria-hidden="true">
                     <span className="long">{names[n].name}</span>
@@ -497,7 +509,7 @@ export function ListingForm({ id }: { id: number | null }) {
               info={info}
               place={place}
               published={published}
-              visited={visited.has(step) || isEdit}
+              left={left.has(step) || isEdit}
               needs={needs}
               goStep={goStep}
               focusField={focusField}
@@ -505,6 +517,7 @@ export function ListingForm({ id }: { id: number | null }) {
               cities={cities}
               files={files}
               setFiles={setFiles}
+              mapView={mapView}
             />
             {bannerErr && (
               <div className="err" role="alert" id="lfBanner">

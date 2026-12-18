@@ -67,7 +67,7 @@ a { color: inherit; }
 .wrap { max-width: 1400px; margin: 0 auto; }
 
 /* top bar */
-.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line-soft); margin-inline: calc(-1 * max(16px, env(safe-area-inset-left, 0px))) calc(-1 * max(16px, env(safe-area-inset-right, 0px))); padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); }
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 8; background: var(--surface); border-bottom: 1px solid var(--line-soft); margin-inline: calc(-1 * max(16px, env(safe-area-inset-left, 0px))) calc(-1 * max(16px, env(safe-area-inset-right, 0px))); padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); }
 .topin { display: flex; align-items: center; gap: 12px 32px; padding-block: 16px; flex-wrap: wrap; }
 .brand { display: flex; align-items: center; gap: 16px; text-decoration: none; flex: none; padding: 4px 0; }
 .brand img { height: 32px; width: auto; display: block; }
@@ -297,6 +297,7 @@ dl.kv dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
 .extlink:hover .ext { opacity: 1; }
 .link.bad { color: var(--bad); text-decoration-color: var(--bad-soft); }
 .empty { padding: 40px 16px; text-align: center; color: var(--muted); background: var(--surface); border: 1px solid var(--line-soft); border-radius: 16px; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.empty strong, .empty span { overflow-wrap: anywhere; max-width: 100%; }
 .empty strong { color: var(--ink); font-size: 17px; font-weight: 600; }
 
 /* tables */
@@ -629,7 +630,6 @@ html, body { margin: 0; }
 /* ---------- Maps (§9.1, §9.3): Leaflet base, M3 pin map ---------- */
 .zmap { width: 100%; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface-2); z-index: 0; }
 .zmap:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-.pinmap { aspect-ratio: 600 / 340; }
 .zmap .leaflet-container, .zmap.leaflet-container { font: inherit; background: var(--surface-2); }
 .pinicon span { display: block; width: 17px; height: 17px; box-sizing: border-box; border-radius: 50%; background: var(--brand); border: 2px solid var(--ink); }
 @media (pointer: coarse) {
@@ -665,7 +665,7 @@ html, body { margin: 0; }
 .mlab.muted { font-weight: 500; color: var(--muted); }
 @media (pointer: coarse) { .mlab { font-size: 13px; } }
 /* No deals to show (§9.2.6): a non-interactive pill at the top center. */
-.mapmsg { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 700; pointer-events: none; font-size: 11px; color: var(--muted); background: color-mix(in srgb, var(--surface) 85%, transparent); padding: 4px 10px; border-radius: 999px; white-space: nowrap; max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; }
+.mapmsg { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 700; pointer-events: none; font-size: 11px; color: var(--muted); background: color-mix(in srgb, var(--surface) 85%, transparent); padding: 4px 10px; border-radius: 999px; width: max-content; max-width: calc(100% - 24px); text-align: center; }
 /* The selected deal's tooltip (§9.2.2): black pill, same in both themes, no arrow. */
 .leaflet-tooltip.seltip { background: #000000; color: #FFFFFF; font-family: var(--font-data); font-size: 12px; font-weight: 500; line-height: 18px; padding: 4px 9px; border-radius: 999px; border: 0; box-shadow: none; }
 .leaflet-tooltip-top.seltip::before { display: none; }
@@ -803,7 +803,7 @@ aside.lpanel { position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 1
 .zmap.dealmap { cursor: crosshair; }
 .zmap.dealmap.leaflet-dragging, .zmap.dealmap.leaflet-dragging .leaflet-interactive { cursor: grabbing; }
 /* Touch outside full screen: one finger scrolls the page; Leaflet's own touch-action stays off. */
-@media (pointer: coarse) { .zmap.leaflet-container.dealmap:not(.full) { touch-action: pan-y; } }
+@media (pointer: coarse) { .zmap.leaflet-container.dealmap:not(.full), .zmap.leaflet-container.pinmap:not(.full) { touch-action: pan-y; } }
 .zmap.leaflet-container.full { touch-action: none; }
 /* Full screen (v2 07 §1): the map column covers the window on --bg; the map fills what is left. */
 .mapcol.full { position: fixed; inset: 0; z-index: 44; background: var(--bg); padding: calc(12px + env(safe-area-inset-top, 0px)) 16px calc(12px + env(safe-area-inset-bottom, 0px)); }
@@ -815,7 +815,7 @@ aside.lpanel { position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 1
 .datefw { position: relative; display: block; }
 .datef { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 12px; border: 1px solid var(--field); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; font-weight: 500; text-align: left; cursor: pointer; }
 .datef svg { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; }
-.datef.empty span { color: var(--muted); font-weight: 400; }
+.datef.unset span { color: var(--muted); font-weight: 400; }
 .datef.open { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
 .datef[data-invalid="true"] { border-color: var(--bad); }
 .calpop { position: fixed; z-index: 70; width: 320px; max-width: calc(100vw - 16px); padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2); color: var(--ink); }
@@ -893,7 +893,16 @@ aside.lpanel { position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 1
 .lprbtn .chev { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.15s; }
 .lprbtn .chev.up { transform: rotate(180deg); }
 .lprpop { position: absolute; top: calc(100% + 8px); left: 0; z-index: 40; width: 380px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 12px; }
-@media (max-width: 720px) { .lprwrap { position: static; } .lprpop { left: 0; right: 0; width: auto; } }
+@media (max-width: 760px) {
+  /* One row of pills that scrolls sideways (v2 08 §1); the price picker hangs from the bar, so the row does not cut it. */
+  .lpills { flex-wrap: nowrap; width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .lpills::-webkit-scrollbar { display: none; }
+  .lpills > * { flex: none; }
+  .lpills > label { position: relative; }
+  .lpills select { max-width: 70vw; }
+  .lprwrap { position: static; }
+  .lprpop { left: 0; right: 0; width: auto; }
+}
 .lprhint { font-size: 13px; color: var(--muted); }
 .lprhint.bad { color: var(--bad); font-weight: 600; }
 .lprfoot { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; border-top: 1px solid var(--line-soft); padding-top: 12px; }
@@ -1089,7 +1098,7 @@ dialog.ldlg { width: min(520px, 100vw - 32px); max-height: calc(100dvh - 32px); 
 .lmapfoot .hint { font-size: 12px; color: var(--muted); }
 
 /* ---------- v2 listing form (PRD v2 06b, 05 §6.14) ---------- */
-.lfwrap { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; padding-top: 24px; }
+.lfwrap { width: 100%; max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; padding-top: 24px; }
 .lftop { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
 .lftop h1 { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; }
 .lftop p { font-size: 15px; }
@@ -1111,18 +1120,18 @@ dialog.ldlg { width: min(520px, 100vw - 32px); max-height: calc(100dvh - 32px); 
 .lfstep .lock { width: 13px; height: 13px; fill: none; stroke: var(--muted); stroke-width: 2; margin-top: 6px; }
 @media (max-width: 860px) {
   .lfwiz { grid-template-columns: minmax(0, 1fr); }
-  .lfsteps { position: static; flex-direction: row; overflow-x: auto; padding: 6px; gap: 4px; scrollbar-width: none; }
+  /* Relative, so the chips' screen reader text is cut with the row and never widens the page. */
+  .lfsteps { position: relative; top: 0; flex-direction: row; overflow-x: auto; padding: 6px; gap: 4px; scrollbar-width: none; }
   .lfstep { flex: none; align-items: center; }
   .lfstep .long, .lfstep .nm small { display: none; }
   .lfstep .short { display: inline; }
   .lfstep .nm { padding-top: 0; }
   .lfstep .lock { margin-top: 0; }
 }
-@media (max-width: 560px) { .lfstep .short { display: none; } .lfstep:not(.on) .num:not(.need) + .nm { display: none; } }
 .lfmain { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .lfcard { gap: 18px; }
 .lfhead { display: flex; flex-direction: column; gap: 4px; }
-.lfnum { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.lfnum { font-size: 12px; font-weight: 600; color: var(--muted); }
 .lfhead h2 { font-size: 22px; font-weight: 600; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .lfhead h2:focus { outline: none; }
 .lfhead h2:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 4px; }
@@ -1131,9 +1140,10 @@ dialog.ldlg { width: min(520px, 100vw - 32px); max-height: calc(100dvh - 32px); 
 .lfsneed svg, .lfdup svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; margin-top: 1px; }
 .lfsneed .link, .lfdup strong { color: var(--mid); font-weight: 700; }
 .lffield { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.lflab { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
-.lficon { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; vertical-align: -3px; }
-.lffield input:not([type="checkbox"]):not([type="radio"]), .lffield select, .lffield textarea { width: 100%; min-height: 44px; font: inherit; font-size: 15px; border: 1px solid var(--field); border-radius: 10px; background: var(--surface); color: var(--ink); padding: 10px 12px; }
+.lflab { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.lflab label, .lflab > span { display: inline-flex; align-items: center; gap: 6px; }
+.lficon { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; vertical-align: -3px; }
+.lffield input:not([type="checkbox"]):not([type="radio"]), .lffield select, .lffield textarea { width: 100%; min-height: 44px; font: inherit; font-size: 14px; font-weight: 500; border: 1px solid var(--field); border-radius: 10px; background: var(--surface); color: var(--ink); padding: 10px 12px; }
 .lffield textarea { resize: vertical; }
 .lffield textarea.lfgrow { resize: none; overflow: hidden; }
 .lffield [aria-invalid="true"] { border-color: var(--bad); }
@@ -1149,11 +1159,11 @@ dialog.ldlg { width: min(520px, 100vw - 32px); max-height: calc(100dvh - 32px); 
 .lfgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
 .lftiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 560px) { .lftiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
-.lftile { min-height: 104px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; cursor: pointer; text-align: center; }
+.lftile { min-height: 104px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 14px; cursor: pointer; text-align: left; line-height: 1.3; font-weight: 500; }
 .lftile svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .lftile:hover { border-color: var(--ink); }
 .lftile.on { border: 2px solid var(--ink); background: var(--hl); font-weight: 600; padding: 15px; }
-.lftile.more { border-style: dashed; }
+.lftile.more { border-style: dashed; align-items: center; justify-content: center; gap: 6px; }
 @media (max-width: 560px) { .lftile { min-height: 96px; padding: 14px; } .lftile.on { padding: 13px; } }
 .lfctrs { display: flex; flex-direction: column; }
 .lfctr { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line-soft); font-size: 15px; }
@@ -1175,17 +1185,35 @@ dialog.ldlg { width: min(520px, 100vw - 32px); max-height: calc(100dvh - 32px); 
 .lfhint2 { background: var(--surface-2); border-radius: 12px; padding: 12px 14px; font-size: 14px; display: flex; flex-direction: column; gap: 4px; color: var(--muted); }
 .lfhint2 .pp { font-size: 18px; font-weight: 600; color: var(--ink); }
 .lfhint2 .warn { color: var(--bad); font-weight: 600; }
+.lfsub { font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 6px; margin-top: 2px; padding-top: 18px; border-top: 1px solid var(--line-soft); }
+.lfsub.first { border-top: 0; padding-top: 0; margin-top: 0; }
+.lfstep .num svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .lfh3 { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 6px; margin-top: 6px; }
 .lfaffix { position: relative; display: block; }
-.lfaffix.pct input { padding-right: 32px !important; }
-.lfaffix.pct::after { content: "%"; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.lfaffix .pct { position: absolute; left: 13px; right: 12px; top: 50%; transform: translateY(-50%); overflow: hidden; white-space: pre; font-size: 14px; font-weight: 500; pointer-events: none; }
+.lfaffix .pct i { visibility: hidden; font-style: normal; margin-right: 1px; }
 .lfaffix.peso input { padding-left: 28px !important; }
 .lfaffix.peso::before { content: "₱"; position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .phonef, .socf { display: flex; min-height: 44px; border: 1px solid var(--field); border-radius: 10px; background: var(--surface); overflow: hidden; }
 .phonef:hover, .socf:hover { border-color: var(--ink); }
 .phonef:focus-within, .socf:focus-within { outline: 2px solid var(--ring); outline-offset: 2px; }
-.phonef select, .socf select { flex: none; width: 104px; border: 0 !important; border-right: 1px solid var(--line) !important; border-radius: 0 !important; background: var(--surface-2) !important; }
-.socf select { width: 150px; }
+.phonef select { flex: none; width: 104px; border: 0 !important; border-right: 1px solid var(--line) !important; border-radius: 0 !important; }
+/* The platform button and its menu (v2 05 §6.5). */
+.lfgrid.seller { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; }
+@media (max-width: 560px) { .lfgrid.seller { grid-template-columns: minmax(0, 1fr); } }
+.socfw { position: relative; display: block; }
+.socb { flex: none; width: 150px; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 12px; border: 0; border-right: 1px solid var(--line); background: transparent; color: var(--ink); font: inherit; font-size: 15px; font-weight: 500; text-align: left; cursor: pointer; }
+.socb:hover, .socb[aria-expanded="true"], .socb:focus-visible { background: var(--surface-2); outline: none; }
+.socb .t, .socm .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.socb .cv { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.socic { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.socic.logo { fill: currentColor; stroke: none; }
+.socm { position: absolute; z-index: 40; top: calc(100% + 6px); left: 0; width: 220px; margin: 0; padding: 6px; list-style: none; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2); outline: none; }
+.socm li { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 12px; border-radius: 8px; font-size: 15px; font-weight: 500; cursor: pointer; }
+.socm li.act { background: var(--surface-2); }
+.socm li[aria-selected="true"] { font-weight: 600; }
+.socm .ck { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+@media (pointer: coarse) { .socm li { min-height: 46px; } }
 .phonef input, .socf input { flex: 1; min-width: 0; border: 0 !important; border-radius: 0 !important; outline: none; }
 .phonef input { letter-spacing: 0.02em; }
 .lfreview { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 24px; align-items: start; }
@@ -1199,7 +1227,7 @@ dialog.ldlg { width: min(520px, 100vw - 32px); max-height: calc(100dvh - 32px); 
 .lfready svg { width: 22px; height: 22px; fill: none; stroke: var(--hi); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .lfsmall { font-size: 13px; }
 .lfdate { border-top: 1px solid var(--line-soft); padding-top: 16px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
-.lfbar { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 20; background: var(--surface); border: 1px solid var(--line-soft); border-radius: 16px; padding: 10px 12px 10px 16px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.12); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.lfbar { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 4; background: var(--surface); border: 1px solid var(--line-soft); border-radius: 16px; padding: 10px 12px 10px 16px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.12); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .lfback { font-size: 15px; font-weight: 500; min-height: 44px; }
 .lfbarbtns { display: flex; gap: 8px; flex-wrap: nowrap; }
 
@@ -1221,7 +1249,9 @@ dialog.ldlg { width: min(520px, 100vw - 32px); max-height: calc(100dvh - 32px); 
 @keyframes lfspin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .lfphbox .ring { animation: none; } }
 .lfcover { position: absolute; top: 6px; left: 6px; font-size: 11px; font-weight: 600; background: rgba(0, 0, 0, 0.62); color: #FFFFFF; padding: 2px 8px; border-radius: 999px; }
-.lfphfail { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+.lfphfail { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 4px; }
+.lfphfail .n { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 600; color: var(--bad); }
+.lfphfail .btn.sm { min-height: 0; padding: 3px 10px; font-size: 12px; }
 .lfphmenu { position: absolute; top: 6px; right: 6px; }
 .lfphbtn { width: 28px; height: 28px; border-radius: 50%; border: 0; background: rgba(0, 0, 0, 0.55); color: #FFFFFF; display: grid; place-items: center; cursor: pointer; }
 .lfphbtn svg { width: 16px; height: 16px; fill: currentColor; }
@@ -1232,11 +1262,82 @@ dialog.ldlg { width: min(520px, 100vw - 32px); max-height: calc(100dvh - 32px); 
 .offline { font-size: 13px; font-weight: 500; background: var(--warn-soft); color: var(--warn); border-left: 4px solid var(--sunbeam); padding: 8px 16px; margin: 0 calc(-1 * var(--pad, 0px)); }
 @media (prefers-color-scheme: dark) { .pill.forrent { background: #2E2A0E; color: var(--ink); box-shadow: none; } }
 
-/* ---------- satellite layer (Julius 2026-12-07) ---------- */
-.maplayer { right: 12px; top: 56px; display: inline-flex; align-items: center; gap: 6px; }
-.maplayer svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.pinwrap { position: relative; }
-.maplayer.pinlayer { top: 10px; right: 10px; }
+/* ---------- the layer tile (CR-02) and the pick maps (CR-01) ---------- */
+.maptile { position: absolute; left: 12px; bottom: 12px; z-index: 800; width: 64px; height: 64px; padding: 0; margin: 0; border: 2px solid #FFFFFF; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); cursor: pointer; background: #D9DCD4; font: inherit; }
+.maptile:hover { box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35); }
+.maptile:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.maptile .pic { position: absolute; inset: 0; background-size: cover; background-position: center; }
+.maptile .nm { position: absolute; left: 0; right: 0; bottom: 0; padding: 16px 2px 5px; background: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.75) 55%); color: #FFFFFF; font-size: 11px; font-weight: 600; line-height: 1; text-align: center; }
+@media (pointer: coarse) { .maptile { width: 60px; height: 60px; } }
+@media (max-width: 560px) { .maptile { width: 52px; height: 52px; border-radius: 9px; } .maptile .nm { font-size: 10px; } }
+/* The credits, scale bar and north arrow start right of the tile and end before the zoom box. */
+:is(.mapwrap, .pinwrap) .leaflet-bottom.leaflet-left { right: 60px; }
+:is(.mapwrap, .pinwrap):has(.maptile) .leaflet-bottom.leaflet-left { left: 78px; }
+@media (max-width: 560px) { :is(.mapwrap, .pinwrap):has(.maptile) .leaflet-bottom.leaflet-left { left: 66px; } }
+/* Names on imagery: white with a dark halo. */
+.zmap.sat .mlab, .zmap.sat .mplace span { color: #FFFFFF; text-shadow: 0 0 2px #000000, 0 0 2px #000000, 0 0 3px #000000, 0 0 4px #000000; }
+/* The pick map is as tall as the fields beside it (at least 340 px); on phones it is 4 : 3 under them. */
+.pickgrid, .lfwhere { align-items: stretch; }
+.pinwrap { min-width: 0; min-height: 340px; }
+.pinwrap .pinmap { position: absolute; inset: 0; height: 100%; cursor: crosshair; }
+.pinwrap .pinmap.leaflet-dragging { cursor: grabbing; }
+@media (max-width: 760px) { .pinwrap:not(.full) { min-height: 0; width: 100%; aspect-ratio: 4 / 3; } }
+.pinwrap.full { position: fixed; inset: 0; z-index: 44; min-height: 0; background: var(--bg); }
+.pinwrap.full .pinmap { border: 0; border-radius: 0; }
+.picktl { position: absolute; z-index: 800; top: 12px; left: 12px; right: 140px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none; }
+.picktl > * { pointer-events: auto; }
+.picktl .mapbtn { position: static; }
+.pickcap { margin: 0; max-width: 520px; display: flex; flex-wrap: wrap; gap: 4px 12px; background: var(--surface); color: var(--ink); border-radius: 12px; box-shadow: var(--shadow); padding: 10px 14px; font-size: 14px; font-weight: 500; }
+.pickcap .mono { color: var(--muted); font-weight: 400; }
+@media (max-width: 560px) {
+  .picktl { right: 64px; }
+  .pinwrap:not(.full) .mapfull span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .pinwrap.full .picktl { right: 170px; }
+}
+.pinwrap.full .picktl { top: calc(12px + env(safe-area-inset-top, 0px)); left: calc(12px + env(safe-area-inset-left, 0px)); }
+.pinwrap.full .mapfull { top: calc(12px + env(safe-area-inset-top, 0px)); right: calc(12px + env(safe-area-inset-right, 0px)); }
+.pinwrap.full .lzoom { right: calc(12px + env(safe-area-inset-right, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+.pinwrap.full .maptile { left: calc(12px + env(safe-area-inset-left, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+/* Each map keeps its own layers: Leaflet's and the buttons' z-indexes (up to 900) never reach the
+   page, so the sticky top bar and the side panels cover them (issue #81). */
+.mapwrap, .pinwrap { position: relative; isolation: isolate; }
 /* Satellite imagery stays as it is in dark mode (only the street tiles are darkened). */
 .zmap.sat .leaflet-tile-pane { filter: none !important; }
-@media (pointer: coarse) { .maplayer { min-height: 44px; } }
+
+/* ---------- one look for every dropdown, box and date (v2 05 §6.2 to §6.4, issue #70) ----------
+   Browsers draw their own selects and number arrows. Every select gets the app's chevron; the shape of each
+   control (pill, sort, form field) stays its own. */
+html body select:not([multiple]):not([size]) {
+  -webkit-appearance: none; appearance: none; cursor: pointer; text-overflow: ellipsis; padding-right: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b6f78' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center; background-size: 16px 16px;
+}
+html body select:not([multiple]):not([size]):disabled { cursor: default; }
+html body :is(.ldform, .dlg, .fields, .addgrid, .addwrap, .lfwrap) select:not([multiple]):not([size]) { padding-right: 38px; }
+html body :is(.ldform, .dlg, .fields, .addgrid, .addwrap, .lfwrap) select:not([multiple]):not([size]):has(option[value=""]:checked) { color: var(--muted); font-weight: 400; }
+:is(.ldform, .dlg, .fields, .addgrid, .addwrap, .lfwrap) select option { color: var(--ink); font-weight: 500; }
+:is(.ldform, .dlg, .fields, .addgrid, .addwrap, .lfwrap) :is(select, input[type="text"], input[type="number"]) { min-height: 44px; }
+input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+/* Status dialogs: the same boxes as the forms. */
+.fld input:not([type="radio"]):not([type="checkbox"]), .fld select, .fld textarea { width: 100%; min-width: 0; min-height: 44px; font: inherit; font-size: 14px; font-weight: 500; color: var(--ink); background-color: var(--surface); border: 1px solid var(--field); border-radius: 10px; padding: 10px 12px; }
+/* The calendar and the place picker sit inside bold grey labels: their own text is regular. */
+.calpop, .placepick { font-weight: 400; }
+html body .calpop .calhead select:not([multiple]):not([size]) { flex: none; width: auto; min-width: 0; height: 36px; min-height: 36px; padding: 0 26px 0 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; font-weight: 600; color: var(--ink); background-color: var(--surface); background-position: right 8px center; background-size: 14px 14px; }
+.calhead { justify-content: space-between; }
+html body .placepick .ppbox input[type="text"] { padding: 10px 40px 10px 36px; }
+.ppsearch { z-index: 1; }
+.pphelp { color: var(--muted); font-weight: 400; }
+.pplist { top: calc(100% + 6px); font-weight: 400; }
+/* An open list sits above the sticky save bar, and the top bar above both. */
+.card:has(.pplist), .card:has(.socm) { position: relative; z-index: 6; }
+
+
+/* The toast never takes a click meant for what is under it, and on laptops it sits over the list,
+   not over the map's buttons (issue #88). Full screen maps keep it in the middle. */
+#toast { pointer-events: none; overflow-wrap: anywhere; }
+#toast .toastact { pointer-events: auto; }
+@media (min-width: 981px) {
+  body:has(.split .mapcol:not(.full)) #toast { left: auto; right: 24px; transform: none; max-width: min(480px, 40vw); }
+  body:has(.lmapcol:not(.full)) #toast { left: 24px; transform: none; max-width: min(480px, 40vw); }
+}

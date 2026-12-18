@@ -11,7 +11,7 @@ const poppins = Poppins({ subsets: ['latin'], weight: ['300', '400', '500', '600
 // two redirect-only pages would otherwise be prerendered without it.
 export const dynamic = 'force-dynamic'
 
-export const metadata: Metadata = { title: 'Zeta Comps' }
+export const metadata: Metadata = { title: { default: 'Zeta Comps', template: '%s · Zeta Comps' } }
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover' }
 
 export default function RootLayout({ children }: { children: ReactNode }) {

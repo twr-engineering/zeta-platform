@@ -6,12 +6,12 @@ import type * as Leaflet from 'leaflet'
  * The one map base (v2 07 §1), used by every map. Plain Leaflet 1.9.4 created in an effect (never
  * on the server), OpenStreetMap tiles from the two env variables, metric scale and "N ↑".
  *
- * - `main` (Closed deals, the Settings place map): scroll zooms (about 1.22 times per 100 px, 2.7
+ * - `main` (Listings, Closed deals, the pick maps, the Settings place map): scroll zooms (about 1.22 times per 100 px, 2.7
  *   with Ctrl, a trackpad pinch), mouse drag moves, "+"/"−" keys and the app's zoom box zoom 1.6
  *   times, arrows move 90 px, no double-click zoom. On touch screens outside full screen two
  *   fingers move and pinch the map and one finger scrolls the page, with the note "Use two
  *   fingers to move the map." for 1.5 s.
- * - `static` (the pick maps, the CMA map, the deal panel mini map): clicks only; the view is set
+ * - `static` (a locked pick map, the CMA map, the deal panel mini map): clicks only; the view is set
  *   by the screen.
  */
 export type L = typeof Leaflet
@@ -234,10 +234,10 @@ export function createZetaMap(L: L, el: HTMLElement, label: string, kind: MapKin
   }
 }
 
-/** Hides labels that would overlap one already placed; `first` is placed before the rest (§9.3). */
-export function declutter(labels: HTMLElement[], first?: HTMLElement | null) {
+/** Hides labels that would overlap one already placed or a `blocked` box (the map's buttons, the pin); `first` is placed before the rest (§9.3). */
+export function declutter(labels: HTMLElement[], first?: HTMLElement | null, blocked: readonly DOMRect[] = []) {
   const order = first ? [first, ...labels.filter((l) => l !== first)] : labels
-  const placed: DOMRect[] = []
+  const placed: DOMRect[] = [...blocked]
   for (const l of order) {
     l.style.visibility = 'visible'
     const r = l.getBoundingClientRect()

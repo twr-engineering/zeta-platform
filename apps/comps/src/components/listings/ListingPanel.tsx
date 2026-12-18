@@ -250,7 +250,8 @@ function PriceBlock({ r }: { r: LRow }) {
   const today = useData((s) => s.today)
   const l = r.l
   const p = panelPrice(l)
-  const chip = pcChip(priceCheck({ ...l, status: l.status === 'Closed' ? 'Active' : l.status }, deals, { compsCity: !!r.city?.usedForComps, today }))
+  // Sold and leased listings have no "% vs sold" chip (T-F-PC-05).
+  const chip = l.status === 'Closed' ? null : pcChip(priceCheck(l, deals, { compsCity: !!r.city?.usedForComps, today }))
   const facts = lFacts(r)
   return (
     <div className="dpprice lpprice">

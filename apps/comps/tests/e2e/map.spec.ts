@@ -225,23 +225,38 @@ test('the map hint shows until the map is first moved on this device (MAP-012)',
   await expect(hint).toHaveCount(0)
 })
 
-test('the pick map sets the pin on click and follows a typed pin; it does not zoom or drag (MAP-015)', async ({ page }) => {
+test('the pick map: a click sets the pin, a drag does not; it zooms, keeps its view and comes back (MAP-015, MAP-025, MAP-028, MAP-029)', async ({ page }) => {
   await page.setViewportSize(WIDE)
   await page.goto('/deals/new')
+  const sel = '[data-testid="pinmap"]'
   const pm = page.getByTestId('pinmap')
   await expect(pm.locator('.leaflet-tile-pane')).toBeAttached()
-  const z0 = await zoom(page, '[data-testid="pinmap"]')
+  const fit = page.locator('#pickFit')
+  await expect(fit).toHaveCount(0)
   const box = (await pm.boundingBox())!
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-  await page.mouse.wheel(0, -300)
-  await page.waitForTimeout(300)
-  expect(await zoom(page, '[data-testid="pinmap"]')).toBe(z0)
   await pm.click({ position: { x: Math.round(box.width / 2), y: Math.round(box.height / 2) } })
   await expect(page.locator('#aPin')).toHaveValue(/^\d+\.\d{5}, \d+\.\d{5}$/)
-  await expect(pm.locator('.lzoom')).toHaveCount(0)
+  const z0 = await zoom(page, sel)
+  await page.locator('.pinwrap').getByRole('button', { name: 'Zoom in' }).click()
+  await expect.poll(() => zoom(page, sel)).toBeCloseTo(z0 + Math.log2(1.6), 1)
+  await expect(fit).toHaveText('Show all deals')
+  // A drag moves the map, never the pin.
+  const was = await page.locator('#aPin').inputValue()
+  await page.mouse.move(box.x + 200, box.y + 200)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 260, box.y + 240, { steps: 5 })
+  await page.mouse.up()
+  await expect(page.locator('#aPin')).toHaveValue(was)
+  // A pin typed outside the view: the map centres on it and keeps the zoom.
+  const z1 = await zoom(page, sel)
   await page.locator('#aPin').fill('8.40000, 124.50000')
   await page.locator('#aPin').blur()
   await expect(pm).toHaveAttribute('data-pin', '8.4,124.5')
+  const c = await pm.evaluate((el) => (el as HTMLElement & { __map: { getCenter: () => { lat: number; lng: number } } }).__map.getCenter())
+  expect([c.lat.toFixed(3), c.lng.toFixed(3)]).toEqual(['8.400', '124.500'])
+  expect(await zoom(page, sel)).toBeCloseTo(z1, 5)
+  await fit.click()
+  await expect(fit).toHaveCount(0)
 })
 
 test('attribution is visible on the deals map and the pin map (MAP-007)', async ({ page }) => {

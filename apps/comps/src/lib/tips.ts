@@ -14,6 +14,7 @@ export const TIPS = {
   frontage: ['Frontage', 'How wide the lot is along the road, in metres. Wider frontage usually means a higher price, especially for commercial lots.'],
   sold: ['Sold price', 'The actual price the buyer and seller agreed on. It can be different from the amount written on the Deed of Absolute Sale. Always enter the real agreed price.'],
   date: ['Date sold', 'The date the deal closed, usually when the Deed of Absolute Sale was signed. Recent sales count more when pricing a property.'],
+  lasking: ['Asking price', 'The price the seller is asking for now (for a rental, the monthly rent). It shows on the website unless Price upon request is ticked, and the price check compares it with closed deals nearby.'],
   asking: ['Last asking price', 'The last price the property was advertised at before it sold. It shows how much the seller came down.'],
   fin: ['Mode of payment', 'How the buyer paid: cash, bank financing, Pag-IBIG or in-house financing. Financed deals sometimes close at a higher price than cash deals.'],
   dom: ['Days on market', 'How many days from when the property was listed to when the buyer reserved or made the accepted offer.'],

@@ -6,7 +6,8 @@ import type * as Leaflet from 'leaflet'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { Icon } from '@/components/Icon'
-import { FullScreenButton, LayerToggle, MapHint } from '@/components/map/MapControls'
+import { controlBoxes } from '@/components/map/controls'
+import { FullScreenButton, LayerTile, MapHint } from '@/components/map/MapControls'
 import { createZetaMap, cssVar, ZOOM_STEP, type L, type ZetaMap } from '@/components/map/zetaMap'
 import { lPriceText, priceTag, statusWord } from '@/lib/listings'
 import { lFacts, type LRow } from '@/lib/listings/view'
@@ -93,6 +94,7 @@ export function ListingsMap({ full, onFull, alone }: { full: boolean; onFull: ()
   // Leaflet's handlers are set once; they call the latest functions through these.
   const fns = useRef({ draw: () => {}, openCity: (_: number | null) => {}, nearestCity: (_: Leaflet.LatLng): number | null => null })
   const allZoom = useRef(0)
+  const wrap = useRef<HTMLDivElement>(null)
   const opened = useRef(false)
 
   // ----- height (07 §3.1) -----
@@ -340,7 +342,7 @@ export function ListingsMap({ full, onFull, alone }: { full: boolean; onFull: ()
       const w = pl.name.length * 6.2 + 4
       return { x: p.x - w / 2, y: p.y + 20 - 7, w, h: 14, item: pl.name }
     })
-    for (const lb of placeLabels(cands, taken, size)) {
+    for (const lb of placeLabels(cands, [...taken, ...controlBoxes(wrap.current, map.getContainer())], size)) {
       const el = document.createElement('span')
       el.className = 'mlab muted lplab'
       el.textContent = lb.item
@@ -423,6 +425,12 @@ export function ListingsMap({ full, onFull, alone }: { full: boolean; onFull: ()
   useEffect(() => {
     fns.current = { draw, openCity, nearestCity }
   })
+  // A button came or went: place names make room for it (MAP-033).
+  useEffect(() => {
+    if (!lmap) return
+    const raf = requestAnimationFrame(() => fns.current.draw())
+    return () => cancelAnimationFrame(raf)
+  }, [moved, full, lmap])
   const z = lmap ? lmap.getZoom() : 0
   const atMin = !!lmap && z <= lmap.getMinZoom() + 1e-6
   const noPlaces = !allView && !cityRows.length && !cityPlaces.length && !!city
@@ -430,7 +438,7 @@ export function ListingsMap({ full, onFull, alone }: { full: boolean; onFull: ()
 
   return (
     <>
-      <div className="mapwrap lmapwrap">
+      <div className="mapwrap lmapwrap" ref={wrap}>
         <div ref={box} className="mapbox zmap lmap" id="listingMap" style={full ? undefined : { height }} />
         {lmap && (
           <div className="lzoom">
@@ -458,7 +466,7 @@ export function ListingsMap({ full, onFull, alone }: { full: boolean; onFull: ()
           </div>
         )}
         <FullScreenButton full={full} onToggle={onFull} />
-        <LayerToggle />
+        <LayerTile />
         {!allView && moved && (
           <button
             type="button"
