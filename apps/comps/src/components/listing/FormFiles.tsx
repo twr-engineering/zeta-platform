@@ -130,9 +130,13 @@ export function PhotosField({ files, setFiles }: { files: FilesState; setFiles: 
                 {i === 0 && p.state === 'ok' && <span className="lfcover">Cover</span>}
                 {p.state === 'fail' && (
                   <span className="lfphfail">
+                    <span className="n" title={p.name}>
+                      {p.name}
+                    </span>
                     <button
                       type="button"
                       className="btn sm"
+                      aria-label={`Try again ${p.name}`}
                       onClick={() => {
                         const file = raw.current.get(p.key)
                         if (!file) return
@@ -142,7 +146,7 @@ export function PhotosField({ files, setFiles }: { files: FilesState; setFiles: 
                     >
                       Try again
                     </button>
-                    <button type="button" className="btn sm" onClick={() => setFiles((s) => removePhoto(s, p.key))}>
+                    <button type="button" className="btn sm" aria-label={`Remove ${p.name}`} onClick={() => setFiles((s) => removePhoto(s, p.key))}>
                       Remove
                     </button>
                   </span>
@@ -278,6 +282,16 @@ export function DocsField({ files, setFiles }: { files: FilesState; setFiles: Se
   const input = useRef<HTMLInputElement>(null)
   const [slot, setSlot] = useState<DocSlot>('agreement')
   const docs = files.docs
+  const raw = useRef(new Map<string, File>())
+
+  /** One file up; a failed one keeps its row, its reason and "Try again" (issue #76). */
+  const send = async (key: string, file: File): Promise<boolean> => {
+    const r = await uploadFile('document', file)
+    setFiles((s) => ({ ...s, docs: s.docs.map((d) => (d.key !== key ? d : r.ok ? { ...d, state: 'ok', uploadId: r.uploadId } : { ...d, state: 'fail', message: r.message })) }))
+    if (r.ok) raw.current.delete(key)
+    else toast(r.message)
+    return r.ok
+  }
 
   const add = async (list: File[]) => {
     const big = list.filter((f) => f.size > MAX_BYTES.document).map((f) => f.name)
@@ -287,13 +301,11 @@ export function DocsField({ files, setFiles }: { files: FilesState; setFiles: Se
       return
     }
     const rows = take.map((f) => ({ key: newKey('d'), id: null, uploadId: null, slot, fileName: f.name, uploadedOn: null, state: 'up' as const }))
+    rows.forEach((d, i) => raw.current.set(d.key, take[i]))
     setFiles((s) => ({ ...s, docs: [...s.docs, ...rows] }))
     const ok: string[] = []
     for (let i = 0; i < take.length; i++) {
-      const r = await uploadFile('document', take[i])
-      setFiles((s) => ({ ...s, docs: r.ok ? s.docs.map((d) => (d.key === rows[i].key ? { ...d, state: 'ok', uploadId: r.uploadId } : d)) : s.docs.filter((d) => d.key !== rows[i].key) }))
-      if (r.ok) ok.push(take[i].name)
-      else toast(r.message)
+      if (await send(rows[i].key, take[i])) ok.push(take[i].name)
     }
     if (ok.length) toast(addedText(ok, big))
   }
@@ -317,18 +329,41 @@ export function DocsField({ files, setFiles }: { files: FilesState; setFiles: Se
               <div className="ldname">
                 <span className="n">
                   {name}
-                  {s === 'agreement' && !list.length && (
+                  {s === 'agreement' && !list.some((d) => d.state !== 'fail') && (
                     <span className="ldwarn" title="Attach the signed copy before marketing the listing">
                       Not attached yet
                     </span>
                   )}
                 </span>
                 {list.map((d) => (
-                  <span key={d.key} className="ldfile">
+                  <span key={d.key} className={'ldfile' + (d.state === 'fail' ? ' fail' : '')}>
                     <span className="ldopen" title={d.fileName}>
                       {d.fileName}
                     </span>
                     <span className="muted">{d.state === 'up' ? 'Uploading…' : d.uploadedOn ? fmtDate(d.uploadedOn) : ''}</span>
+                    {d.state === 'fail' && (
+                      <>
+                        <span className="ferr" role="alert">
+                          {d.message}
+                        </span>
+                        <button
+                          type="button"
+                          className="link"
+                          aria-label={`Try again ${d.fileName}`}
+                          onClick={() => {
+                            const file = raw.current.get(d.key)
+                            if (!file) return
+                            setFiles((st) => ({ ...st, docs: st.docs.map((x) => (x.key === d.key ? { ...x, state: 'up' } : x)) }))
+                            void send(d.key, file)
+                          }}
+                        >
+                          Try again
+                        </button>
+                        <button type="button" className="ldx" aria-label={`Remove ${d.fileName}`} onClick={() => setFiles((st) => removeDoc(st, d.key))}>
+                          &times;
+                        </button>
+                      </>
+                    )}
                     {d.state === 'ok' && (
                       <button
                         type="button"

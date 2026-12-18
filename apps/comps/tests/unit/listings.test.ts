@@ -28,6 +28,7 @@ import {
   pcChip,
   pcMini,
   phoneInput,
+  phoneTyped,
   phoneProblem,
   phoneSaved,
   phoneSpaced,
@@ -353,10 +354,29 @@ describe('social media (T-U-SOC-01..08)', () => {
 })
 
 describe('links and labels (T-U-LINK-01..05, T-U-LABEL-01..06)', () => {
+  it('the mobile number is spaced while typing (issue #83)', () => {
+    const type = (s: string, country: 'PH' | 'US' = 'PH') => {
+      let st = { text: '', caret: 0, country: country as ReturnType<typeof phoneTyped>['country'] }
+      for (const ch of s) st = phoneTyped(st.text.slice(0, st.caret) + ch + st.text.slice(st.caret), st.caret + 1, st.country)
+      return [st.country, st.text, st.caret]
+    }
+    expect(type('09170000000')).toEqual(['PH', '917 000 0000', 12])
+    expect(type('639178512752')).toEqual(['PH', '917 851 2752', 12])
+    expect(type('+61412345678')).toEqual(['AU', '412 345 678', 11])
+    expect(phoneTyped('+63 917 851 2752', 16, 'US')).toMatchObject({ country: 'PH', text: '917 851 2752' })
+    // Typing in the middle keeps the cursor beside the new digit.
+    expect(phoneTyped('9175 000 000', 4, 'PH')).toMatchObject({ text: '917 500 0000', caret: 5 })
+  })
   it('links', () => {
     expect(safeHref('javascript:alert(1)')).toBe('')
     expect(fixUrl('youtu.be/x')).toBe('https://youtu.be/x')
     expect(fixUrl('no spaces allowed')).toBeNull()
+    // Other kinds of links are refused; a port is not one (issue #94).
+    for (const bad of ['javascript:alert(1)', 'JavaScript:alert(a.b)', 'mailto:a@example.com', 'data:text/html,x', 'ftp://example.com/a', 'a.b:c.d']) expect(fixUrl(bad), bad).toBeNull()
+    expect(fixUrl('youtu.be/abc')).toBe('https://youtu.be/abc')
+    expect(fixUrl('youtu.be/abc?t=1:20')).toBe('https://youtu.be/abc?t=1:20')
+    expect(fixUrl('example.com:8080/tour')).toBe('https://example.com:8080/tour')
+    expect(fixUrl('http://example.com/a')).toBe('http://example.com/a')
     expect(mediaSite('https://my.matterport.com/show/?m=abc')).toBe('Matterport')
     expect(tourButton('https://my.matterport.com/show/?m=abc')).toBe('Matterport 360 tour')
   })

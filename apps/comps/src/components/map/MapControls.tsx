@@ -3,7 +3,7 @@
 import type * as Leaflet from 'leaflet'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 
-import { coarse, hintSeen, saveLayer, savedLayer, SATELLITE_URL, ZOOM_STEP } from './zetaMap'
+import { coarse, hintSeen, saveLayer, savedLayer, SATELLITE_URL, TILE_URL, ZOOM_STEP } from './zetaMap'
 
 /**
  * The app's zoom box (v2 05 §7): bottom right, "+" and "−" at 1.6 times per press, each disabled
@@ -38,7 +38,7 @@ export function FullScreenButton({ full, onToggle }: { full: boolean; onToggle: 
       <svg viewBox="0 0 24 24" aria-hidden="true">
         {full ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /> : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}
       </svg>
-      {full ? 'Exit full screen' : 'Full screen'}
+      <span>{full ? 'Exit full screen' : 'Full screen'}</span>
     </button>
   )
 }
@@ -76,26 +76,24 @@ const subscribeLayer = (fn: () => void) => {
   }
 }
 
+/** A small tile of each view, around Cagayan de Oro: the picture on the layer tile. */
+const preview = (url: string) => url.replace('{s}', 'a').replace('{z}', '13').replace('{x}', '6932').replace('{y}', '3902')
+
 /**
- * "Satellite" / "Map" (Julius, 2026-12-07): switches every map between streets and MapTiler
- * satellite imagery, kept on this device. Hidden when no MapTiler key is set.
+ * The layer tile (CR-02, issue #69; MAP-031 to MAP-034), like Google Maps': bottom left, a picture
+ * of the other view and its name, "Satellite" or "Default". One setting for every map, kept on this
+ * device. It sits outside the Leaflet element, so a click on it never moves a pin. Hidden when no
+ * MapTiler key is set.
  */
-export function LayerToggle({ className = '' }: { className?: string }) {
+export function LayerTile() {
   const layer = useSyncExternalStore(subscribeLayer, savedLayer, () => 'map' as const)
   if (!SATELLITE_URL) return null
   const sat = layer === 'satellite'
+  const name = sat ? 'Show the default map' : 'Show the satellite view'
   return (
-    <button
-      type="button"
-      className={`btn sm mapbtn maplayer ${className}`}
-      aria-pressed={sat}
-      onClick={() => saveLayer(sat ? 'map' : 'satellite')}
-      title={sat ? 'Show the street map' : 'Show satellite imagery'}
-    >
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        {sat ? <path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.5M15 6.5V20" /> : <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z" /></>}
-      </svg>
-      {sat ? 'Map' : 'Satellite'}
+    <button type="button" className="maptile" id="mapTile" aria-label={name} title={name} onClick={() => saveLayer(sat ? 'map' : 'satellite')}>
+      <span className="pic" style={{ backgroundImage: `url("${preview(sat ? TILE_URL : SATELLITE_URL)}")` }} />
+      <span className="nm">{sat ? 'Default' : 'Satellite'}</span>
     </button>
   )
 }

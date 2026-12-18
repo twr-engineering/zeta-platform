@@ -10,7 +10,7 @@ test.use({ storageState: ADMIN_STATE })
 const toast = (page: Page) => page.locator('#toast')
 const XAVIER_PIN = '8.48960, 124.66180'
 
-type Boot = { listings: { id: number; code: string; status: string; propertyDetails: string | null; price: number | null; version: number; title: string | null }[]; types: { id: number; name: string }[] }
+type Boot = { listings: { id: number; code: string; status: string; propertyDetails: string | null; price: number | null; version: number; title: string | null; typeId: number; placeId: number }[]; types: { id: number; name: string }[] }
 const boot = async (r: APIRequestContext): Promise<Boot> => (await r.get('/api/bootstrap')).json()
 const byDetails = async (r: APIRequestContext, d: string) => (await boot(r)).listings.find((l) => l.propertyDetails === d)!
 
@@ -209,6 +209,28 @@ test.describe.serial('saving', { tag: '@write' }, () => {
     await expect(toast(page)).toHaveText(/^Listing published/)
     const dup = (await boot(request)).listings.find((x) => x.title === 'Second listing for the same lot')!
     await page.request.delete(`/api/listings/${dup.id}`, { headers: origin(baseURL) })
+  })
+
+  test('a draft with unsaved edits: Publish, then Publish anyway, publishes it (issue #79)', async ({ page, baseURL, request }) => {
+    const b = await boot(request)
+    const twin = b.listings.find((x) => x.propertyDetails === 'Blk 12 Lot 3')!
+    const made = await request.post('/api/listings', {
+      headers: origin(baseURL),
+      data: { mode: 'Sale', typeId: twin.typeId, placeId: twin.placeId, propertyDetails: 'B12 L3', pin: '8.48930, 124.66200', area: '300', price: '9500000', title: 'Draft twin', publish: false },
+    })
+    expect(made.ok()).toBe(true)
+    const draft = (await made.json()).listing
+    await page.goto(`/listings/${draft.id}/edit`)
+    await page.locator('#lfs-4').click()
+    await page.locator('#lfTitle').fill('Draft twin, edited')
+    await page.locator('#lfs-7').click()
+    await page.locator('#lfPublish').click()
+    await expect(page.locator('#confirmT')).toHaveText('This property may already be listed')
+    await page.locator('#confirmDlg .btn.danger').click()
+    await expect(toast(page)).toHaveText(/^Listing published/)
+    const now = (await (await request.get(`/api/listings/${draft.id}`)).json()).listing
+    expect([now.status, now.title]).toEqual(['Active', 'Draft twin, edited'])
+    await request.delete(`/api/listings/${draft.id}`, { headers: origin(baseURL) })
   })
 
   test('a price change writes History; Save changes keeps the status (LF-041)', async ({ page, baseURL, request }) => {

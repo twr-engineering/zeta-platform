@@ -109,7 +109,6 @@ export function SheetView<R extends FRow>({ open, onClose, scope, fType, fx, row
         </button>
       </div>
       <div className="sheetbody" id="filterBody">
-        {!t && <p className="fnote">{NO_TYPE_NOTE}</p>}
         {open &&
           defs.map((d) =>
             d.kind === 'range' ? (
@@ -153,6 +152,7 @@ export function SheetView<R extends FRow>({ open, onClose, scope, fType, fx, row
               </div>
             ),
           )}
+        {!t && <p className="fnote">{NO_TYPE_NOTE}</p>}
       </div>
       <div className="sheetfoot">
         <button type="button" className="btn" id="fReset" onClick={resetFx}>

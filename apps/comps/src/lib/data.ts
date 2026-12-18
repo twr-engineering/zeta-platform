@@ -68,6 +68,8 @@ export type LocationJSON = {
   phases: PhaseJSON[]
   dealCount: number
   listingCount: number
+  /** Deleted listings still in the 30-day bin: they keep their place, so it cannot be deleted yet (issue #80). */
+  binCount: number
 }
 export type TypeJSON = {
   id: number
@@ -80,6 +82,7 @@ export type TypeJSON = {
   version: number
   dealCount: number
   listingCount: number
+  binCount: number
 }
 export type DealJSON = ReturnType<typeof serializeDeal>
 export type BootstrapCore = {
@@ -105,7 +108,7 @@ export const as = (ctx: Ctx, req?: Req) => ({ user: ctx.user, overrideAccess: fa
 
 export const relId = (v: unknown): number | null => (v && typeof v === 'object' ? ((v as { id: number }).id ?? null) : typeof v === 'number' ? v : null)
 
-const locJSON = (l: CompsLocation, phases: PhaseJSON[], dealCount: number, listingCount = 0): LocationJSON => ({
+const locJSON = (l: CompsLocation, phases: PhaseJSON[], dealCount: number, listingCount = 0, binCount = 0): LocationJSON => ({
   id: l.id,
   name: l.name,
   kind: l.kind,
@@ -119,8 +122,9 @@ const locJSON = (l: CompsLocation, phases: PhaseJSON[], dealCount: number, listi
   phases,
   dealCount,
   listingCount,
+  binCount,
 })
-const typeJSON = (t: CompsPropertyType, dealCount: number, listingCount = 0): TypeJSON => ({
+const typeJSON = (t: CompsPropertyType, dealCount: number, listingCount = 0, binCount = 0): TypeJSON => ({
   id: t.id,
   name: t.name,
   form: t.form,
@@ -131,6 +135,7 @@ const typeJSON = (t: CompsPropertyType, dealCount: number, listingCount = 0): Ty
   version: Number(t.version),
   dealCount,
   listingCount,
+  binCount,
 })
 const cityJSON = (c: CompsCity, barangays: BarangayJSON[]): CityJSON => ({
   id: c.id,
@@ -225,15 +230,15 @@ export async function loadSettings(ctx: Ctx, deals?: CompsDeal[], req?: Req) {
     if (l !== null) byLoc.set(l, (byLoc.get(l) ?? 0) + 1)
     if (t !== null) byType.set(t, (byType.get(t) ?? 0) + 1)
   }
-  // Live listings per place and type (v2 part 03 §3 `listingCount`).
-  const ls = await ctx.payload.find({ collection: 'comps-listings', depth: 0, pagination: false, select: { place: true, propertyType: true }, ...as(ctx, req) })
-  const lByLoc = new Map<number, number>()
-  const lByType = new Map<number, number>()
+  // Listings per place and type: live ones (v2 part 03 §3 `listingCount`) and those in the bin (`binCount`).
+  const ls = await ctx.payload.find({ collection: 'comps-listings', trash: true, depth: 0, pagination: false, select: { place: true, propertyType: true, deletedAt: true }, ...as(ctx, req) })
+  const [lByLoc, lByType, binByLoc, binByType] = [new Map<number, number>(), new Map<number, number>(), new Map<number, number>(), new Map<number, number>()]
   for (const l of ls.docs) {
     const a = relId(l.place)
     const b = relId(l.propertyType)
-    if (a !== null) lByLoc.set(a, (lByLoc.get(a) ?? 0) + 1)
-    if (b !== null) lByType.set(b, (lByType.get(b) ?? 0) + 1)
+    const [byPlace, byKind] = l.deletedAt ? [binByLoc, binByType] : [lByLoc, lByType]
+    if (a !== null) byPlace.set(a, (byPlace.get(a) ?? 0) + 1)
+    if (b !== null) byKind.set(b, (byKind.get(b) ?? 0) + 1)
   }
   const phasesOf = new Map<number, PhaseJSON[]>()
   for (const p of phases.docs) {
@@ -273,8 +278,8 @@ export async function loadSettings(ctx: Ctx, deals?: CompsDeal[], req?: Req) {
   }
   return {
     cities: cities.docs.map((c) => cityJSON(c, brgysOf.get(c.id) ?? [])),
-    locations: locs.docs.map((l) => locJSON(l, phasesOf.get(l.id) ?? [], byLoc.get(l.id) ?? 0, lByLoc.get(l.id) ?? 0)),
-    types: types.docs.map((t) => typeJSON(t, byType.get(t.id) ?? 0, lByType.get(t.id) ?? 0)),
+    locations: locs.docs.map((l) => locJSON(l, phasesOf.get(l.id) ?? [], byLoc.get(l.id) ?? 0, lByLoc.get(l.id) ?? 0, binByLoc.get(l.id) ?? 0)),
+    types: types.docs.map((t) => typeJSON(t, byType.get(t.id) ?? 0, lByType.get(t.id) ?? 0, binByType.get(t.id) ?? 0)),
   }
 }
 
@@ -340,11 +345,19 @@ const dealCount = async (ctx: Ctx, req: Req, field: 'location' | 'propertyType',
   (await ctx.payload.count({ collection: 'comps-deals', where: { [field]: { equals: id } }, ...as(ctx, req) })).totalDocs
 
 /**
- * Listings that use a place or type, deleted ones too: a listing keeps its place and type in the
- * trash (Undo restores it whole), so a place or type with any listing cannot be deleted.
+ * Why a place or type cannot be deleted, or null. In use: live deals and listings, the same
+ * records the Settings counts show. In the bin: a deleted listing keeps its place and type for
+ * 30 days (Undo restores it whole), so the row has to wait for it, and says so (issue #80).
  */
-const listingCount = async (ctx: Ctx, req: Req, field: 'place' | 'propertyType', id: number) =>
-  (await ctx.payload.count({ collection: 'comps-listings', where: { [field]: { equals: id } }, trash: true, ...as(ctx, req) })).totalDocs
+async function inUse(ctx: Ctx, req: Req, kind: 'place' | 'type', id: number): Promise<Fail | null> {
+  const field = kind === 'place' ? 'place' : 'propertyType'
+  const count = async (trash: boolean) => (await ctx.payload.count({ collection: 'comps-listings', where: { [field]: { equals: id } }, trash, ...as(ctx, req) })).totalDocs
+  const [live, all] = [await count(false), await count(true)]
+  const used = live + (await dealCount(ctx, req, kind === 'place' ? 'location' : 'propertyType', id))
+  if (used) return { error: 'conflict', message: SETTINGS_COPY.usedBy(used) }
+  if (all) return { error: 'conflict', message: SETTINGS_COPY.inBin(all) }
+  return null
+}
 
 const nextSort = (rows: { sortOrder: number }[]) => rows.reduce((m, r) => Math.max(m, r.sortOrder), 0) + 1
 
@@ -561,8 +574,8 @@ export async function deleteLocation(ctx: Ctx, id: number): Promise<{ ok: true }
     const { locations } = await loadSettings(ctx, [], req)
     const cur = locations.find((l) => l.id === id)
     if (!cur) return { error: 'not_found' }
-    const n = (await dealCount(ctx, req, 'location', id)) + (await listingCount(ctx, req, 'place', id))
-    if (n) return { error: 'conflict', message: SETTINGS_COPY.usedBy(n) }
+    const used = await inUse(ctx, req, 'place', id)
+    if (used) return used
     if (locations.length <= 1) return { error: 'conflict', message: SETTINGS_COPY.lastPlace }
     if (!locations.some((l) => l.id !== id && !l.hidden)) return { error: 'conflict', message: SETTINGS_COPY.noneShownLeft }
     // Deleted (trashed) deals do not count as "used", but still point here: they keep the name
@@ -664,8 +677,8 @@ export async function deleteType(ctx: Ctx, id: number): Promise<{ ok: true } | F
     const { types } = await loadSettings(ctx, [], req)
     const cur = types.find((t) => t.id === id)
     if (!cur) return { error: 'not_found' }
-    const n = (await dealCount(ctx, req, 'propertyType', id)) + (await listingCount(ctx, req, 'propertyType', id))
-    if (n) return { error: 'conflict', message: SETTINGS_COPY.usedBy(n) }
+    const used = await inUse(ctx, req, 'type', id)
+    if (used) return used
     if (types.length <= 1) return { error: 'conflict', message: SETTINGS_COPY.lastType }
     if (!types.some((t) => t.id !== id && !t.hidden)) return { error: 'conflict', message: SETTINGS_COPY.noneShownLeft }
     await ctx.payload.update({

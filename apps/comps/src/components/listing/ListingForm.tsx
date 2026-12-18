@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { useConfirm } from '@/components/Confirm'
 import { Icon } from '@/components/Icon'
+import { pinViewStore } from '@/components/map/PinMap'
 import { useToast } from '@/components/Toast'
 import type { LocationJSON } from '@/lib/data'
 import type { ListingJSON } from '@/lib/data-listings'
@@ -80,12 +81,15 @@ export function ListingForm({ id }: { id: number | null }) {
   const [loaded, setLoaded] = useState<LForm | null>(null)
   const [step, setStep] = useState<Step>(1)
   const [visited, setVisited] = useState<Set<Step>>(() => new Set([1]))
+  // Steps moved away from: what publishing needs shows on them from then on, never on a first visit (issue #72).
+  const [left, setLeft] = useState<Set<Step>>(() => new Set())
   const [err, setErr] = useState<FormErr>(null)
   const [saving, setSaving] = useState(false)
   const [marksFor, setMarksFor] = useState<LForm | null>(null)
   const [files, setFiles] = useState<FilesState>(NO_FILES)
   const [loadedFiles, setLoadedFiles] = useState<FilesState>(NO_FILES)
   const leaving = useRef(false)
+  const [mapView] = useState(pinViewStore)
   /** One save at a time: a double click on Publish sends once (LF-044). */
   const busy = useRef(false)
   const once = (fn: () => Promise<void>) => async () => {
@@ -249,6 +253,7 @@ export function ListingForm({ id }: { id: number | null }) {
 
   // ----- moving between steps -----
   const goStep = (n: Step, focusQ = true) => {
+    if (n !== step) setLeft((v) => new Set(v).add(step))
     setStep(n)
     setVisited((v) => new Set(v).add(n))
     setErr(null)
@@ -266,6 +271,7 @@ export function ListingForm({ id }: { id: number | null }) {
   const showErr = (field: string | null, message: string) => {
     const fld = formField(field)
     const st = fld && FIELD_STEP[fld] ? FIELD_STEP[fld] : step
+    if (st !== step) setLeft((v) => new Set(v).add(step))
     setStep(st)
     setVisited((v) => new Set(v).add(st))
     setErr({ field: fld, message })
@@ -343,7 +349,8 @@ export function ListingForm({ id }: { id: number | null }) {
     failed(res, (x) => void saveNew(publish, x), { publishing: publish, asNew: () => {} })
   }
 
-  const patch = async (o: { overwrite?: boolean; confirmDuplicate?: boolean } = {}): Promise<ListingJSON | null> => {
+  /** `retry`: what "Save anyway" runs again. Publish passes itself, so a conflict on the way still ends published. */
+  const patch = async (o: { overwrite?: boolean; confirmDuplicate?: boolean } = {}, retry: (x: { overwrite?: boolean; confirmDuplicate?: boolean }) => void = (x) => void (published ? saveChanges(x) : saveDraft(false, x))): Promise<ListingJSON | null> => {
     if (!f || !loaded || !saved) return null
     const changes = { ...changedBody(f, loaded), ...filesBody(files, loadedFiles) }
     if (!Object.keys(changes).length) return saved
@@ -356,7 +363,7 @@ export function ListingForm({ id }: { id: number | null }) {
       setLoadedFiles(files)
       return res.data.listing
     }
-    failed(res, (x) => void (published ? saveChanges(x) : saveDraft(false, x)), { publishing: false, asNew: () => void saveNew(published) })
+    failed(res, retry, { publishing: false, asNew: () => void saveNew(published) })
     return null
   }
 
@@ -371,19 +378,24 @@ export function ListingForm({ id }: { id: number | null }) {
     if (l) finish(l, 'draft')
   }
 
-  const publish = async (o: { confirmDuplicate?: boolean } = {}) => {
+  /**
+   * `o.saved`: the draft as this publish already saved it. "Publish anyway" runs from the render
+   * before that save, whose version and loaded form are old: sending the edits again would clash
+   * with our own save (issue #79), so it goes straight to publishing.
+   */
+  const publish = async (o: { confirmDuplicate?: boolean; overwrite?: boolean; saved?: ListingJSON } = {}) => {
     if (!f || saving) return
     const c = checkForm(f, { ...ctx, soft: false }, today)
     if (c) return showErr(c.field, c.message)
     if (!isEdit) return saveNew(true, o)
     setSaving(true)
     // A draft: save the changes first (draft checks), then publish (every check).
-    const l = await patch()
+    const l = o.saved ?? (await patch(o.overwrite ? { overwrite: true } : {}, (x) => void publish({ ...o, ...x })))
     if (!l) return setSaving(false)
     const res = await api<Saved>(`/api/listings/${l.id}/publish`, 'POST', { version: l.version, ...(o.confirmDuplicate ? { confirmDuplicate: true } : {}) })
     setSaving(false)
     if (res.ok) return finish(res.data.listing, 'published')
-    failed(res, (x) => void publish(x), { publishing: true, asNew: () => void saveNew(true) })
+    failed(res, (x) => void publish({ ...x, saved: l }), { publishing: true, asNew: () => void saveNew(true) })
   }
 
   const saveChanges = async (o: { overwrite?: boolean; confirmDuplicate?: boolean } = {}) => {
@@ -408,6 +420,12 @@ export function ListingForm({ id }: { id: number | null }) {
     autoPublish.current = true
     setTimeout(() => void publishRef.current(), 0)
   }, [saved])
+
+  // The browser tab names the listing once it is known (A11Y-001).
+  const code = saved?.code
+  useEffect(() => {
+    if (code) document.title = `Edit ${code} · Zeta Comps`
+  }, [code])
 
   // ----- render -----
   if (gone)
@@ -467,7 +485,7 @@ export function ListingForm({ id }: { id: number | null }) {
                 <button key={n} type="button" className={'lfstep' + (n === step ? ' on' : '')} id={`lfs-${n}`} aria-current={n === step ? 'step' : undefined} onClick={() => goStep(n)}>
                   <span className="srl">{sr}</span>
                   <span className={'num' + (tick ? ' done' : amber ? ' need' : '')} aria-hidden="true">
-                    {tick ? <Icon name="tick" /> : amber ? '!' : n}
+                    {tick ? <Icon name="tick" /> : amber ? '!' : n === 7 ? <Icon name="flag" /> : n}
                   </span>
                   <span className="nm" aria-hidden="true">
                     <span className="long">{names[n].name}</span>
@@ -491,7 +509,7 @@ export function ListingForm({ id }: { id: number | null }) {
               info={info}
               place={place}
               published={published}
-              visited={visited.has(step) || isEdit}
+              left={left.has(step) || isEdit}
               needs={needs}
               goStep={goStep}
               focusField={focusField}
@@ -499,6 +517,7 @@ export function ListingForm({ id }: { id: number | null }) {
               cities={cities}
               files={files}
               setFiles={setFiles}
+              mapView={mapView}
             />
             {bannerErr && (
               <div className="err" role="alert" id="lfBanner">

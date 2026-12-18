@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { useConfirm } from '@/components/Confirm'
 import { Icon } from '@/components/Icon'
@@ -53,6 +53,11 @@ export function SettingsScreen({ initialTab }: { initialTab: Tab }) {
   const [busy, setBusy] = useState(false)
   const [dlgSeq, setDlgSeq] = useState(0)
   const saving = useRef(false)
+  const banner = useRef<HTMLDivElement>(null)
+  // A refusal from a row far down the list: bring the banner into view, or it looks like nothing happened (issue #80).
+  useEffect(() => {
+    if (err) banner.current?.scrollIntoView({ block: 'center' })
+  }, [err])
   const tabRefs = { locs: useRef<HTMLButtonElement>(null), types: useRef<HTMLButtonElement>(null), cities: useRef<HTMLButtonElement>(null) }
 
   const setTab = (t: Tab, focus = false) => {
@@ -237,7 +242,7 @@ export function SettingsScreen({ initialTab }: { initialTab: Tab }) {
           </button>
         ))}
       </div>
-      <div className="err" role="alert" hidden={!err}>
+      <div className="err" role="alert" ref={banner} hidden={!err}>
         {err}
       </div>
 
@@ -291,7 +296,7 @@ export function SettingsScreen({ initialTab }: { initialTab: Tab }) {
                       <td className="s-stat">
                         <StatusPill hidden={l.hidden} />
                       </td>
-                      <td className="r s-act">{kebab({ kind: 'loc', id: l.id, name: l.name, hidden: l.hidden, usedCount: l.dealCount + l.listingCount })}</td>
+                      <td className="r s-act">{kebab({ kind: 'loc', id: l.id, name: l.name, hidden: l.hidden, usedCount: l.dealCount + l.listingCount, binCount: l.binCount })}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -353,7 +358,7 @@ export function SettingsScreen({ initialTab }: { initialTab: Tab }) {
                       <td className="s-stat">
                         <StatusPill hidden={t.hidden} />
                       </td>
-                      <td className="r s-act">{kebab({ kind: 'type', id: t.id, name: t.name, hidden: t.hidden, usedCount: t.dealCount + t.listingCount })}</td>
+                      <td className="r s-act">{kebab({ kind: 'type', id: t.id, name: t.name, hidden: t.hidden, usedCount: t.dealCount + t.listingCount, binCount: t.binCount })}</td>
                     </tr>
                   ))}
                 </tbody>

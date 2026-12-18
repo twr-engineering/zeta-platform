@@ -90,6 +90,7 @@ export const SETTINGS_COPY = {
   lastType: 'At least one property type has to stay.',
   noneShownLeft: 'At least one has to stay shown in the add form.',
   usedBy: (n: number) => `Used by ${n} closed deal${n === 1 ? '' : 's'} or listing${n === 1 ? '' : 's'}. Hide it instead.`,
+  inBin: (n: number) => `Used by ${n} deleted listing${n === 1 ? '' : 's'}, kept for 30 days. Hide it instead.`,
   formLocked: 'How it is priced is locked while deals use it.',
   saveFailed: 'Settings could not be saved. Try again.',
 } as const

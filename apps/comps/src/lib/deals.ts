@@ -5,6 +5,7 @@
  */
 import type { TypeJSON } from './data'
 import { peso } from './format'
+import { isISODate } from './calendar'
 import { zetaCode } from './listing'
 import { median, MIN_DEALS } from './stats'
 import { parsePin, pinOk, type Category, type Form, type Kind } from './settings'
@@ -142,6 +143,7 @@ export const DEAL_COPY = {
   noLocation: 'Choose the subdivision or area.',
   detailsCondo: 'Enter the property details, such as the tower and unit number.',
   detailsOther: 'Enter the property details, such as the block and lot. It is how you trace the deal back to ERP213 and spot a deal entered twice.',
+  detailsLong: 'Keep the property details to 120 characters.',
   areaMissing: (lot: boolean) => `Enter the ${lot ? 'lot' : 'floor'} area in sqm.`,
   areaRange: (lot: boolean) => `Check the ${lot ? 'lot' : 'floor'} area. It should be between 10 and 1,000,000 sqm.`,
   lotAreaMissing: 'Enter the lot area in sqm, from the title.',
@@ -151,6 +153,7 @@ export const DEAL_COPY = {
   duplicate: (details: string) =>
     `This looks like a deal already saved: same location, ${details} and sold price. Check the deal list before adding it again.`,
   dateMissing: 'Enter the date sold.',
+  dateReal: 'That date sold is not a real date. Check the year, month and day.',
   dateFuture: 'The date sold is in the future.',
   dateOld: 'Check the date sold. Deals from before 2000 are too old to use as comps.',
   ppOff: (pp: number) => `That works out to ${peso(pp)} per sqm, which looks wrong. Check the area and the sold price.`,
@@ -163,6 +166,8 @@ export const DEAL_COPY = {
   saved: (loc: string, pp: number) => `Deal saved: ${loc}, ${peso(pp)} per sqm`,
   updated: (loc: string, pp: number) => `Deal updated: ${loc}, ${peso(pp)} per sqm`,
   missing: 'That deal is no longer saved.',
+  fromListing: (code: string | null) =>
+    `This deal came from ${code ? `listing ${code}` : 'a Zeta listing'}. To change its place, property type, area or pin, edit the listing. The sold price and date sold can be changed here.`,
 } as const
 
 /** Keys of the identity of a place or type for comparisons: `id:5`, or `name:Old Road` for a name not in Settings. */
@@ -196,6 +201,8 @@ export function checkDeal(input: DealInput, ctx: CheckCtx): DealError | null {
   if (kind === null) return fail('locationId', DEAL_COPY.noLocation)
   const details = text(input.details).trim()
   if (!details && kind === 'Subdivision') return fail('details', type.form === 'condo' ? DEAL_COPY.detailsCondo : DEAL_COPY.detailsOther)
+  // The form stops at 40; a deal from a listing can carry up to 120 (v2 02 §7).
+  if (details.length > 120) return fail('details', DEAL_COPY.detailsLong)
   const area = float(input.area)
   if (!(area > 0)) return fail('area', DEAL_COPY.areaMissing(lot))
   if (area < 10 || area > 1_000_000) return fail('area', DEAL_COPY.areaRange(lot))
@@ -221,6 +228,7 @@ export function checkDeal(input: DealInput, ctx: CheckCtx): DealError | null {
   }
   const date = text(input.date).trim()
   if (!date) return fail('date', DEAL_COPY.dateMissing)
+  if (!isISODate(date)) return fail('date', DEAL_COPY.dateReal)
   if (date > ctx.today) return fail('date', DEAL_COPY.dateFuture)
   if (date < '2000-01-01') return fail('date', DEAL_COPY.dateOld)
   const pp = price / area

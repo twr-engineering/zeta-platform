@@ -136,7 +136,7 @@ export function DateField({ id, value, onChange, min, max, invalid, describedBy,
         ref={btn}
         type="button"
         id={id}
-        className={'datef' + (open ? ' open' : '') + (empty ? ' empty' : '')}
+        className={'datef' + (open ? ' open' : '') + (empty ? ' unset' : '')}
         aria-haspopup="dialog"
         aria-expanded={open}
         data-invalid={invalid || undefined}

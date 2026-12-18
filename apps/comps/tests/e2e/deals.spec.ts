@@ -322,7 +322,8 @@ test('edit: filled from the deal; moving only the pin and clicking a tab asks (R
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Edit closed deal')
   await expect(page.locator('#aPrice')).toHaveValue('21,500,000')
   await expect(page.locator('#aLoc')).toHaveValue('Xavier Estates')
-  await expect(page.locator('#aDelete')).toBeVisible()
+  // An edit form has no Delete; it is in the deal's panel (issue #77).
+  await expect(page.getByRole('button', { name: 'Delete deal' })).toHaveCount(0)
   await expect(page.locator('#aSave')).toHaveText('Save changes')
   await expect(page.locator('#aSaveMore')).toHaveCount(0)
   await expect(page.locator('#aMore')).toHaveAttribute('open', '')
@@ -403,9 +404,10 @@ test.describe.serial('saving', { tag: '@write' }, () => {
     await expect(toast(page)).toHaveText('Deal updated: Centrio, ₱100,000 per sqm')
     expect((await boot(request)).deals.find((d) => d.id === saved.id)).toMatchObject({ note: 'second edit', dom: 30 })
 
-    // Delete from the edit screen, then Undo (§7.4.7, §7.1.8).
-    await page.goto(`/deals/${saved.id}/edit`)
-    await page.locator('#aDelete').click()
+    // Delete from the panel, then Undo (§7.4.7, §7.1.8).
+    await page.goto(`/deals?open=${saved.id}`)
+    await page.locator('#dpMore').click()
+    await page.locator('#dpDelete').click()
     const dlg = page.getByRole('dialog', { name: 'Delete this deal?' })
     await expect(dlg).toContainText('Centrio, E2E T9 9Z, sold ₱4M on 12 Oct 2026. It will be removed for everyone.')
     await dlg.getByRole('button', { name: 'Delete deal' }).click()

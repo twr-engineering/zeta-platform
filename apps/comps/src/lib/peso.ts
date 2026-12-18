@@ -15,14 +15,22 @@ export function pesoDigits(s: string): string {
   return s.replace(/\D/g, '').replace(/^0+(?=\d)/, '').replace(/^0$/, '').slice(0, PESO_MAX_DIGITS)
 }
 
-/** The shown text for a stored or typed amount: "11500000" → "11,500,000". */
-export const pesoText = (s: string) => group(pesoDigits(s))
+/** The shown text for a stored or typed amount: "11500000" → "11,500,000"; centavos are dropped. */
+export const pesoText = (s: string) => group(pesoDigits(s.split('.')[0]))
 
 /**
  * Reformat after the browser changed the box: `raw` is its new text, `caret` the cursor in it.
- * The cursor lands after the same count of digits it followed in `raw`.
+ * The cursor lands after the same count of digits it followed in `raw`. A typed dot starts the
+ * centavos: it stays in view, and every digit after it is dropped (leaving the box removes it).
  */
 export function pesoReformat(raw: string, caret: number): PesoEdit {
+  const dot = raw.indexOf('.')
+  if (dot >= 0) {
+    const whole = pesoReformat(raw.slice(0, dot), Math.min(caret, dot))
+    if (!whole.value) return whole
+    const value = `${whole.value}.`
+    return { value, caret: caret > dot ? value.length : whole.caret }
+  }
   const before = raw.slice(0, caret).replace(/\D/g, '').length
   const all = raw.replace(/\D/g, '')
   const lead = all.length - all.replace(/^0+(?=\d)/, '').replace(/^0$/, '').length

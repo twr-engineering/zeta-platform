@@ -38,7 +38,8 @@ export function LoginForm({ next }: { next: string }) {
     <form className="loginform" onSubmit={onSubmit} onInput={() => err && setErr('')} noValidate>
       <label className="f">
         Email
-        <input type="email" name="email" autoComplete="username" />
+        {/* The page is only this form, so the cursor starts here (AUTH-008). */}
+        <input type="email" name="email" autoComplete="username" inputMode="email" autoFocus />
       </label>
       <label className="f">
         Password

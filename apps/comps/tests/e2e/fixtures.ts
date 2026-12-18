@@ -10,7 +10,7 @@ const BLANK = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQ
 export const test = base.extend<{ blankTiles: void }>({
   blankTiles: [
     async ({ context }, use) => {
-      await context.route(/tile\.openstreetmap\.org/, (r) => r.fulfill({ status: 200, contentType: 'image/png', body: BLANK }))
+      await context.route(/tile\.openstreetmap\.org|api\.maptiler\.com/, (r) => r.fulfill({ status: 200, contentType: 'image/png', body: BLANK }))
       await use()
     },
     { auto: true },

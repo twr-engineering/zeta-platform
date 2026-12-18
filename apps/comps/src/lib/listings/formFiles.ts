@@ -10,7 +10,7 @@ export type UpState = 'up' | 'ok' | 'fail'
 /** A photo tile: a saved photo (`id`) or a new upload (`uploadId` once confirmed). */
 export type FPhoto = { key: string; id: number | null; uploadId: string | null; url: string | null; name: string; state: UpState; message?: string }
 /** A document row: a saved document (`id`) or a new upload. */
-export type FDoc = { key: string; id: number | null; uploadId: string | null; slot: DocSlot; fileName: string; uploadedOn: string | null; state: UpState }
+export type FDoc = { key: string; id: number | null; uploadId: string | null; slot: DocSlot; fileName: string; uploadedOn: string | null; state: UpState; message?: string }
 
 export type FilesState = { photos: FPhoto[]; docs: FDoc[]; removedPhotos: number[]; removedDocs: number[] }
 export const NO_FILES: FilesState = { photos: [], docs: [], removedPhotos: [], removedDocs: [] }

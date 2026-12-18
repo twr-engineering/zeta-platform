@@ -7,7 +7,8 @@ import { useRouter } from 'next/navigation'
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 
 import { useConfirm } from '@/components/Confirm'
-import { FullScreenButton, LayerToggle, ZoomBox } from '@/components/map/MapControls'
+import { FullScreenButton, LayerTile, ZoomBox } from '@/components/map/MapControls'
+import { controlBoxes, noteTop } from '@/components/map/controls'
 import { createZetaMap, cssVar, DEFAULT_VIEW, type L, type ZetaMap } from '@/components/map/zetaMap'
 import { useToast } from '@/components/Toast'
 import type { DealJSON, LocationJSON } from '@/lib/data'
@@ -60,6 +61,7 @@ export function DealsMap({ full = false, onFull }: { full?: boolean; onFull?: ()
     /** Set while the app moves the map, so only a person's move shows "Show all deals". */
     auto: boolean
   } | null>(null)
+  const wrap = useRef<HTMLDivElement>(null)
   const [moved, setMoved] = useState(false)
   const [ready, setReady] = useState(false)
   const [lmap, setLmap] = useState<Leaflet.Map | null>(null)
@@ -112,7 +114,15 @@ export function DealsMap({ full = false, onFull }: { full?: boolean; onFull?: ()
     } else {
       groups = locs.map((p: LocationJSON) => ({ name: p.name, n: 0, pts: [map.latLngToContainerPoint([p.lat, p.lng])], muted: true }))
     }
-    const placed: DOMRect[] = []
+    // The empty map's note moves down below the buttons it would touch (CD-023), then names keep
+    // clear of it, of every button and of each other (MAP-033).
+    const el0 = map.getContainer()
+    const note = wrap.current?.querySelector<HTMLElement>('.mapmsg')
+    if (note) {
+      const w = note.offsetWidth
+      note.style.top = `${noteTop({ x: (size.x - w) / 2, w, h: note.offsetHeight }, controlBoxes(wrap.current, el0, '.mapbtn'))}px`
+    }
+    const placed: DOMRect[] = controlBoxes(wrap.current, el0).map((b) => new DOMRect(b.x, b.y, b.w, b.h))
     for (const g of groups) {
       const el = document.createElement('span')
       el.className = 'mlab' + (g.muted ? ' muted' : '')
@@ -138,6 +148,11 @@ export function DealsMap({ full = false, onFull }: { full?: boolean; onFull?: ()
       el.style.transform = `translate(${Math.round(x)}px, ${Math.round(spot)}px)`
     }
   }
+
+  const layoutRef = useRef(layoutLabels)
+  useEffect(() => {
+    layoutRef.current = layoutLabels
+  })
 
   // ----- create once -----
   useEffect(() => {
@@ -335,12 +350,18 @@ export function DealsMap({ full = false, onFull }: { full?: boolean; onFull?: ()
 
   const msg = status !== 'ready' || list.length ? null : deals.length ? 'No closed deals match these filters.' : 'No closed deals yet. Click the map to add one.'
 
+  // A button or the note came or went: names make room for it.
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => layoutRef.current())
+    return () => cancelAnimationFrame(raf)
+  }, [moved, msg, full, lmap])
+
   return (
-    <div className="mapwrap">
+    <div className="mapwrap" ref={wrap}>
       <div ref={box} className="mapbox zmap dealmap canpin" id="dealMap" />
       {lmap && <ZoomBox map={lmap} />}
       {onFull && <FullScreenButton full={full} onToggle={onFull} />}
-      <LayerToggle />
+      <LayerTile />
       {moved && (
         <button
           type="button"

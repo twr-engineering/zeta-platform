@@ -21,6 +21,7 @@ import {
   useExistingDeal,
 } from '@/lib/data-actions'
 import { createListing, getListing, patchListing, trashListing, type ListingBody, type ListingJSON } from '@/lib/data-listings'
+import { DEAL_COPY } from '@/lib/deals'
 import { manilaISO } from '@/lib/format'
 import { isoDays } from '@/lib/listings'
 import { purgeListings } from '@/lib/purge'
@@ -214,7 +215,11 @@ describe('add the sold price, reopen, and the deal rules (S11, S12, S18, S19, 03
     expect([Number(d.area), d.dom, Number(d.asking), d.note]).toEqual([280, 30, 9_200_000, 'Seller relocated'])
 
     expect(await updateDeal(ctx, dealId, { version: Number(d.version), changes: { date: '2026-09-01' } })).toEqual({ error: 'validation', message: 'That date is before the listing date of 11 Sep 2026.', field: 'date' })
-    const u = ok(await updateDeal(ctx, dealId, { version: Number(d.version), changes: { price: '8,650,000', date: '2026-10-21', area: '999', pin: '8.40000, 124.60000' } }))
+    // A change to a locked field is refused, never dropped in silence (issue #77).
+    for (const [field, value] of [['area', '999'], ['pin', '8.40000, 124.60000'], ['typeId', id['Condo unit']]] as const)
+      expect(await updateDeal(ctx, dealId, { version: Number(d.version), changes: { note: 'x', [field]: value } })).toEqual({ error: 'validation', field, message: DEAL_COPY.fromListing(l.code) })
+    expect((await dealOf(dealId)).note).toBe('Seller relocated')
+    const u = ok(await updateDeal(ctx, dealId, { version: Number(d.version), changes: { price: '8,650,000', date: '2026-10-21', area: '280', pin: '8.48930, 124.66200' } }))
     expect(u.deal).toMatchObject({ price: 8_650_000, date: '2026-10-21', area: 280, lat: 8.4893, dom: 40 })
     expect(u.listing).toMatchObject({ closedPrice: 8_650_000, closedOn: '2026-10-21', marketPeriods: [{ endedOn: '2026-10-21' }] })
     expect(u.history.map((h) => [h.kind, h.text])).toEqual([['deal', 'Closed deal edited: sold price changed from ₱8,700,000 to ₱8,650,000, date sold changed to 21 Oct 2026']])

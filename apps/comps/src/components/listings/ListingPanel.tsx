@@ -14,6 +14,7 @@ import { lFacts, lName, mediaLink, panelPrice, statusPill, type LRow } from '@/l
 import { api, useCompsDeals, useData } from '@/lib/store'
 
 import { CloseDialog, TakeOffDialog } from './ListingDialogs'
+import { PhotoGallery } from './PhotoGallery'
 import { AgreementTab, HistoryTab, OverviewTab, PriceCheckTab } from './PanelTabs'
 import { SAVE_FAILED, DELETED_ELSEWHERE, useDeleteListing, useListingAction } from './useListingActions'
 import { useListingRows } from './useListingRows'
@@ -46,15 +47,13 @@ export function ListingPanel() {
   const closeBtn = useRef<HTMLButtonElement>(null)
   const [detail, setDetail] = useState<Detail | null>(null)
   const [tab, setTab] = useState<PTab>('overview')
-  const [photo, setPhoto] = useState(0)
   const [shownId, setShownId] = useState<number | null>(null)
   const [dlg, setDlg] = useState<Dlg>(null)
 
-  // Another listing starts on Overview and photo 1; the same one keeps its tab and photo.
+  // Another listing starts on Overview; the same one keeps its tab.
   if (sel !== shownId) {
     setShownId(sel)
     setTab('overview')
-    setPhoto(0)
     setDlg(null)
   }
 
@@ -128,7 +127,11 @@ export function ListingPanel() {
         </button>
       </div>
       <div className="lpbody">
-        <Gallery r={r} photos={d?.photos ?? null} at={photo} onAt={setPhoto} />
+        {(d ? d.photos.length : l.photoCount) > 0 ? (
+          <PhotoGallery key={l.id} photos={d?.photos ?? null} />
+        ) : (
+          <div className="lpgallery"><div className="lpnophoto">No photos yet. Add them from Edit.</div></div>
+        )}
         <Media l={l} />
         <PriceBlock r={r} />
         <Attention r={r} />
@@ -218,32 +221,6 @@ function CopyLink({ code }: { code: string }) {
   )
 }
 
-function Gallery({ r, photos, at, onAt }: { r: LRow; photos: PhotoJSON[] | null; at: number; onAt: (i: number) => void }) {
-  if (photos === null && r.l.photoCount > 0) return <div className="lpgallery"><div className="skel lpmainph" /></div>
-  if (!photos?.length) return <div className="lpgallery"><div className="lpnophoto">No photos yet. Add them from Edit.</div></div>
-  const i = Math.min(at, photos.length - 1)
-  return (
-    <div className="lpgallery">
-      <div className="lpmainph">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={photos[i].urls[1200]} alt={`Photo ${i + 1} of ${photos.length}`} />
-        <span className="lpcount">
-          <Icon name="camera" />
-          {i + 1} of {photos.length}
-        </span>
-      </div>
-      <div className="lpthumbs">
-        {photos.map((p, k) => (
-          <button key={p.id} type="button" className={k === i ? 'on' : undefined} aria-label={`Photo ${k + 1}`} aria-pressed={k === i} onClick={() => onAt(k)}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={p.urls[400]} alt="" loading="lazy" />
-          </button>
-        ))}
-      </div>
-    </div>
-  )
-}
-
 function Media({ l }: { l: ListingJSON }) {
   const video = mediaLink(l.videoUrl, 'video')
   const tour = mediaLink(l.tourUrl, 'tour')
@@ -273,7 +250,8 @@ function PriceBlock({ r }: { r: LRow }) {
   const today = useData((s) => s.today)
   const l = r.l
   const p = panelPrice(l)
-  const chip = pcChip(priceCheck({ ...l, status: l.status === 'Closed' ? 'Active' : l.status }, deals, { compsCity: !!r.city?.usedForComps, today }))
+  // Sold and leased listings have no "% vs sold" chip (T-F-PC-05).
+  const chip = l.status === 'Closed' ? null : pcChip(priceCheck(l, deals, { compsCity: !!r.city?.usedForComps, today }))
   const facts = lFacts(r)
   return (
     <div className="dpprice lpprice">

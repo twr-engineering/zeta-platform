@@ -32,6 +32,7 @@ export const bedsLabel = (n: number | null) => (n === null || n === undefined ? 
 export type Field =
   | { label: string; kind: 'text'; value: string }
   | { label: 'Link'; kind: 'link'; href: string }
+  | { label: 'Listing'; kind: 'listing'; id: number; value: string }
 
 export type PanelSection = { title: 'Sale' | 'Property' | 'Source'; fields: Field[] }
 
@@ -67,17 +68,31 @@ export function askingChip(asking: number, price: number): { kind: AskingGap['ki
 }
 
 /**
- * The panel's sections (v2 06c §4), rows with no value left out. `addedBy` is the name of the
- * account that entered the deal. Deals from listings arrive with Listings (L-milestones); until
- * then every deal is hand-entered, so Source shows its link and code.
+ * Where a deal came from: null when entered by hand; `live` is false once its listing is deleted.
  */
-export function panelSections(d: DealJSON, addedBy: string | null): PanelSection[] {
+export type DealListing = { id: number; code: string | null; live: boolean; photos: number }
+export function dealListing(d: Pick<DealJSON, 'listingId' | 'code'>, listings: { id: number; code: string; photoCount: number }[]): DealListing | null {
+  if (d.listingId === null) return null
+  const l = listings.find((x) => x.id === d.listingId)
+  return { id: d.listingId, code: l?.code || d.code || null, live: !!l, photos: l?.photoCount ?? 0 }
+}
+
+/** The mini map's caption: why there are no photos (v2 06c §4, T-Q2-27). */
+export const noPhotoCaption = (l: DealListing | null) =>
+  !l ? 'No photos · not a Zeta listing' : l.live ? 'No photos on the listing' : 'No photos · the listing was deleted'
+
+/**
+ * The panel's sections (v2 06c §4), rows with no value left out. `addedBy` is the name of the
+ * account that entered the deal. A deal from a listing links to it inside the app and never
+ * shows the website address, which stops working once the listing is sold (CD-031).
+ */
+export function panelSections(d: DealJSON, addedBy: string | null, from: DealListing | null = null): PanelSection[] {
   const t = (lbl: string, v: string | null | undefined): Field[] => (v ? [{ label: lbl, kind: 'text', value: v }] : [])
   const feats = [d.corner ? 'Corner lot' : '', d.view === 'Ridge view' ? 'Ridge view' : '', d.terrain ? (d.terrain === 'Irregular' ? 'Irregular shape' : d.terrain) : '']
     .filter(Boolean)
     .join(', ')
   const f = d.type.form
-  const href = listingHref(d)
+  const href = from ? '' : listingHref(d)
   const sections: PanelSection[] = [
     {
       title: 'Sale',
@@ -112,7 +127,8 @@ export function panelSections(d: DealJSON, addedBy: string | null): PanelSection
       title: 'Source',
       fields: [
         ...(href ? [{ label: 'Link' as const, kind: 'link' as const, href }] : []),
-        ...t('Listing code', d.code && d.link && zetaCode(d.link) !== d.code.toUpperCase() ? d.code : null),
+        ...(from?.live ? [{ label: 'Listing' as const, kind: 'listing' as const, id: from.id, value: from.code ?? 'Open the listing' }] : t('Listing', from?.code)),
+        ...t('Listing code', !from && d.code && d.link && zetaCode(d.link) !== d.code.toUpperCase() ? d.code : null),
         ...t('Added by', addedBy),
       ],
     },

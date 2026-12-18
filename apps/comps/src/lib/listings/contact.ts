@@ -58,6 +58,21 @@ export function phoneSpaced(p: Phone): string {
   return (d.match(/.{1,3}/g) ?? []).join(' ')
 }
 
+/**
+ * The number box after a keystroke or a paste: the number spaced as it is saved, and the cursor
+ * after the same digits from the end. A "+" whose code is not complete yet stays as typed.
+ */
+export function phoneTyped(raw: string, caret: number, current: Country): Phone & { text: string; caret: number } {
+  const p = phoneInput(raw, current)
+  const t = raw.trim()
+  if (t.startsWith('+') && !COUNTRIES.some((x) => t.replace(/\D/g, '').startsWith(x.dial))) return { ...p, country: current, text: raw, caret }
+  const text = phoneSpaced(p)
+  const after = raw.slice(caret).replace(/\D/g, '').length
+  let at = text.length
+  for (let left = after; at > 0 && left > 0; at--) if (/\d/.test(text[at - 1])) left--
+  return { ...p, text, caret: at }
+}
+
 /** Saved with its code: "+63 917 851 2752". */
 export const phoneSaved = (p: Phone) => (p.digits ? `+${dialOf(p.country)} ${phoneSpaced(p)}` : '')
 
@@ -162,10 +177,16 @@ export function socShown(s: Social): string {
 /** Only http(s) addresses with no spaces become links. */
 export const safeHref = (u: string | null | undefined): string => (u && /^https?:\/\/\S+$/i.test(u.trim()) ? u.trim() : '')
 
-/** Video and 360 tour links: https:// added when missing; then it must look like https://{name}.{rest}. */
+/**
+ * Video and 360 tour links: https:// added when missing; then it must look like
+ * https://{name}.{rest}. Any other kind of link (javascript:, mailto:, data:, ftp:) is refused;
+ * "example.com:8080" is a site with a port, not a kind of link.
+ */
 export function fixUrl(t: string): string | null {
   const s = t.trim()
   if (!s) return null
+  const scheme = /^([a-z][a-z0-9+.-]*):(.*)$/i.exec(s)
+  if (scheme && !/^https?:\/\//i.test(s) && !(scheme[1].includes('.') && /^\d{1,5}([/?#]|$)/.test(scheme[2]))) return null
   const u = /^https?:\/\//i.test(s) ? s : `https://${s}`
   return /^https?:\/\/[^\s/.]+\.[^\s]+$/i.test(u) ? u : null
 }

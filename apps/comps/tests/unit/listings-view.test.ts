@@ -42,7 +42,7 @@ const CITY: CityJSON = {
 }
 const place = (id: number, name: string, kind: 'Subdivision' | 'Zone' = 'Subdivision'): LocationJSON => ({
   id, name, kind, cityId: 1, barangayId: kind === 'Zone' ? null : 7, lat: 8.45, lng: 124.6, hidden: false, sortOrder: id, version: 1,
-  phases: [{ id: 50, name: 'Phase 2', removed: false }], dealCount: 0, listingCount: 0,
+  phases: [{ id: 50, name: 'Phase 2', removed: false }], dealCount: 0, listingCount: 0, binCount: 0,
 })
 const LOCS = [place(10, 'Xavier Estates'), place(11, 'Pueblo de Oro'), place(12, 'Uptown road', 'Zone')]
 

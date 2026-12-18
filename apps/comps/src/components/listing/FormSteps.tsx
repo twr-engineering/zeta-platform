@@ -3,10 +3,10 @@
 import { useMemo, useRef, useState, type Dispatch, type KeyboardEvent, type ReactNode, type SetStateAction } from 'react'
 
 import { DateField } from '@/components/DateField'
-import { Icon } from '@/components/Icon'
+import { Icon, type IconName } from '@/components/Icon'
 import { PesoInput } from '@/components/PesoInput'
 import { PlacePicker } from '@/components/PlacePicker'
-import { PinMap, type LatLng } from '@/components/map/PinMap'
+import { PinMap, type LatLng, type PinViewStore } from '@/components/map/PinMap'
 import { PlaceDialog, type PlaceDraft } from '@/components/settings/PlaceDialog'
 import { placeBody } from '@/components/settings/placeDraft'
 import { SegButtons } from '@/components/SegButtons'
@@ -18,7 +18,6 @@ import { COND_OPTS, FURN_OPTS, propertyKey, type TypeInfo } from '@/lib/deals'
 import { fmtDate, pinText } from '@/lib/format'
 import {
   COUNTRIES,
-  PLATFORMS,
   commHint,
   listingDuplicates,
   priceGuide,
@@ -52,6 +51,8 @@ import type { FilesState } from '@/lib/listings/formFiles'
 
 import { DocsField, PhotosField } from './FormFiles'
 import type { FormErr } from './ListingForm'
+import { PhoneInput } from './PhoneInput'
+import { SocialField } from './SocialField'
 
 type Props = {
   step: Step
@@ -64,7 +65,8 @@ type Props = {
   info: TypeInfo
   place: LocationJSON | null
   published: boolean
-  visited: boolean
+  /** Left before without finishing, or an edit: the step may show what publishing needs (06b §10.1). */
+  left: boolean
   needs: Need[]
   goStep: (n: Step, focusQ?: boolean) => void
   focusField: (field: string | null, st: Step) => void
@@ -72,6 +74,8 @@ type Props = {
   cities: CityJSON[]
   files: FilesState
   setFiles: Dispatch<SetStateAction<FilesState>>
+  /** Where the pick map was moved to, kept between steps (CR-01). */
+  mapView: PinViewStore
 }
 
 const CDO = 'Cagayan de Oro City'
@@ -104,7 +108,7 @@ function Head({ n, q, line, p, extra }: { n: Step; q: string; line: string; p: P
         {extra}
       </h2>
       <p className="muted">{line}</p>
-      {n !== 7 && p.visited && own.length > 0 && <NeedNote needs={own} p={p} />}
+      {n !== 7 && p.left && own.length > 0 && <NeedNote needs={own} p={p} />}
     </div>
   )
 }
@@ -322,7 +326,7 @@ function Step2(p: Props) {
   if (!place)
     brgy = (
       <select id="lfBrgy" disabled>
-        <option>Choose the subdivision or area first</option>
+        <option value="">Choose the subdivision or area first</option>
       </select>
     )
   else if (place.kind === 'Subdivision' && place.barangayId)
@@ -453,7 +457,9 @@ function Step2(p: Props) {
           places={mapPlaces}
           dots={dots}
           chosenId={f.placeId}
-          label="Click to place the pin"
+          fitLabel="Show the whole city"
+          area={cities.find((c) => c.id === mapCityId)?.name}
+          view={p.mapView}
           onPick={(pt) => runSuggest(pt, pinText(pt.lat, pt.lng))}
         />
       </div>
@@ -693,7 +699,10 @@ function Step4(p: Props) {
   return (
     <>
       <Head n={4} q="Add photos and describe it" line="Buyers look at the photos first. Add at least 5 if you can." p={p} />
-      <PhotosField files={p.files} setFiles={p.setFiles} />
+      <div className="lffield">
+        <Lab id="lfPhotosL">Photos</Lab>
+        <PhotosField files={p.files} setFiles={p.setFiles} />
+      </div>
       <div className="lffield">
         <Lab htmlFor="lfTitle">Title</Lab>
         <input id="lfTitle" maxLength={80} placeholder="Such as ridge-view lot in Xavier Estates Phase 1A" value={f.title} onChange={(e) => set({ title: e.target.value })} onKeyDown={onEnterNext(p)} {...errAttrs('title', p)} />
@@ -746,7 +755,7 @@ function Step5(p: Props) {
     <>
       <Head n={5} q={rent ? 'Set the rent' : 'Set the price'} line={rent ? 'Type the monthly rent.' : 'Type the asking price. Closed deals nearby show here when there are enough to compare.'} p={p} />
       <div className="lffield">
-        <Lab htmlFor="lfPrice" tip="asking">
+        <Lab htmlFor="lfPrice" tip="lasking">
           {rent ? 'Monthly rent (₱)' : 'Asking price (₱)'}
         </Lab>
         <PesoInput id="lfPrice" className="lfbigpeso" placeholder={rent ? 'Such as 35,000' : 'Such as 21,500,000'} value={f.price} onChange={(v) => set({ price: v })} onKeyDown={onEnterNext(p)} {...errAttrs('price', p)} />
@@ -808,7 +817,7 @@ function Step6(p: Props) {
         line="Only the Zeta team sees this step. It never shows on the website or in posts. Skip what you do not have yet."
         p={p}
       />
-      <h3 className="lfh3">
+      <h3 className="lfsub first">
         Listing agreement <InfoButton tip="agreement" />
       </h3>
       <div className="lffield">
@@ -856,22 +865,32 @@ function Step6(p: Props) {
           />
         </div>
       )}
-      <div className="lffield">
-        <Lab htmlFor="lfComm" tip={rent ? 'commission' : undefined}>
-          {rent ? 'Commission, fixed amount (₱)' : ctype === 'Rate' ? 'Commission rate (%)' : 'Fixed commission (₱)'}
-        </Lab>
-        <span className={'lfaffix' + (ctype === 'Rate' ? ' pct' : ' peso')}>
-          {ctype === 'Rate' ? (
-            <input id="lfComm" inputMode="decimal" placeholder="Such as 3" value={f.commissionValue} onChange={(e) => set({ commissionValue: e.target.value })} onKeyDown={onEnterNext(p)} {...errAttrs('commissionValue', p)} />
-          ) : (
-            <PesoInput id="lfComm" placeholder={rent ? 'Such as one month, 35,000' : 'Such as 300,000'} value={f.commissionValue} onChange={(v) => set({ commissionValue: v })} onKeyDown={onEnterNext(p)} {...errAttrs('commissionValue', p)} />
-          )}
-        </span>
-        {hint && <span className="lfhint">{hint}</span>}
-        <Err field="commissionValue" p={p} />
-      </div>
-      <h3 className="lfh3">{rent ? 'Owner' : 'Seller'}</h3>
       <div className="lfgrid">
+        <div className="lffield">
+          <Lab htmlFor="lfComm" tip={rent ? 'commission' : undefined}>
+            {rent ? 'Commission, fixed amount (₱)' : ctype === 'Rate' ? 'Commission rate (%)' : 'Fixed commission (₱)'}
+          </Lab>
+          <span className={'lfaffix' + (ctype === 'Rate' ? ' pct' : ' peso')}>
+            {ctype === 'Rate' ? (
+              <>
+                {/* Sits right after the typed number; hidden while the box is empty (05 §6.2). */}
+                {f.commissionValue && (
+                  <span className="pct" aria-hidden="true">
+                    <i>{f.commissionValue}</i>%
+                  </span>
+                )}
+                <input id="lfComm" inputMode="decimal" placeholder="Such as 3" value={f.commissionValue} onChange={(e) => set({ commissionValue: e.target.value })} onKeyDown={onEnterNext(p)} {...errAttrs('commissionValue', p)} />
+              </>
+            ) : (
+              <PesoInput id="lfComm" placeholder={rent ? 'Such as one month, 35,000' : 'Such as 300,000'} value={f.commissionValue} onChange={(v) => set({ commissionValue: v })} onKeyDown={onEnterNext(p)} {...errAttrs('commissionValue', p)} />
+            )}
+          </span>
+          {hint && <span className="lfhint">{hint}</span>}
+          <Err field="commissionValue" p={p} />
+        </div>
+      </div>
+      <h3 className="lfsub">{rent ? 'Owner' : 'Seller'}</h3>
+      <div className="lfgrid seller">
         <div className="lffield">
           <Lab htmlFor="lfSeller">{rent ? 'Owner’s name' : 'Seller’s name'}</Lab>
           <input id="lfSeller" maxLength={80} placeholder="Such as Maria Santos" value={f.sellerName} onChange={(e) => set({ sellerName: e.target.value })} onKeyDown={onEnterNext(p)} />
@@ -886,7 +905,7 @@ function Step6(p: Props) {
                 </option>
               ))}
             </select>
-            <input id="lfPhone" inputMode="tel" placeholder="917 123 4567" value={f.phone} onChange={(e) => set({ phone: e.target.value })} onKeyDown={onEnterNext(p)} {...errAttrs('phone', p)} />
+            <PhoneInput id="lfPhone" placeholder="917 123 4567" country={f.phoneCountry} value={f.phone} onChange={(phoneCountry, phone) => set({ phoneCountry, phone })} onKeyDown={onEnterNext(p)} {...errAttrs('phone', p)} />
           </span>
           <Err field="phone" p={p} />
         </div>
@@ -897,25 +916,21 @@ function Step6(p: Props) {
         </div>
         <div className="lffield">
           <Lab htmlFor="lfSocial">Social media, optional</Lab>
-          <span className="socf">
-            <select aria-label="Platform" value={f.socialPlatform} onChange={(e) => set({ socialPlatform: e.target.value as Platform })}>
-              {PLATFORMS.map((x) => (
-                <option key={x} value={x}>
-                  {x === 'Other' ? 'Other link' : x}
-                </option>
-              ))}
-            </select>
-            <input
-              id="lfSocial"
-              maxLength={200}
-              placeholder={f.socialPlatform === 'Other' ? 'Full link, https://…' : 'Username or link'}
-              value={f.social}
-              onChange={(e) => set({ social: e.target.value })}
-              onBlur={tidySocial}
-              onKeyDown={onEnterNext(p)}
-              {...errAttrs('social', p)}
-            />
-          </span>
+          <SocialField
+            platform={f.socialPlatform}
+            onPlatform={(socialPlatform) => set({ socialPlatform })}
+            input={{
+              id: 'lfSocial',
+              maxLength: 200,
+              autoComplete: 'off',
+              placeholder: f.socialPlatform === 'Other' ? 'Full link, https://…' : 'Username or link',
+              value: f.social,
+              onChange: (e) => set({ social: e.target.value }),
+              onBlur: tidySocial,
+              onKeyDown: onEnterNext(p),
+              ...errAttrs('social', p),
+            }}
+          />
           <Err field="social" p={p} />
         </div>
       </div>
@@ -925,7 +940,7 @@ function Step6(p: Props) {
         </Lab>
         <textarea id="lfNotes" rows={3} maxLength={300} placeholder="Anything the team should know, such as best time to call or keys with the guard" value={f.teamNotes} onChange={(e) => set({ teamNotes: e.target.value })} />
       </div>
-      <h3 className="lfh3">Documents</h3>
+      <h3 className="lfsub">Documents</h3>
       <DocsField files={p.files} setFiles={p.setFiles} />
     </>
   )
@@ -941,12 +956,12 @@ function Step7(p: Props) {
   const missing = p.needs
   const draftish = !p.published
   const dups = dupsOf(f, p.saved?.id ?? null, listings)
-  const reminders: { text: string; field: string; step: Step }[] = []
+  const reminders: { text: string; icon: IconName; field: string; step: Step }[] = []
   const okPhotos = p.files.photos.filter((x) => x.state === 'ok')
-  if (!okPhotos.length) reminders.push({ text: 'No photos yet', field: 'photos', step: 4 })
-  if (!p.files.docs.some((d) => d.slot === 'agreement' && d.state === 'ok')) reminders.push({ text: 'No listing agreement attached yet', field: 'agreement', step: 6 })
-  if (f.agreementType === 'Exclusive' && !f.agreementEndsOn) reminders.push({ text: 'Exclusive agreement has no end date', field: 'agreementEndsOn', step: 6 })
-  for (const d of dups) reminders.push({ text: `Same property as ${d.code} (${dupWords(d.status)}${d.sellerName ? `, seller ${d.sellerName}` : ''})`, field: 'details', step: 2 })
+  if (!okPhotos.length) reminders.push({ text: 'No photos yet', icon: 'camera', field: 'photos', step: 4 })
+  if (!p.files.docs.some((d) => d.slot === 'agreement' && d.state === 'ok')) reminders.push({ text: 'No listing agreement attached yet', icon: 'document', field: 'agreement', step: 6 })
+  if (f.agreementType === 'Exclusive' && !f.agreementEndsOn) reminders.push({ text: 'Exclusive agreement has no end date', icon: 'calendar', field: 'agreementEndsOn', step: 6 })
+  for (const d of dups) reminders.push({ text: `Same property as ${d.code} (${dupWords(d.status)}${d.sellerName ? `, seller ${d.sellerName}` : ''})`, icon: 'copy', field: 'details', step: 2 })
 
   const price = Number(f.price.replace(/[,\s]/g, '')) || null
   const rooms = roomFacts({ beds: f.beds, baths: f.baths, parking: f.parking })
@@ -977,6 +992,7 @@ function Step7(p: Props) {
                   <span>Add photos</span>
                 </div>
               )}
+              {reminders.length > 0 && <span className="sash bad">Needs attention</span>}
               {p.saved?.code && <span className="lcode">{p.saved.code}</span>}
             </div>
             <div className="lcbody">
@@ -1033,7 +1049,7 @@ function Step7(p: Props) {
               <div className="lpattn" role="note" aria-label="Needs attention">
                 {reminders.map((r) => (
                   <button key={r.text} type="button" className="item fix" onClick={() => p.focusField(r.field, r.step)}>
-                    <Icon name="info" />
+                    <Icon name={r.icon} />
                     <span className="t">{r.text}</span>
                     <span className="fixlink">Fix</span>
                   </button>
