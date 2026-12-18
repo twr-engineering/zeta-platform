@@ -5,6 +5,7 @@
  */
 import type { TypeJSON } from './data'
 import { peso } from './format'
+import { isISODate } from './calendar'
 import { zetaCode } from './listing'
 import { median, MIN_DEALS } from './stats'
 import { parsePin, pinOk, type Category, type Form, type Kind } from './settings'
@@ -152,6 +153,7 @@ export const DEAL_COPY = {
   duplicate: (details: string) =>
     `This looks like a deal already saved: same location, ${details} and sold price. Check the deal list before adding it again.`,
   dateMissing: 'Enter the date sold.',
+  dateReal: 'That date sold is not a real date. Check the year, month and day.',
   dateFuture: 'The date sold is in the future.',
   dateOld: 'Check the date sold. Deals from before 2000 are too old to use as comps.',
   ppOff: (pp: number) => `That works out to ${peso(pp)} per sqm, which looks wrong. Check the area and the sold price.`,
@@ -226,6 +228,7 @@ export function checkDeal(input: DealInput, ctx: CheckCtx): DealError | null {
   }
   const date = text(input.date).trim()
   if (!date) return fail('date', DEAL_COPY.dateMissing)
+  if (!isISODate(date)) return fail('date', DEAL_COPY.dateReal)
   if (date > ctx.today) return fail('date', DEAL_COPY.dateFuture)
   if (date < '2000-01-01') return fail('date', DEAL_COPY.dateOld)
   const pp = price / area

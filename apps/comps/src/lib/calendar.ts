@@ -8,7 +8,8 @@ export const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Fr
 const ms = (iso: string) => Date.parse(`${iso}T00:00:00Z`)
 const iso = (t: number) => new Date(t).toISOString().slice(0, 10)
 
-export const isISODate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && iso(ms(s)) === s
+/** A real day: "2026-13-45" has no time at all, and "2026-02-31" rolls over to another day. */
+export const isISODate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(ms(s)) && iso(ms(s)) === s
 export const addDays = (d: string, n: number) => iso(ms(d) + n * 86_400_000)
 export const weekday = (d: string) => new Date(ms(d)).getUTCDay()
 

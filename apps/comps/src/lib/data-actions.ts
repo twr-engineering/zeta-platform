@@ -34,6 +34,7 @@ import {
   type HistoryJSON,
   type ListingJSON,
 } from './data-listings'
+import { isISODate } from './calendar'
 import { DEAL_COPY, DEAL_INPUT_KEYS, buildRecord, inputShapeOk, type DealInput } from './deals'
 import { fmtDate, manilaISO, peso, pinText } from './format'
 import { parsePin } from './settings'
@@ -42,7 +43,7 @@ import { OFF_REASONS, checkClose, checkOff, isoDays, type DialogCheck, type OffR
 type Body = Partial<Record<string, unknown>>
 const bad: Fail = { error: 'bad_request' }
 const isVersion = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v > 0
-const isDay = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
+const isDay = (v: unknown) => typeof v === 'string' && isISODate(v)
 const textOrNull = (v: unknown, max: number) => v === undefined || v === null || (typeof v === 'string' && v.length <= max)
 const PAYMENT = ['Cash', 'Bank loan', 'Pag-IBIG', 'In-house or developer financing', 'Other']
 const PROOF = ['Deed of sale', 'Broker confirmation', 'Other']

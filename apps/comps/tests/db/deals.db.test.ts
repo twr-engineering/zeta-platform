@@ -94,6 +94,8 @@ describe('POST /api/deals', () => {
     ['11', { price: '' }, 'price', DEAL_COPY.priceMissing],
     ['12 (ADD-004)', { details: 'b22-l27', price: '21500000', area: '580' }, 'details', 'This looks like a deal already saved: same location, b22-l27 and sold price. Check the deal list before adding it again.'],
     ['13', { date: '' }, 'date', DEAL_COPY.dateMissing],
+    ['13 (not a real date, issue #92)', { date: '2026-13-45' }, 'date', DEAL_COPY.dateReal],
+    ['13 (a day that rolls over)', { date: '2026-02-31' }, 'date', DEAL_COPY.dateReal],
     ['14', { date: '2999-01-01' }, 'date', DEAL_COPY.dateFuture],
     ['15', { date: '1999-12-31' }, 'date', DEAL_COPY.dateOld],
     ['16', { price: '20000' }, 'price', 'That works out to ₱40 per sqm, which looks wrong. Check the area and the sold price.'],

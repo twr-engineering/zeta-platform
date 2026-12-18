@@ -8,6 +8,7 @@ import type { CompsListing, CompsLocation, CompsPropertyType } from '@zeta/cms-c
 
 import { applyDocuments, applyPhotos, documentsOf, documentsShapeOk, fileHistory, photosOf, photosShapeOk, type DocumentsInput, type PhotosInput } from './data-files'
 import { as, inTx, isFail, loadBootstrap, lockVersion, relId, txSql, type BootstrapJSON, type Ctx, type Fail, type Req } from './data'
+import { isISODate } from './calendar'
 import { COND_OPTS, FURN_OPTS, buildRecord, hasFurnish, hasParking, hasRooms, propertyKey, type TypeInfo } from './deals'
 import { fmtDate, manilaISO, peso } from './format'
 import {
@@ -217,12 +218,11 @@ export const LISTING_POST_KEYS = [...LISTING_INPUT_KEYS, ...FILE_INPUT_KEYS, 'pu
 export const LISTING_PATCH_KEYS = ['version', 'changes', 'overwrite', 'confirmDuplicate'] as const
 export const ACTION_KEYS = ['version', 'confirmDuplicate'] as const
 
-const ISO = /^\d{4}-\d{2}-\d{2}$/
 const isId = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v > 0
 const isNumberish = (v: unknown) => v === null || (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.length <= 40)
 const isText = (max: number) => (v: unknown) => v === null || (typeof v === 'string' && v.length <= max)
 const isOneOf = (xs: readonly string[]) => (v: unknown) => v === null || (typeof v === 'string' && xs.includes(v))
-const isDay = (v: unknown) => v === null || (typeof v === 'string' && ISO.test(v))
+const isDay = (v: unknown) => v === null || (typeof v === 'string' && isISODate(v))
 
 const SHAPE: Record<ListingKey, (v: unknown) => boolean> = {
   mode: (v) => v === 'Sale' || v === 'Rent',
