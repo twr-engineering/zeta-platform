@@ -142,6 +142,7 @@ export const DEAL_COPY = {
   noLocation: 'Choose the subdivision or area.',
   detailsCondo: 'Enter the property details, such as the tower and unit number.',
   detailsOther: 'Enter the property details, such as the block and lot. It is how you trace the deal back to ERP213 and spot a deal entered twice.',
+  detailsLong: 'Keep the property details to 120 characters.',
   areaMissing: (lot: boolean) => `Enter the ${lot ? 'lot' : 'floor'} area in sqm.`,
   areaRange: (lot: boolean) => `Check the ${lot ? 'lot' : 'floor'} area. It should be between 10 and 1,000,000 sqm.`,
   lotAreaMissing: 'Enter the lot area in sqm, from the title.',
@@ -198,6 +199,8 @@ export function checkDeal(input: DealInput, ctx: CheckCtx): DealError | null {
   if (kind === null) return fail('locationId', DEAL_COPY.noLocation)
   const details = text(input.details).trim()
   if (!details && kind === 'Subdivision') return fail('details', type.form === 'condo' ? DEAL_COPY.detailsCondo : DEAL_COPY.detailsOther)
+  // The form stops at 40; a deal from a listing can carry up to 120 (v2 02 §7).
+  if (details.length > 120) return fail('details', DEAL_COPY.detailsLong)
   const area = float(input.area)
   if (!(area > 0)) return fail('area', DEAL_COPY.areaMissing(lot))
   if (area < 10 || area > 1_000_000) return fail('area', DEAL_COPY.areaRange(lot))

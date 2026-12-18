@@ -69,6 +69,7 @@ export function checkListing(x: ListingInput): ListingCheck | null {
   if (hard && x.kind === 'Zone' && !x.barangayId) return fail('barangayId', 'Choose the barangay. An area outside subdivisions can run through more than one.')
   if (hard && x.kind === 'Subdivision' && blank(x.details))
     return fail('details', x.form === 'condo' ? 'Enter the property details, such as the tower and unit number.' : 'Enter the property details, such as the block and lot.')
+  if ((x.details ?? '').trim().length > 120) return fail('details', 'Keep the property details to 120 characters.')
   // 7 to 12: sizes
   const area = num(x.area)
   if (Number.isNaN(area)) {

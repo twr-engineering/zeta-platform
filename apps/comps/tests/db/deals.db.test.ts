@@ -84,6 +84,7 @@ describe('POST /api/deals', () => {
     ['3', { locationId: null }, 'locationId', DEAL_COPY.noLocation],
     ['3 (unknown id)', { locationId: 999999 }, 'locationId', DEAL_COPY.noLocation],
     ['4', { details: '' }, 'details', DEAL_COPY.detailsOther],
+    ['4 (too long, issue #91)', { details: 'x'.repeat(121) }, 'details', DEAL_COPY.detailsLong],
     ['5', { area: '' }, 'area', 'Enter the lot area in sqm.'],
     ['6 (ADD-002)', { area: '5' }, 'area', 'Check the lot area. It should be between 10 and 1,000,000 sqm.'],
     ['7', { typeId: 0, area: '200' }, 'lotArea', DEAL_COPY.lotAreaMissing],
