@@ -15,6 +15,13 @@ describe('peso boxes', () => {
     expect(pesoReformat('12,500,000', 2)).toEqual({ value: '12,500,000', caret: 2 })
     expect(pesoReformat('1,5000,000', 6)).toEqual({ value: '15,000,000', caret: 6 })
     expect(pesoReformat('1150000', 7)).toEqual({ value: '1,150,000', caret: 9 })
+    // A typed dot starts the centavos, which are dropped (issue #93).
+    let typed = { value: '', caret: 0 }
+    for (const ch of '3400000.75') typed = pesoReformat(typed.value.slice(0, typed.caret) + ch + typed.value.slice(typed.caret), typed.caret + 1)
+    expect(typed).toEqual({ value: '3,400,000.', caret: 10 })
+    expect(pesoText(typed.value)).toBe('3,400,000')
+    expect(pesoReformat('3,400,000', 9)).toEqual({ value: '3,400,000', caret: 9 })
+    expect(pesoReformat('.', 1)).toEqual({ value: '', caret: 0 })
     expect(pesoReformat('01,000', 1)).toEqual({ value: '1,000', caret: 0 })
   })
   it('a pasted amount drops its centavos', () => {
