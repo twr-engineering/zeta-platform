@@ -22,6 +22,7 @@ type Props = {
   /** "+ Add": opens the place dialog, with the typed name when there is one. */
   onAdd: (typed: string) => void
   invalid?: boolean
+  disabled?: boolean
   errorId?: string
   /** The id of the field's label text. */
   labelledBy?: string
@@ -33,7 +34,7 @@ type Props = {
  * under its name; "+ Add “{typed}” as a new place" or "+ Add a new subdivision or area" at the
  * bottom. ARIA 1.2 combobox: arrows move, Enter picks, Escape closes and puts the name back.
  */
-export const PlacePicker = forwardRef<{ focus: () => void }, Props>(function PlacePicker({ id, groups, cities, value, legacy, onPick, onAdd, invalid, errorId, labelledBy }, ref) {
+export const PlacePicker = forwardRef<{ focus: () => void }, Props>(function PlacePicker({ id, groups, cities, value, legacy, onPick, onAdd, invalid, disabled, errorId, labelledBy }, ref) {
   const input = useRef<HTMLInputElement>(null)
   useImperativeHandle(ref, () => ({ focus: () => input.current?.focus() }))
   const uid = useId()
@@ -108,6 +109,7 @@ export const PlacePicker = forwardRef<{ focus: () => void }, Props>(function Pla
         <input
           ref={input}
           id={id}
+          disabled={disabled}
           type="text"
           role="combobox"
           autoComplete="off"

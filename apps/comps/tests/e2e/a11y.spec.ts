@@ -105,7 +105,7 @@ test('axe: every screen and open dialog, in this theme (E13, A11Y-001, A11Y-006)
   await page.keyboard.press('Escape')
 
   const deal = (await (await page.request.get('/api/deals')).json()).deals[0]
-  await ready(page, `/deals/${deal.id}/edit`, '#aDelete')
+  await ready(page, `/deals/${deal.id}/edit`, '#aSave')
   await axe(page, 'Edit a deal')
 
   await ready(page, '/settings', 'tbody tr')
@@ -174,7 +174,7 @@ test('the header follows §11.2 at each width (RSP-002)', async ({ page }) => {
 
 test('exactly one h1 on every route (A11Y-003)', async ({ page }) => {
   const deal = (await (await page.request.get('/api/deals')).json()).deals[0]
-  for (const [url, sel] of [...SCREENS.map(([, u, s]) => [u, s] as const), [`/deals/${deal.id}/edit`, '#aDelete'] as const]) {
+  for (const [url, sel] of [...SCREENS.map(([, u, s]) => [u, s] as const), [`/deals/${deal.id}/edit`, '#aSave'] as const]) {
     await ready(page, url, sel)
     await expect(page.locator('h1'), url).toHaveCount(1)
   }

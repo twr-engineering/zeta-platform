@@ -472,6 +472,9 @@ details.more summary::-webkit-details-marker { display: none; }
 details.more summary::before { content: ""; width: 8px; height: 8px; border-right: 2px solid var(--ink); border-bottom: 2px solid var(--ink); transform: rotate(-45deg); margin-right: 4px; transition: transform .15s; align-self: center; }
 details.more[open] summary::before { transform: rotate(45deg); }
 details.more summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; border-radius: 6px; }
+/* A deal from a Zeta listing: its place, type, area and pin are changed from the listing (v2 06c §5.3). */
+.addwrap input:disabled, .addwrap select:disabled { background-color: var(--surface-2); color: var(--muted); cursor: default; }
+.pinwrap.locked { opacity: 0.7; pointer-events: none; }
 .savebar { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 4; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; background: var(--surface); border: 1px solid var(--line-soft); border-radius: 16px; padding: 12px 16px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.12); }
 .savepreview { display: flex; flex-direction: column; min-width: 0; }
 .savepreview .pp { font-size: 20px; font-weight: 600; line-height: 1.2; }

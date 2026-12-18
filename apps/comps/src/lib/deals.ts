@@ -163,6 +163,8 @@ export const DEAL_COPY = {
   saved: (loc: string, pp: number) => `Deal saved: ${loc}, ${peso(pp)} per sqm`,
   updated: (loc: string, pp: number) => `Deal updated: ${loc}, ${peso(pp)} per sqm`,
   missing: 'That deal is no longer saved.',
+  fromListing: (code: string | null) =>
+    `This deal came from ${code ? `listing ${code}` : 'a Zeta listing'}. To change its place, property type, area or pin, edit the listing. The sold price and date sold can be changed here.`,
 } as const
 
 /** Keys of the identity of a place or type for comparisons: `id:5`, or `name:Old Road` for a name not in Settings. */

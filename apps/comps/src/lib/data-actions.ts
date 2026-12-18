@@ -34,8 +34,9 @@ import {
   type HistoryJSON,
   type ListingJSON,
 } from './data-listings'
-import { DEAL_INPUT_KEYS, buildRecord, inputShapeOk, type DealInput } from './deals'
-import { fmtDate, manilaISO, peso } from './format'
+import { DEAL_COPY, DEAL_INPUT_KEYS, buildRecord, inputShapeOk, type DealInput } from './deals'
+import { fmtDate, manilaISO, peso, pinText } from './format'
+import { parsePin } from './settings'
 import { OFF_REASONS, checkClose, checkOff, isoDays, type DialogCheck, type OffReason } from './listings'
 
 type Body = Partial<Record<string, unknown>>
@@ -401,6 +402,16 @@ export async function addSoldListings(ctx: Ctx, cityId: number, body: Body): Pro
 
 const PIN_KEYS = ['locationId', 'legacyLocationName', 'typeId', 'legacyTypeName', 'area', 'pin'] as const
 
+/** Is a sent value the one already saved? Numbers by value; a pin to the five decimals the form shows. */
+function sameValue(k: (typeof PIN_KEYS)[number], sent: unknown, saved: unknown): boolean {
+  if (k === 'pin') {
+    const [a, b] = [parsePin(sent as string | null | undefined), parsePin(saved as string | null | undefined)]
+    return !!a && !!b && pinText(a.lat, a.lng) === pinText(b.lat, b.lng)
+  }
+  if (k === 'area') return Number(sent) === Number(saved)
+  return String(sent ?? '') === String(saved ?? '')
+}
+
 /** The listing a deal came from, deleted ones too; null when none (or purged). */
 async function listingOf(ctx: Ctx, req: Req, d: CompsDeal): Promise<ListingJSON | null> {
   const lid = relId(d.listing)
@@ -410,7 +421,7 @@ async function listingOf(ctx: Ctx, req: Req, d: CompsDeal): Promise<ListingJSON 
 
 /**
  * PATCH /api/deals/{id}: `{ version, changes, overwrite? }`. A deal whose listing is a Closed
- * sale keeps the listing's place, type, area and pin (those changes are ignored, decision 3); its
+ * sale keeps the listing's place, type, area and pin (a change to one is refused, issue #77); its
  * date sold may not be before the date listed; a changed price or date moves the listing's sold
  * price, date and last period in the same transaction, recomputes the days to sell and writes
  * H25 (S18).
@@ -430,9 +441,11 @@ export async function updateDeal(ctx: Ctx, id: number, body: Body): Promise<{ de
     const l = lid === null ? null : await oneListing(ctx, req, lid, true)
     const linked = !!l && l.status === 'Closed' && l.mode === 'Sale'
     const own = dealToInput(current)
-    const kept: Record<string, unknown> = { ...changes }
-    if (linked) for (const k of PIN_KEYS) delete kept[k]
-    const input: DealInput = { ...own, ...(kept as DealInput) }
+    if (linked) {
+      const locked = PIN_KEYS.find((k) => k in changes && !sameValue(k, changes[k], own[k]))
+      if (locked) return { error: 'validation', message: DEAL_COPY.fromListing(l!.code || null), field: locked }
+    }
+    const input: DealInput = { ...own, ...(changes as DealInput) }
     if (linked && typeof input.date === 'string' && input.date < l!.dateListed!) return { error: 'validation', message: `That date is before the listing date of ${fmtDate(l!.dateListed!)}.`, field: 'date' }
     const p = await prepareDeal(ctx, req, input, current)
     if ('fail' in p) return p.fail!

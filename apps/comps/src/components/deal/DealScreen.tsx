@@ -48,8 +48,6 @@ import { metres } from '@/lib/stats'
 import { compsDeals, compsPlaceIds, placeGroups } from '@/lib/pool'
 import { api, draftHasText, emptyDraft, useData, type DealDraft } from '@/lib/store'
 
-import { useDeleteDeal } from './useDeleteDeal'
-
 /**
  * Add and edit a deal (app PRD §7.4). One screen for both routes: `/deals/new` keeps its
  * draft in the store across tabs (§5.1); `/deals/{id}/edit` works on a local copy and guards
@@ -127,7 +125,6 @@ export function DealScreen({ editId }: { editId?: number }) {
   const router = useRouter()
   const toast = useToast()
   const ask = useConfirm()
-  const deleteDeal = useDeleteDeal()
   const status = useData((x) => x.status)
   const locations = useData((x) => x.locations)
   const types = useData((x) => x.types)
@@ -137,7 +134,11 @@ export function DealScreen({ editId }: { editId?: number }) {
   const lastView = useData((x) => x.lastView)
   const ready = status === 'ready'
   const isEdit = editId !== undefined
+  const listings = useData((x) => x.listings)
   const editDeal = useMemo(() => (isEdit ? (deals.find((x) => x.id === editId) ?? null) : null), [deals, editId, isEdit])
+
+  // A deal made by Mark sold follows its listing: place, type, area and pin are changed there (v2 06c §5.3).
+  const fromListing = editDeal !== null && editDeal.listingId !== null
 
   const [d, setD] = useState<DealDraft>(() => (isEdit ? emptyDraft() : (useData.getState().draft ?? emptyDraft())))
   const [err, setErr] = useState<Err>(null)
@@ -483,7 +484,7 @@ export function DealScreen({ editId }: { editId?: number }) {
   const detailsPh = zone ? 'Street or landmark, such as corner of Tiano and Hayes' : condo ? 'Unit number, such as Tower 2, 14B' : 'Block and lot, such as B22 L27'
 
   return (
-    <main className="addwrap">
+    <main className={'addwrap' + (fromListing ? ' locked' : '')}>
       <div className="addhead">
         <a
           className="backlink"
@@ -497,7 +498,9 @@ export function DealScreen({ editId }: { editId?: number }) {
           Back
         </a>
         <h1>{head.title}</h1>
-        <p className="muted">{head.sub}</p>
+        <p className="muted" id="aSub">
+          {fromListing ? DEAL_COPY.fromListing(listings.find((l) => l.id === editDeal.listingId)?.code || editDeal.code) : head.sub}
+        </p>
       </div>
       {status === 'error' ? (
         <LoadError />
@@ -533,6 +536,7 @@ export function DealScreen({ editId }: { editId?: number }) {
                       type="text"
                       className="mono"
                       id="aPin"
+                      disabled={fromListing}
                       placeholder="Such as 8.48930, 124.66200"
                       autoComplete="off"
                       value={d.pin}
@@ -551,6 +555,7 @@ export function DealScreen({ editId }: { editId?: number }) {
                     <PlacePicker
                       ref={locRef}
                       id="aLoc"
+                      disabled={fromListing}
                       groups={placeGroups(pickable, cities)}
                       cities={cities}
                       value={d.loc}
@@ -565,7 +570,7 @@ export function DealScreen({ editId }: { editId?: number }) {
                   </div>
                   <p className="hint">Paste coordinates from the ERP213 map or Google Maps, or click the map. The location is suggested from the pin.</p>
                 </div>
-                <PinMap pin={mapPin} places={mapPlaces} dots={mapDots} chosenId={place?.id ?? null} label="Click to place the pin" onPick={onMapPick} />
+                <PinMap pin={mapPin} places={mapPlaces} dots={mapDots} chosenId={place?.id ?? null} label="Click to place the pin" onPick={onMapPick} locked={fromListing} />
               </div>
             </section>
 
@@ -576,6 +581,7 @@ export function DealScreen({ editId }: { editId?: number }) {
                   Property type
                   <select
                     id="aType"
+                    disabled={fromListing}
                     value={d.type}
                     onChange={(e) => {
                       const v = e.target.value
@@ -606,7 +612,7 @@ export function DealScreen({ editId }: { editId?: number }) {
                   <span className="lt">
                     <span id="aAreaL">{lot ? 'Lot area (sqm)' : 'Floor area (sqm)'}</span> <InfoButton tip="area" />
                   </span>
-                  <input type="number" id="aArea" inputMode="decimal" min={1} step="any" placeholder="Such as 580" value={d.area} onChange={(e) => set('area', e.target.value)} {...fieldErr('area')} />
+                  <input type="number" id="aArea" disabled={fromListing} inputMode="decimal" min={1} step="any" placeholder="Such as 580" value={d.area} onChange={(e) => set('area', e.target.value)} {...fieldErr('area')} />
                   {errMsg('area')}
                 </label>
                 {house && (
@@ -843,18 +849,6 @@ export function DealScreen({ editId }: { editId?: number }) {
                 )}
               </div>
               <div className="formrow">
-                {isEdit && (
-                  <button
-                    className="btn danger"
-                    type="button"
-                    id="aDelete"
-                    onClick={() => {
-                      if (editDeal) deleteDeal(editDeal, () => leave(() => router.push('/deals')))
-                    }}
-                  >
-                    Delete deal
-                  </button>
-                )}
                 <button className="btn ghost" type="button" id="aClear" onClick={backOrCancel}>
                   Cancel
                 </button>

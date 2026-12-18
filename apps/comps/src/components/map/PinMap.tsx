@@ -24,6 +24,7 @@ export function PinMap({
   chosenId,
   label,
   onPick,
+  locked = false,
 }: {
   pin: LatLng | null
   places: MapPlace[]
@@ -31,13 +32,15 @@ export function PinMap({
   chosenId: number | null
   label: string
   onPick: (p: LatLng) => void
+  /** A deal from a sold listing: the map shows the pin but takes no clicks (v2 06c §5.3). */
+  locked?: boolean
 }) {
   const box = useRef<HTMLDivElement>(null)
   const st = useRef<{ L: L; map: Leaflet.Map; ctx: Leaflet.LayerGroup; pin: Leaflet.CircleMarker | null; labels: HTMLElement[]; chosen: HTMLElement | null } | null>(null)
   const pick = useRef(onPick)
   const data = useRef({ pin, places, dots, chosenId })
   useEffect(() => {
-    pick.current = onPick
+    pick.current = locked ? () => {} : onPick
     data.current = { pin, places, dots, chosenId }
   })
 
@@ -149,9 +152,9 @@ export function PinMap({
   }, [])
 
   return (
-    <div className="pinwrap">
+    <div className={'pinwrap' + (locked ? ' locked' : '')}>
       <div ref={box} className="zmap pinmap pickable" data-testid="pinmap" />
-      <LayerToggle className="pinlayer" />
+      {!locked && <LayerToggle className="pinlayer" />}
     </div>
   )
 }
