@@ -5,7 +5,7 @@ import { getPayload, type Payload } from 'payload'
 import type { User } from '@zeta/cms-config/types'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { deleteLocation, isFail, type Ctx } from '@/lib/data'
+import { createLocation, deleteLocation, isFail, type Ctx } from '@/lib/data'
 import {
   createListing,
   getListing,
@@ -221,6 +221,18 @@ describe('delete and restore (S16, S17, DATA-010)', () => {
 })
 
 describe('bootstrap and Settings (API-005)', () => {
+  it('a place whose only listing is deleted says why it stays, and goes once the bin is empty (issue #80)', async () => {
+    const home = await payload.findByID({ collection: 'comps-locations', id: id['Xavier Estates'], depth: 0, overrideAccess: true })
+    const place = ok(await createLocation(ctx, { name: 'Bin Test Place', center: '8.47000, 124.65000', kind: 'Zone', cityId: home.city })).location
+    const l = ok(await createListing(ctx, { mode: 'Sale', typeId: id['Residential lot'], placeId: place.id, publish: false })).listing
+    expect(await deleteLocation(ctx, place.id)).toEqual({ error: 'conflict', message: 'Used by 1 closed deal or listing. Hide it instead.' })
+    ok(await trashListing(ctx, l.id))
+    expect((await loadFullBootstrap(ctx)).locations.find((p) => p.id === place.id)).toMatchObject({ dealCount: 0, listingCount: 0, binCount: 1 })
+    expect(await deleteLocation(ctx, place.id)).toEqual({ error: 'conflict', message: 'Used by 1 deleted listing, kept for 30 days. Hide it instead.' })
+    await purgeListings(payload, ctx.user.id)
+    expect(await deleteLocation(ctx, place.id)).toEqual({ ok: true })
+  })
+
   it('carries the listings with their periods, the Manila day and listing counts; a place with a listing is not deleted', async () => {
     const l = ok(await createListing(ctx, { ...full(), publish: true })).listing
     const b = await loadFullBootstrap(ctx)

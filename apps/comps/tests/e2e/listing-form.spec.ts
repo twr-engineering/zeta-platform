@@ -10,7 +10,7 @@ test.use({ storageState: ADMIN_STATE })
 const toast = (page: Page) => page.locator('#toast')
 const XAVIER_PIN = '8.48960, 124.66180'
 
-type Boot = { listings: { id: number; code: string; status: string; propertyDetails: string | null; price: number | null; version: number; title: string | null }[]; types: { id: number; name: string }[] }
+type Boot = { listings: { id: number; code: string; status: string; propertyDetails: string | null; price: number | null; version: number; title: string | null; typeId: number; placeId: number }[]; types: { id: number; name: string }[] }
 const boot = async (r: APIRequestContext): Promise<Boot> => (await r.get('/api/bootstrap')).json()
 const byDetails = async (r: APIRequestContext, d: string) => (await boot(r)).listings.find((l) => l.propertyDetails === d)!
 
