@@ -299,7 +299,7 @@ function Row({ d, open, onToggle }: { d: DealJSON; open: boolean; onToggle: () =
       >
         {/* The row's name (§7.1.4) as hidden text, so it is the name without an aria-label that
             would not contain the visible text (WCAG 2.5.3); the visual cells are hidden from it. */}
-        <span className="srl">{`${d.location.name}${d.details ? ' ' + d.details : ''}, ${d.type.name}, sold ${fmtDate(d.date)}, ${peso(d.pp)} per sqm`}</span>
+        <span className="srl">{`${d.location.name}${d.details ? ' ' + d.details : ''}, ${d.listingId !== null ? 'Zeta listing, ' : ''}${d.type.name}, sold ${fmtDate(d.date)}, ${peso(d.pp)} per sqm`}</span>
         <div className="c-prop" aria-hidden="true">
           <span className="p1" title={d.location.name + (blt ? ` · ${blt}` : '')}>
             {d.location.name}
@@ -323,6 +323,7 @@ function Row({ d, open, onToggle }: { d: DealJSON; open: boolean; onToggle: () =
             )}
           </span>
           <span className="p2">
+            {d.listingId !== null && <span className="ztag">Zeta listing</span>}
             <span className="nw">{d.type.name}</span>
             <span className="nw">
               <span className="dot">{'·'}</span>

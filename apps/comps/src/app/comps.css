@@ -750,6 +750,8 @@ aside.lpanel { position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 1
 .lpsub { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
 .pill.sold { background: var(--ink); color: var(--surface); }
 .lpbody { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 20px 24px; }
+/* "Zeta listing" on a deal made by Mark sold (v2 05 §6.9). */
+.ztag { display: inline-block; font-size: 11px; font-weight: 600; line-height: 1; color: var(--ink); background: var(--hl); box-shadow: inset 0 0 0 1px var(--brand); border-radius: 999px; padding: 3px 7px; margin-right: 6px; vertical-align: 1px; }
 .dpgallery { margin: 0 -20px; }
 .dpmap { position: relative; }
 .zmap.minimap { aspect-ratio: 16 / 10; border: 0; border-radius: 0; cursor: default; }

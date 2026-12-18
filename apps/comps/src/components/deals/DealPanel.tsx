@@ -8,14 +8,16 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 
 import { useDeleteDeal } from '@/components/deal/useDeleteDeal'
 import { Icon } from '@/components/Icon'
+import { PhotoGallery } from '@/components/listings/PhotoGallery'
 import { cssVar, TILE_ATTRIBUTION, TILE_URL, type L } from '@/components/map/zetaMap'
 import { useToast } from '@/components/Toast'
 import type { DealJSON } from '@/lib/data'
-import { askingChip, dealTitle, factsLine, panelSections, type Field } from '@/lib/details'
+import type { PhotoJSON } from '@/lib/data-files'
+import { askingChip, dealListing, dealTitle, factsLine, noPhotoCaption, panelSections, type DealListing, type Field } from '@/lib/details'
 import { peso } from '@/lib/format'
 import { linkLabel } from '@/lib/listing'
 import { metres } from '@/lib/stats'
-import { useCompsDeals, useCompsPlaces, useData } from '@/lib/store'
+import { api, useCompsDeals, useCompsPlaces, useData } from '@/lib/store'
 
 /** Selected deal colours, the same in both themes (v2 07 §6). */
 const SEL_FILL = '#FEDD00'
@@ -70,7 +72,9 @@ export function DealPanel() {
     return () => document.removeEventListener('keydown', onKey)
   }, [selDeal])
 
+  const listings = useData((s) => s.listings)
   if (!d) return null
+  const from = dealListing(d, listings)
   return (
     <aside className="lpanel dpanel" id="dealPanel" aria-labelledby="dpTitle" data-id={d.id}>
       <div className="lphead">
@@ -79,6 +83,7 @@ export function DealPanel() {
           <div className="lpsub">
             <span className="pill sold">Sold</span>
             <span className="muted">{d.type.name}</span>
+            {from && (from.live ? <ListingLink id={from.id} text={from.code ? `From listing ${from.code}` : 'From a Zeta listing'} /> : <span className="muted">{from.code ? `From listing ${from.code}` : 'From a Zeta listing'}</span>)}
           </div>
         </div>
         <button type="button" className="lpx" id="dpClose" ref={closeBtn} aria-label="Close the deal" onClick={close}>
@@ -86,26 +91,55 @@ export function DealPanel() {
         </button>
       </div>
       <div className="lpbody">
-        <PanelBody d={d} />
+        <PanelBody key={d.id} d={d} from={from} />
       </div>
       <PanelFoot d={d} />
     </aside>
   )
 }
 
-function PanelBody({ d }: { d: DealJSON }) {
+/** Opens the deal's listing in the app: its panel on Listings, All tab (CD-031). */
+function ListingLink({ id, text }: { id: number; text: string }) {
+  const router = useRouter()
+  return (
+    <button type="button" className="link" onClick={() => router.push(`/listings?open=${id}`)}>
+      {text}
+    </button>
+  )
+}
+
+function PanelBody({ d, from }: { d: DealJSON; from: DealListing | null }) {
+  // The listing's photos, when it has any (v2 06c §4); the mini map with its caption otherwise.
+  const photosOf = from?.live && from.photos > 0 ? from.id : null
+  const [photos, setPhotos] = useState<PhotoJSON[] | null>(null)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    if (photosOf === null) return
+    let dead = false
+    void api<{ photos: PhotoJSON[] }>(`/api/listings/${photosOf}`, 'GET').then((res) => {
+      if (dead) return
+      if (res.ok) setPhotos(res.data.photos)
+      else setFailed(true)
+    })
+    return () => {
+      dead = true
+    }
+  }, [photosOf])
+  const gallery = photosOf !== null && !failed && (photos === null || photos.length > 0)
   const people = useData((s) => s.people)
   const user = useData((s) => s.user)
   const addedBy = d.createdBy === null ? null : (people.find((p) => p.id === d.createdBy)?.name ?? (user && user.id === d.createdBy ? user.name : null))
   const chip = d.asking ? askingChip(d.asking, d.price) : null
   const hasPin = Number.isFinite(d.lat) && Number.isFinite(d.lng)
-  const sections = panelSections(d, addedBy)
+  const sections = panelSections(d, addedBy, from)
   const source = sections.find((s) => s.title === 'Source')
   return (
     <>
       <div className="dpgallery">
-        {hasPin ? (
-          <MiniMap d={d} />
+        {gallery ? (
+          <PhotoGallery photos={photos} />
+        ) : hasPin ? (
+          <MiniMap d={d} caption={noPhotoCaption(from)} />
         ) : (
           <div className="dpnomap">No photos and no map pin for this deal.</div>
         )}
@@ -154,6 +188,7 @@ function Section({ title, fields }: { title: string; fields: Field[] }) {
 
 function FieldValue({ f }: { f: Field }) {
   if (f.kind === 'text') return <>{f.value}</>
+  if (f.kind === 'listing') return <ListingLink id={f.id} text={f.value} />
   // The last word and the icon stay together, so the icon never sits alone on a new line.
   const words = linkLabel(f.href).split(' ')
   const last = words.pop()
@@ -251,7 +286,7 @@ function PanelFoot({ d }: { d: DealJSON }) {
  * the zoom where 450 m fits half its height; the deal as a yellow dot with a black ring, other
  * deals nearby as grey dots, place names under their centres, a scale bar and the caption chip.
  */
-function MiniMap({ d }: { d: DealJSON }) {
+function MiniMap({ d, caption }: { d: DealJSON; caption: string }) {
   const box = useRef<HTMLDivElement>(null)
   const deals = useCompsDeals()
   const places = useCompsPlaces()
@@ -310,7 +345,7 @@ function MiniMap({ d }: { d: DealJSON }) {
   return (
     <div className="dpmap">
       <div ref={box} className="zmap minimap" role="figure" aria-label="Map of where this deal is, with other sales nearby" />
-      <span className="dpcap">No photos · not a Zeta listing</span>
+      <span className="dpcap">{caption}</span>
     </div>
   )
 }
