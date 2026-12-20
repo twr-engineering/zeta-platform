@@ -1,0 +1,74 @@
+name: Comps bug
+description: Something in Zeta Comps does not work the way the PRD says.
+title: "[Comps] "
+labels: ["bug", "app: comps"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This repo is public for now.** Use test data only in text and screenshots: no real seller or buyer names, phone numbers, emails, addresses or prices. Don't paste PRD text; give the part and section instead (for example "07 §5, MAP-015").
+
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: Screen and step, plus the page link if there is one.
+      placeholder: "Listing form, step 2 (Location) - https://listings.zetagroup.ph/listings/new"
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to see it
+      description: What to click or type, in order, so the developer can see it too.
+      placeholder: |
+        1. Open Listings and click Add listing
+        2. Go to step 2
+        3. Click the map
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should happen
+      description: Add the PRD part and section or requirement ID if you know it.
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happens instead
+    validations:
+      required: true
+
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshot or screen recording
+      description: Drag files in here. Test data only.
+
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device
+      multiple: true
+      options:
+        - Laptop or desktop, Chrome
+        - Laptop or desktop, Safari
+        - Laptop or desktop, other browser
+        - iPhone or iPad
+        - Android phone or tablet
+
+  - type: dropdown
+    id: severity
+    attributes:
+      label: How bad
+      options:
+        - "Blocker: can't do the work at all, or wrong data is saved"
+        - "Major: wrong result or hard to use, but there is a way around it"
+        - "Minor: looks off or small annoyance"
+    validations:
+      required: true
