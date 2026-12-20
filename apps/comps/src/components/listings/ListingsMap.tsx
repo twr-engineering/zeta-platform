@@ -25,6 +25,8 @@ type St = {
   zm: ZetaMap
   layer: Leaflet.LayerGroup
   labels: HTMLDivElement
+  /** The map point under the top left corner when the names were last placed. */
+  labelsAt: Leaflet.LatLng | null
   /** Set while the app moves the map, so only a person's move counts as "moved". */
   auto: boolean
   /** The lowest zoom of the city view (one level out from the fit of the whole city). */
@@ -123,7 +125,7 @@ export function ListingsMap({ full, onFull, alone }: { full: boolean; onFull: ()
       const labels = document.createElement('div')
       labels.className = 'maplabels'
       map.getContainer().appendChild(labels)
-      st.current = { L: Lf, map, zm, layer, labels, auto: false, cityMin: 0 }
+      st.current = { L: Lf, map, zm, layer, labels, labelsAt: null, auto: false, cityMin: 0 }
       map.on('movestart zoomstart', () => {
         if (st.current && !st.current.auto && !live.current.allView) setMoved(true)
       })
@@ -132,7 +134,15 @@ export function ListingsMap({ full, onFull, alone }: { full: boolean; onFull: ()
         fns.current.draw()
         setTick((t) => t + 1)
       })
-      map.on('move', () => setTick((t) => t + 1))
+      map.on('move', () => {
+        // The names sit over the map in screen pixels: carry them along until the drag ends and they are placed again.
+        const s = st.current
+        if (s?.labelsAt) {
+          const d = map.latLngToContainerPoint(s.labelsAt)
+          s.labels.style.transform = `translate(${d.x}px, ${d.y}px)`
+        }
+        setTick((t) => t + 1)
+      })
       // Zooming in on the all-cities view (wheel, pinch, keys) opens the city nearest the middle.
       map.on('zoomend', () => {
         const s = st.current
@@ -235,6 +245,8 @@ export function ListingsMap({ full, onFull, alone }: { full: boolean; onFull: ()
     const { L: Lf, map, layer, labels } = s
     layer.clearLayers()
     labels.textContent = ''
+    labels.style.transform = ''
+    s.labelsAt = map.containerPointToLatLng([0, 0])
     const size = map.getSize()
     const north = map.getContainer().querySelector('.mapnorth')
     const cur = live.current

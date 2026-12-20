@@ -146,3 +146,43 @@ test.describe.serial('all cities', { tag: '@write' }, () => {
     }
   })
 })
+
+test('place names move with the map during a drag, not only when it ends', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/listings')
+  await expect(map(page)).toHaveAttribute('data-pins', /[1-9]/)
+  const name = page.locator('#listingMap .lplab').first()
+  await expect(name).toBeVisible()
+  // Names by their text: starting a drag brings a button, which can redraw them or leave one out.
+  const at = () =>
+    page.evaluate(() => {
+      const p = document.querySelector('#listingMap .leaflet-marker-pane')!.getBoundingClientRect()
+      const names = [...document.querySelectorAll('#listingMap .lplab')].map((e) => [e.textContent!, e.getBoundingClientRect().x, e.getBoundingClientRect().y] as const)
+      return { names, map: { x: p.x, y: p.y } }
+    })
+  const box = (await map(page).boundingBox())!
+  // An empty spot: a press on a pin would open it.
+  const spot = await page.evaluate(([x, y, w, h]) => {
+    for (let dy = 80; dy < h - 160; dy += 20)
+      for (let dx = 120; dx < w - 120; dx += 20)
+        if (!document.elementFromPoint(x + dx, y + dy)?.closest('.lpin, .lgroup, .lbubble, button, a')) return { x: x + dx, y: y + dy }
+    return null
+  }, [box.x, box.y, box.width, box.height])
+  await page.mouse.move(spot!.x, spot!.y)
+  await page.mouse.down()
+  // Measured from inside the drag, after the redraw its start causes.
+  await page.mouse.move(spot!.x + 10, spot!.y + 10, { steps: 3 })
+  await expect(page.locator('#mapWhole')).toBeVisible()
+  await page.waitForTimeout(150)
+  const was = await at()
+  await page.mouse.move(spot!.x + 70, spot!.y + 50, { steps: 6 })
+  await expect.poll(async () => Math.round((await at()).map.x - was.map.x)).toBeGreaterThan(40)
+  const now = await at()
+  const both = now.names.flatMap(([t, x, y]) => was.names.filter((w) => w[0] === t).map((w) => ({ t, dx: x - w[1], dy: y - w[2] })))
+  expect(both.length).toBeGreaterThan(0)
+  for (const n of both) {
+    expect(Math.abs(n.dx - (now.map.x - was.map.x)), n.t).toBeLessThanOrEqual(1.5)
+    expect(Math.abs(n.dy - (now.map.y - was.map.y)), n.t).toBeLessThanOrEqual(1.5)
+  }
+  await page.mouse.up()
+})
