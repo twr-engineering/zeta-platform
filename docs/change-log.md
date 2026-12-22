@@ -15,7 +15,7 @@ Every issue labelled `app: comps`, `app: commission` or `app: cms` lands on the 
 1. **Log it.** Open a new issue with the **Comps bug** or **Comps change request** form. The issue number is its ID. Add a `screen:` label and a severity label (`blocker`, `major`, `minor`).
 2. **Pick it up.** The developer assigns the issue to themselves and moves the card to **In Progress** (linking a pull request does this too).
 3. **Fix it.** The pull request names the issue with `Refs #N` in its description, not `Fixes #N`, so merging does not close the issue before it has been checked.
-4. **Ship it.** When the fix is live on staging or production, the developer moves the card to **Ready to check** and comments with where to see it.
+4. **Ship it.** When the fix is live on staging or production, the developer compares the live screen with the prototype version named in the issue, on laptop and phone sizes. If it matches, they move the card to **Ready to check** and comment with where to see it and any difference left. For a "PRD only" issue, they check it against the issue text instead.
 5. **Check it.** Jong checks it. If it works he moves it to **Done** (which closes the issue) or closes it. If not, he comments what is still wrong and moves it back to **In Progress**. Reopening an issue also moves it back.
 
 A closed issue, or a card in Done, means checked and done. Use the existing `duplicate` and `wontfix` labels when closing an issue for those reasons. The board columns replace the `in progress` and `ready to check` labels.
@@ -36,4 +36,4 @@ From 16 Dec 2026, issues Jong raises through Claude are filed from his own GitHu
 
 ## For coding agents
 
-When working on an issue, read the whole issue and its comments first. Put `Refs #N` in the pull request description. If the issue changes a PRD requirement, the issue text is the newer rule.
+When working on an issue, read the whole issue and its comments first. Put `Refs #N` in the pull request description. If the issue changes a PRD requirement, the issue text is the newer rule. For Comps, also follow `apps/comps/AGENTS.md`. Reviewers follow `REVIEW.md`.
