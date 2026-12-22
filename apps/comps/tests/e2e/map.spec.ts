@@ -60,6 +60,7 @@ test('hover links map and list; a marker click opens and scrolls to its row (MAP
   await expect(async () => {
     p = await pagePoint(page, d.lat, d.lng)
     await page.mouse.move(p.x + 40, p.y + 40)
+    await page.waitForTimeout(60) // Leaflet drops a move that follows another within 32 ms
     await page.mouse.move(p.x, p.y)
     await expect(page.locator(`.drow[data-id="${d.id}"]`)).toHaveClass(/hov/, { timeout: 500 })
   }).toPass({ timeout: 8000 })
