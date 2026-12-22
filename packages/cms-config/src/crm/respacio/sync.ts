@@ -28,11 +28,13 @@ const WITHDRAW_AFTER = 2
 const PROPERTY_FOR_IDS = ['1', '2', '3']
 /**
  * Details are fetched only when a listing is new, its list `modified_datetime` changed, or its
- * stored detail is older than DETAIL_MAX_AGE_MS. Stale-only refreshes are capped per step (new and
- * changed listings never are), so a step stays short while every detail still renews daily.
+ * stored detail is older than DETAIL_MAX_AGE_MS. The sync runs twice a day (6:00 and 18:00 in
+ * Manila), so the age is a little under a day: each detail renews on every second run. Stale-only
+ * refreshes (never new or changed listings) are capped per step and stop once half the step's time
+ * is spent, so the step still finishes its cycle: an unfinished one would wait 12 hours.
  */
-const DETAIL_MAX_AGE_MS = 24 * 60 * 60 * 1000
-const STALE_REFRESH_CAP = 10
+const DETAIL_MAX_AGE_MS = 20 * 60 * 60 * 1000
+const STALE_REFRESH_CAP = 300
 
 export type SyncResult = {
   mode: RespacioClient['mode']
@@ -89,6 +91,7 @@ export async function syncRespacioStep(
   const budget = opts.budgetMs ?? Number.POSITIVE_INFINITY
   const result = emptyResult(client.mode)
   let staleBudget = opts.staleRefreshCap ?? STALE_REFRESH_CAP
+  const staleUntil = started + budget / 2
   let rates: unknown
   let pages = 0
 
@@ -133,7 +136,7 @@ export async function syncRespacioStep(
       const unchanged = !!stored.view && stored.list?.modified_datetime === item.modified_datetime
       const fetchedAt = stored.viewFetchedAt ? Date.parse(stored.viewFetchedAt) : 0
       const stale = Date.now() - fetchedAt > DETAIL_MAX_AGE_MS
-      let fetch = (opts.withDetails ?? true) && (!unchanged || (stale && staleBudget > 0))
+      let fetch = (opts.withDetails ?? true) && (!unchanged || (stale && staleBudget > 0 && Date.now() < staleUntil))
       if (fetch && unchanged) staleBudget--
       if (fetch) {
         try {
