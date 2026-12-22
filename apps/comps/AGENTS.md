@@ -16,10 +16,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Every bug fix adds or updates a test that fails without the fix, so the bug cannot quietly return. If an existing test looks wrong, say so instead of changing it to pass.
 - Keep to what the issue asks. List anything else you notice in the pull request.
 - Migrations live in `packages/cms-config/src/migrations`. Add a new one instead of editing one that is already on `main`, because a database that has run it will not run it again.
+- Migrations reach the shared database before the merge, because merging to `main` deploys within minutes. Say in the pull request when there is a migration, and wait for Julius to confirm it has been applied.
 
 ## Before you call it done
 
-1. From the repo root, run `pnpm comps typecheck`, `pnpm comps lint`, `pnpm comps test`, `pnpm comps test:db` and `pnpm comps test:e2e` (build first, see `playwright.config.ts`). The database and browser tests reset their data, so check that `DATABASE_URI` points to a local throwaway database first. Paste the results in the pull request. Do not assume GitHub ran them: count a GitHub check only if you can see it passed on this pull request.
+1. From the repo root, run `pnpm comps typecheck`, `pnpm comps lint`, `pnpm comps test`, `pnpm comps test:db` and `pnpm comps test:e2e` (build first, see `playwright.config.ts`). The database and browser tests reset their data, so check that `DATABASE_URI` points to a local throwaway database first. `test:db` also needs S3-compatible file storage: run a local store such as MinIO, set the `STORAGE_S3_*` variables listed in `src/lib/storage.ts` to it, then run `pnpm comps storage:setup` once to make the buckets. Never point these at the live database or storage. Paste the results in the pull request. Do not assume GitHub ran them: count a GitHub check only if you can see it passed on this pull request.
 2. If a screen changed, run the app and compare it with the prototype version named in the issue, at 1440 and 390 px wide, in light and dark. Check the wording, the layout, the empty and error states, and that no button is covered.
 3. Put the screenshots of both in the pull request (test data only), and list every difference you left and why.
 4. Say what you could not check.
