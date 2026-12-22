@@ -79,3 +79,12 @@ it('CSV survives commas, quotes and line breaks', () => {
   const rows = [{ a: 'x, "y"', b: 'one\ntwo' }, { a: '', b: 'z' }]
   expect(fromCsv(toCsv(['a', 'b'], rows))).toEqual(rows)
 })
+
+it('CSV text that looks like a formula is guarded in the file and unchanged when read back', () => {
+  const rows = [{ a: '=HYPERLINK("http://x.test")', b: '-5' }, { a: '\t=1', b: '@name' }]
+  const file = toCsv(['a', 'b'], rows)
+  expect(file).toContain('"\t=HYPERLINK(')
+  expect(file).toContain(',\t-5')
+  expect(fromCsv(file)).toEqual(rows)
+  expect(toCsv(['n'], [{ n: -5 }])).toContain('\r\n-5\r\n')
+})
