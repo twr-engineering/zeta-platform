@@ -479,8 +479,11 @@ async function nextCode(ctx: Ctx, req: Req): Promise<string> {
 
 export type ListingOut = { listing: ListingJSON; history: HistoryJSON[] }
 
+/** What only the Respacio import may set: the CRM's own code, the first History line, and work in the same transaction. */
+export type ImportOptions = { code: string; createdText: string; after: (req: Req, listing: ListingJSON) => Promise<void> }
+
 /** POST /api/listings: `publish` false saves a draft (S1), true publishes (S2) after the duplicate check. */
-export async function createListing(ctx: Ctx, body: ListingBody & FileBody & { publish?: unknown; confirmDuplicate?: unknown }): Promise<ListingOut | Fail> {
+export async function createListing(ctx: Ctx, body: ListingBody & FileBody & { publish?: unknown; confirmDuplicate?: unknown }, imported?: ImportOptions): Promise<ListingOut | Fail> {
   const { publish, confirmDuplicate, photos, documents, ...input } = body
   if (typeof publish !== 'boolean' || (confirmDuplicate !== undefined && typeof confirmDuplicate !== 'boolean')) return { error: 'bad_request' }
   if (!filesShapeOk({ photos, documents })) return { error: 'bad_request' }
@@ -497,7 +500,7 @@ export async function createListing(ctx: Ctx, body: ListingBody & FileBody & { p
     const dateListed = publish ? (byHand ? (input.dateListed as string) : today) : byHand ? (input.dateListed as string) : null
     // The code comes from the sequence first, so the search text carries it from the start (the
     // insert trigger records it as used; it only draws one itself when none is given).
-    const code = await nextCode(ctx, req)
+    const code = imported?.code ?? (await nextCode(ctx, req))
     const doc = await ctx.payload.create({
       collection: 'comps-listings',
       data: { ...built.data, code, searchText: `${code.toLowerCase()} | ${built.data.searchText}`, status: publish ? 'Active' : 'Draft', dateListed, dateListedByHand: byHand, createdOn: today, version: 1 } as never,
@@ -508,7 +511,7 @@ export async function createListing(ctx: Ctx, body: ListingBody & FileBody & { p
     if (publish) {
       await ctx.payload.create({ collection: 'comps-listing-periods', data: { listing: doc.id, startedOn: dateListed! }, depth: 0, ...as(ctx, req) })
       history.push(await addHistory(ctx, req, doc.id, 'status', `Listed at ${priceWords(built.data.mode as Mode, built.data.price as number | null)}`, dateListed!))
-    } else history.push(await addHistory(ctx, req, doc.id, 'created', 'Draft created'))
+    } else history.push(await addHistory(ctx, req, doc.id, 'created', imported?.createdText ?? 'Draft created'))
     // Photos and documents picked in the form are claimed in the same transaction (03 §12).
     if (photos) {
       const f = await applyPhotos(ctx, req, doc.id, photos as PhotosInput)
@@ -518,7 +521,9 @@ export async function createListing(ctx: Ctx, body: ListingBody & FileBody & { p
       const r = await applyDocuments(ctx, req, doc.id, { add: (documents as DocumentsInput).add })
       if (isFail(r)) return r
     }
-    return { listing: (await oneListing(ctx, req, doc.id))!, history }
+    const listing = (await oneListing(ctx, req, doc.id))!
+    await imported?.after(req, listing)
+    return { listing, history }
   })
 }
 

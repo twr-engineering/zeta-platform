@@ -35,6 +35,7 @@ import { CompsListingPhotos } from './collections/comps/CompsListingPhotos'
 import { CompsListings } from './collections/comps/CompsListings'
 import { CompsLocations } from './collections/comps/CompsLocations'
 import { CompsUploads } from './collections/comps/CompsUploads'
+import { CompsImports } from './collections/comps/CompsImports'
 import { CompsPhases } from './collections/comps/CompsPhases'
 import { CompsPropertyTypes } from './collections/comps/CompsPropertyTypes'
 import { anyone, isAdmin, isStaff } from './access'
@@ -97,6 +98,7 @@ export function createConfig(options: CreateConfigOptions = {}): Promise<import(
       CompsListingPhotos,
       CompsListingDocuments,
       CompsUploads,
+      CompsImports,
     ],
     globals: [SiteSettings, CalculatorDefaults, CrmState],
     /**
