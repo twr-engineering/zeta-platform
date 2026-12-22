@@ -19,7 +19,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Before you call it done
 
-1. Run `pnpm comps typecheck`, `pnpm comps lint` and `pnpm comps test` from the repo root. CI runs the database and browser tests as well.
+1. From the repo root, run `pnpm comps typecheck`, `pnpm comps lint`, `pnpm comps test`, `pnpm comps test:db` and `pnpm comps test:e2e` (build first, see `playwright.config.ts`). The database and browser tests reset their data, so check that `DATABASE_URI` points to a local throwaway database first. Paste the results in the pull request. Do not assume GitHub ran them: count a GitHub check only if you can see it passed on this pull request.
 2. If a screen changed, run the app and compare it with the prototype version named in the issue, at 1440 and 390 px wide, in light and dark. Check the wording, the layout, the empty and error states, and that no button is covered.
 3. Put the screenshots of both in the pull request (test data only), and list every difference you left and why.
 4. Say what you could not check.
