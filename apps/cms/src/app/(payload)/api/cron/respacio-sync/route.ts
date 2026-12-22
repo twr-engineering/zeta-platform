@@ -6,9 +6,9 @@ import { payload } from '@/lib/site/payload'
 
 /**
  * GET /api/cron/respacio-sync — one step of the Respacio mirror sync (CRM → Listings). Called
- * every 10 minutes by the Supabase scheduler (pg_cron + pg_net) with `Authorization: Bearer
- * $CRON_SECRET`; a cycle spans several calls (sync.ts explains why). No session: the cron secret
- * is the only way in.
+ * twice a day by the Supabase scheduler (pg_cron + pg_net) with `Authorization: Bearer
+ * $CRON_SECRET`: every run reads all stored listings, so running it often uses up the database's
+ * data allowance. No session: the cron secret is the only way in.
  */
 export const dynamic = 'force-dynamic'
 // Vercel's ceiling on this plan; a step stops starting new list pages after STEP_BUDGET_MS.
