@@ -8,5 +8,6 @@ The worst failures here are private seller, owner or commission details reaching
 - If a bug is part of a pattern, list every place it occurs.
 - Treat a test that was loosened or removed to make a change pass as Important.
 - While the repo is public, flag any real name, phone number, address, price or commission, and any pasted PRD text.
-- Skip lockfiles, generated files and anything CI already checks.
+- If no test results are shown, from GitHub or pasted in, say so and mark it Important.
+- Skip lockfiles, generated files and anything a passed check already covers.
 - Report five style notes at most. On a second review, look only at what changed since the first.
