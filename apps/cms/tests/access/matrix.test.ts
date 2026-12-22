@@ -70,6 +70,7 @@ const COLLECTIONS: Record<string, Row> = {
   'comps-listing-photos': { ...COMPS_ONLY, delete: { anon: 'none', editor: 'none', comps: 'none', admin: 'all' } },
   'comps-listing-documents': { ...COMPS_ONLY, delete: { anon: 'none', editor: 'none', comps: 'none', admin: 'all' } },
   'comps-uploads': { ...COMPS_ONLY, delete: { anon: 'none', editor: 'none', comps: 'none', admin: 'all' } },
+  'comps-imports': { ...COMPS_ONLY, delete: { anon: 'none', editor: 'none', comps: 'none', admin: 'all' } },
   // History is append-only: nobody updates or deletes through Payload, not even an admin.
   'comps-listing-history': {
     ...COMPS_ONLY,
