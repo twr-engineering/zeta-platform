@@ -791,7 +791,7 @@ aside.lpanel { position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 1
 @media (pointer: coarse) { .lzoom button { width: 44px; height: 44px; } }
 .mapbtn { position: absolute; z-index: 800; top: 12px; box-shadow: var(--shadow); }
 .btn.sm.mapbtn { padding: 6px 12px; font-size: 13px; }
-@media (pointer: coarse) { .btn.sm.mapbtn { min-height: 44px; } }
+@media (pointer: coarse) { .btn.sm.mapbtn { min-height: 44px; min-width: 44px; justify-content: center; } }
 .mapfull { right: 12px; }
 .mapfull svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .mapall { left: 12px; }

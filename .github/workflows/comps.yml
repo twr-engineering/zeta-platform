@@ -127,8 +127,9 @@ jobs:
         run: pnpm payload migrate
       - name: Build
         run: pnpm build
-      - name: Install the browser
-        run: pnpm exec playwright install --with-deps ${{ startsWith(matrix.project, 'webkit') && 'webkit' || 'chromium' }}
+      # Every job needs Chromium: the shared sign-in ("setup") runs in it.
+      - name: Install browsers
+        run: pnpm exec playwright install --with-deps chromium ${{ startsWith(matrix.project, 'webkit') && 'webkit' || '' }}
       - name: E2E
         env:
           E2E_SPLIT: '1'
