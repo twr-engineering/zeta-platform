@@ -93,6 +93,7 @@ export interface Config {
     'comps-listing-photos': CompsListingPhoto;
     'comps-listing-documents': CompsListingDocument;
     'comps-uploads': CompsUpload;
+    'comps-imports': CompsImport;
     redirects: Redirect;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
@@ -128,6 +129,7 @@ export interface Config {
     'comps-listing-photos': CompsListingPhotosSelect<false> | CompsListingPhotosSelect<true>;
     'comps-listing-documents': CompsListingDocumentsSelect<false> | CompsListingDocumentsSelect<true>;
     'comps-uploads': CompsUploadsSelect<false> | CompsUploadsSelect<true>;
+    'comps-imports': CompsImportsSelect<false> | CompsImportsSelect<true>;
     redirects: RedirectsSelect<false> | RedirectsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
@@ -1660,6 +1662,35 @@ export interface CompsUpload {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comps-imports".
+ */
+export interface CompsImport {
+  id: number;
+  sourceRef: string;
+  listing?: (number | null) | CompsListing;
+  source:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  saved:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "redirects".
  */
 export interface Redirect {
@@ -1917,6 +1948,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'comps-uploads';
         value: number | CompsUpload;
+      } | null)
+    | ({
+        relationTo: 'comps-imports';
+        value: number | CompsImport;
       } | null)
     | ({
         relationTo: 'redirects';
@@ -2960,6 +2995,18 @@ export interface CompsUploadsSelect<T extends boolean = true> {
   detectedType?: T;
   expiresAt?: T;
   createdBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comps-imports_select".
+ */
+export interface CompsImportsSelect<T extends boolean = true> {
+  sourceRef?: T;
+  listing?: T;
+  source?: T;
+  saved?: T;
   updatedAt?: T;
   createdAt?: T;
 }
