@@ -55,9 +55,15 @@ test('hover links map and list; a marker click opens and scrolls to its row (MAP
   await open(page)
   await page.locator('#fType').selectOption({ label: 'Condo unit' })
   const d = (await deals(page)).find((x) => x.details === 'Tower 2, 22E')!
-  const p = await pagePoint(page, d.lat, d.lng)
-  await page.mouse.move(p.x, p.y)
-  await expect(page.locator(`.drow[data-id="${d.id}"]`)).toHaveClass(/hov/)
+  // The map may still be redrawing its dots after the filter: move again until the dot is there.
+  let p = { x: 0, y: 0 }
+  await expect(async () => {
+    p = await pagePoint(page, d.lat, d.lng)
+    await page.mouse.move(p.x + 40, p.y + 40)
+    await page.waitForTimeout(60) // Leaflet drops a move that follows another within 32 ms
+    await page.mouse.move(p.x, p.y)
+    await expect(page.locator(`.drow[data-id="${d.id}"]`)).toHaveClass(/hov/, { timeout: 500 })
+  }).toPass({ timeout: 8000 })
   await page.mouse.move(p.x + 200, p.y + 200)
   await expect(page.locator(`.drow[data-id="${d.id}"]`)).not.toHaveClass(/hov/)
   await page.mouse.click(p.x, p.y)

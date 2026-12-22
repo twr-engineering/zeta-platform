@@ -1,0 +1,33 @@
+name: File storage for tests
+description: Starts a local S3-compatible store (SeaweedFS), exports the STORAGE_* variables and makes the Comps buckets. Run after pnpm install.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      working-directory: ${{ github.workspace }}
+      env:
+        VERSION: '4.59'
+        SHA256: 6d4d63ecde9772b34aea4a23d159179dab050ad5d0163d2718d619c88728d8ab
+      run: |
+        set -euo pipefail
+        dir="$RUNNER_TEMP/seaweedfs"; mkdir -p "$dir/data"; cd "$dir"
+        curl -fsSL --retry 3 -o weed.tar.gz "https://github.com/seaweedfs/seaweedfs/releases/download/$VERSION/linux_amd64.tar.gz"
+        echo "$SHA256  weed.tar.gz" | sha256sum -c -
+        tar xzf weed.tar.gz weed
+        # Throwaway keys for a store that lives only as long as this job.
+        echo '{"identities":[{"name":"ci","credentials":[{"accessKey":"zeta-ci","secretKey":"ci-only-not-a-secret"}],"actions":["Admin","Read","Write","List","Tagging"]}]}' > s3.json
+        nohup ./weed server -ip=127.0.0.1 -ip.bind=127.0.0.1 -dir="$dir/data" -master.volumeSizeLimitMB=64 -volume.max=20 -s3 -s3.port=9100 -s3.config="$dir/s3.json" > weed.log 2>&1 &
+        for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:9100/ && break; sleep 1; done
+        {
+          echo STORAGE_S3_ENDPOINT=http://127.0.0.1:9100
+          echo STORAGE_S3_REGION=us-east-1
+          echo STORAGE_S3_ACCESS_KEY_ID=zeta-ci
+          echo STORAGE_S3_SECRET_ACCESS_KEY=ci-only-not-a-secret
+          echo STORAGE_PHOTOS_BUCKET=comps-photos
+          echo STORAGE_DOCS_BUCKET=comps-documents
+        } >> "$GITHUB_ENV"
+    - shell: bash
+      working-directory: ${{ github.workspace }}/apps/comps
+      run: |
+        for i in 1 2 3 4 5; do pnpm storage:setup && exit 0; sleep 3; done
+        cat "$RUNNER_TEMP/seaweedfs/weed.log"; exit 1

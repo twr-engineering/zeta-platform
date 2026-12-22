@@ -1,19 +1,37 @@
 import { expect, type Page } from './fixtures'
 
-/** No sideways scroll (RSP-001 / AUTH-008). On failure, names what sticks out past the window. */
+/**
+ * No sideways scroll (RSP-001 / AUTH-008) once the page has settled: a resize may need a moment to
+ * redraw. On failure, names what sticks out past the window, leaving out what a scroller cuts off.
+ */
 export async function expectNoSidewaysScroll(page: Page) {
-  const r = await page.evaluate(() => {
+  const measure = () => page.evaluate(() => {
     const W = document.documentElement.clientWidth
     const over = document.documentElement.scrollWidth - W
+    // Walks up the containing blocks: a scroller does not cut an absolute child it does not position.
+    const cut = (el: Element) => {
+      let abs = getComputedStyle(el).position === 'absolute'
+      for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+        const s = getComputedStyle(p)
+        if (abs && s.position === 'static' && s.transform === 'none') continue
+        if (s.overflowX !== 'visible') return true
+        abs = s.position === 'absolute'
+      }
+      return false
+    }
     const culprits = over > 0
       ? Array.from(document.querySelectorAll('body *'))
-          .filter((e) => e.getBoundingClientRect().right > W + 0.5)
+          .filter((e) => e.getBoundingClientRect().right > W + 0.5 && !cut(e))
           .slice(0, 8)
-          .map((e) => `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''}.${String(e.className).split(' ')[0]} right=${Math.round(e.getBoundingClientRect().right)}`)
+          .map((e) => `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''}.${String(e.getAttribute('class') ?? '').split(' ')[0]} right=${Math.round(e.getBoundingClientRect().right)}`)
       : []
     return { over, W, culprits }
   })
-  expect(r.over, `sideways scroll at ${r.W} px: ${r.culprits.join(' | ')}`).toBeLessThanOrEqual(0)
+  const first = await measure()
+  if (first.over <= 0) return
+  await page.waitForTimeout(1000)
+  const r = await measure()
+  expect(r.over, `sideways scroll at ${r.W} px (${first.over} px at first): ${r.culprits.join(' | ') || 'nothing sticks out'}`).toBeLessThanOrEqual(0)
 }
 
 /** Pick a place in the deal form's place picker (v2 05 §6.4) by its exact name. */

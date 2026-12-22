@@ -1,0 +1,28 @@
+name: Changed files
+description: Says whether a pull request touches the given paths. Always true outside pull requests. Needs a checkout with fetch-depth 2.
+inputs:
+  paths:
+    description: Extended regular expression, matched against each changed path
+    required: true
+outputs:
+  run:
+    description: "'true' or 'false'"
+    value: ${{ steps.diff.outputs.run }}
+runs:
+  using: composite
+  steps:
+    - id: diff
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      env:
+        PATHS: ${{ inputs.paths }}
+        EVENT: ${{ github.event_name }}
+      run: |
+        set -euo pipefail
+        run=true
+        if [ "$EVENT" = pull_request ]; then
+          # The checkout is the merge commit; its first parent is the base branch.
+          files=$(git diff --name-only --no-renames HEAD^1 HEAD)
+          grep -qE "$PATHS" <<<"$files" || run=false
+        fi
+        echo "run=$run" | tee -a "$GITHUB_OUTPUT"

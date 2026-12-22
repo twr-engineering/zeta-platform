@@ -1,24 +1,74 @@
 name: comps
 
 # Zeta Comps (apps/comps). Uses the platform Payload config from packages/cms-config, so the
-# CMS migrations run first against the CI Postgres; then the Comps Local API tests run.
+# CMS migrations run first against the CI Postgres; then the Comps tests run.
+# Runs on every pull request. "changes" skips the real jobs when Comps is not touched, and
+# "comps result" always reports, so it can be a required check without blocking other work.
 on:
   workflow_dispatch:
   pull_request:
-    paths: ['apps/comps/**', 'packages/**', 'pnpm-workspace.yaml', 'pnpm-lock.yaml', '.github/workflows/comps.yml']
   push:
     branches: [main]
-    paths: ['apps/comps/**', 'packages/**', 'pnpm-workspace.yaml', 'pnpm-lock.yaml', '.github/workflows/comps.yml']
+    paths: ['apps/comps/**', 'packages/**', 'package.json', 'pnpm-workspace.yaml', 'pnpm-lock.yaml', '.github/workflows/comps.yml', '.github/actions/**']
+
+permissions:
+  contents: read
 
 concurrency:
   group: comps-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  DATABASE_URI: postgres://zeta:zeta@127.0.0.1:5432/zeta_ci
+  PAYLOAD_SECRET: ci-only-not-a-secret
+  APP_ENV: ci
+
 jobs:
-  check:
+  changes:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    services:
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.diff.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: diff
+        uses: ./.github/actions/changed
+        with:
+          paths: '^(apps/comps/|packages/|package\.json$|pnpm-workspace\.yaml$|pnpm-lock\.yaml$|\.github/workflows/comps\.yml$|\.github/actions/)'
+
+  static:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/comps
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4   # version from root package.json "packageManager"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Lint
+        run: pnpm lint
+      - name: Unit tests
+        run: pnpm test
+
+  # Each job below has its own Postgres and file storage, so they cannot disturb each other.
+  db:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services: &services
       postgres:
         image: postgres:16
         env:
@@ -31,42 +81,79 @@ jobs:
     defaults:
       run:
         working-directory: apps/comps
-    env:
-      DATABASE_URI: postgres://zeta:zeta@127.0.0.1:5432/zeta_ci
-      PAYLOAD_SECRET: ci-only-not-a-secret
-      APP_ENV: ci
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4   # version from root package.json "packageManager"
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-
-      - name: Typecheck
-        run: pnpm typecheck
-      - name: Lint
-        run: pnpm lint
-      - name: Unit tests
-        run: pnpm test
+      - uses: ./.github/actions/file-storage
       - name: Migrate (CMS owns the schema)
         working-directory: apps/cms
         run: pnpm payload migrate
       - name: Local API tests
         run: pnpm test:db
+
+  # E2E (app PRD §17.2): Chromium + WebKit, light + dark, against `next start`, one job per
+  # Playwright project. "writes" (tests that change data) gets a job of its own.
+  e2e:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chromium-light, chromium-dark, webkit-light, webkit-dark, writes]
+    services: *services
+    defaults:
+      run:
+        working-directory: apps/comps
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/file-storage
+      - name: Migrate (CMS owns the schema)
+        working-directory: apps/cms
+        run: pnpm payload migrate
       - name: Build
         run: pnpm build
-      # E2E (app PRD §17.2): Chromium + WebKit, light + dark, against `next start`.
-      - name: Install Playwright browsers
-        run: pnpm exec playwright install --with-deps chromium webkit
+      # Every job needs Chromium: the shared sign-in ("setup") runs in it.
+      - name: Install browsers
+        run: pnpm exec playwright install --with-deps chromium ${{ startsWith(matrix.project, 'webkit') && 'webkit' || '' }}
       - name: E2E
-        run: pnpm test:e2e
+        env:
+          E2E_SPLIT: '1'
+        run: pnpm test:e2e --project=${{ matrix.project }}
       - name: Upload Playwright report
         if: ${{ failure() }}
         uses: actions/upload-artifact@v4
         with:
-          name: comps-playwright-report
+          name: comps-playwright-report-${{ matrix.project }}
           path: apps/comps/playwright-report/
           retention-days: 7
+
+  result:
+    name: comps result
+    needs: [changes, static, db, e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed, or Comps was not touched
+        env:
+          RUN: ${{ needs.changes.outputs.run }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "run=$RUN results=$RESULTS"
+          [ "$RUN" = true ] && want='success success success success' || want='success skipped skipped skipped'
+          [ -n "$RUN" ] && [ "$RESULTS" = "$want" ]

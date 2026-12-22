@@ -1,21 +1,39 @@
 name: cms
 
-# Runs on every PR and on main. main has no branch protection, so a red check does not block a
-# merge — read it before merging. A failing tests/parity case is a finding, never a re-baseline.
+# Runs on every pull request ("changes" skips the work when the CMS is not touched) and on main.
+# A failing tests/parity case is a finding, never a re-baseline.
 on:
   workflow_dispatch:
   pull_request:
-    paths: ['apps/cms/**', 'packages/**', 'pnpm-workspace.yaml', 'pnpm-lock.yaml', '.github/workflows/cms.yml']
   push:
     branches: [main]
-    paths: ['apps/cms/**', 'packages/**', 'pnpm-workspace.yaml', 'pnpm-lock.yaml', '.github/workflows/cms.yml']
+    paths: ['package.json', 'apps/cms/**', 'packages/**', 'pnpm-workspace.yaml', 'pnpm-lock.yaml', '.github/workflows/cms.yml']
 
 concurrency:
   group: cms-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: .
+    outputs:
+      run: ${{ steps.diff.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: diff
+        uses: ./.github/actions/changed
+        with:
+          paths: '^(apps/cms/|packages/|package\.json$|pnpm-workspace\.yaml$|pnpm-lock\.yaml$|\.github/workflows/cms\.yml$|\.github/actions/changed/)'
+
   check:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -73,3 +91,23 @@ jobs:
       # Dev mode hides route-config errors that only next build rejects.
       - name: Build
         run: pnpm build
+
+  # Always reports, so it can be a required check without blocking pull requests for other apps.
+  result:
+    name: cms result
+    needs: [changes, check]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - name: The job passed, or this app was not touched
+        env:
+          RUN: ${{ needs.changes.outputs.run }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "run=$RUN results=$RESULTS"
+          [ "$RUN" = true ] && want='success success' || want='success skipped'
+          [ -n "$RUN" ] && [ "$RESULTS" = "$want" ]

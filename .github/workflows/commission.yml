@@ -12,16 +12,34 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['apps/commission/**', 'packages/**', 'pnpm-workspace.yaml', 'pnpm-lock.yaml', '.github/workflows/commission.yml']
+    paths: ['package.json', 'apps/commission/**', 'packages/**', 'pnpm-workspace.yaml', 'pnpm-lock.yaml', '.github/workflows/commission.yml']
   pull_request:
-    paths: ['apps/commission/**', 'packages/**', 'pnpm-workspace.yaml', 'pnpm-lock.yaml', '.github/workflows/commission.yml']
 
 defaults:
   run:
     working-directory: apps/commission
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: .
+    outputs:
+      run: ${{ steps.diff.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: diff
+        uses: ./.github/actions/changed
+        with:
+          paths: '^(apps/commission/|packages/|package\.json$|pnpm-workspace\.yaml$|pnpm-lock\.yaml$|\.github/workflows/commission\.yml$|\.github/actions/changed/)'
+
   verify:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
 
     env:
@@ -199,3 +217,23 @@ jobs:
           name: playwright-report
           path: apps/commission/playwright-report/
           retention-days: 7
+
+  # Always reports, so it can be a required check without blocking pull requests for other apps.
+  result:
+    name: commission result
+    needs: [changes, verify]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - name: The job passed, or this app was not touched
+        env:
+          RUN: ${{ needs.changes.outputs.run }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "run=$RUN results=$RESULTS"
+          [ "$RUN" = true ] && want='success success' || want='success skipped'
+          [ -n "$RUN" ] && [ "$RESULTS" = "$want" ]

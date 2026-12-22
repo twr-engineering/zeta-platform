@@ -10,6 +10,8 @@ import { defineConfig, devices } from '@playwright/test'
  */
 const PORT = 3913
 const REMOTE = process.env.E2E_BASE_URL?.replace(/\/$/, '')
+// CI runs each project in its own job with its own database (E2E_SPLIT), so "writes" need not wait for the others.
+const SPLIT = !!process.env.E2E_SPLIT
 const baseURL = REMOTE ?? `http://localhost:${PORT}`
 
 export default defineConfig({
@@ -34,7 +36,7 @@ export default defineConfig({
       // One at a time: a Settings rename in one file must not race a save in another.
       workers: 1,
       fullyParallel: false,
-      dependencies: ['chromium-light', 'chromium-dark', 'webkit-light', 'webkit-dark'],
+      dependencies: SPLIT ? ['setup'] : ['chromium-light', 'chromium-dark', 'webkit-light', 'webkit-dark'],
     },
   ],
   webServer: REMOTE
