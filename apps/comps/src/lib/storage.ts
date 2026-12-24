@@ -17,6 +17,8 @@ import {
 } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 
+import { LINK_SECONDS, PHOTO_PERIOD_SECONDS, photoPeriod } from './files'
+
 export type BucketKind = 'photos' | 'documents'
 
 type Config = { endpoint: string; region: string; accessKeyId: string; secretAccessKey: string; photos: string; documents: string }
@@ -89,13 +91,14 @@ export async function presignPut(kind: BucketKind, key: string, o: { bytes: numb
 
 /**
  * A signed GET link. `download` makes the store answer `Content-Disposition: attachment` with the
- * file name; `contentType` overrides the stored type (unsafe documents go as octet-stream).
- * `signingDate` is for tests of expiry.
+ * file name; `contentType` overrides the stored type (unsafe documents go as octet-stream);
+ * `cacheControl` is the `Cache-Control` the store answers with.
+ * `signingDate` is for photo links (`presignPhoto`) and tests of expiry.
  */
 export async function presignGet(
   kind: BucketKind,
   key: string,
-  o: { expiresIn: number; download?: string; contentType?: string; signingDate?: Date },
+  o: { expiresIn: number; download?: string; contentType?: string; cacheControl?: string; signingDate?: Date },
 ): Promise<string> {
   const { c, s3 } = need()
   return getSignedUrl(
@@ -105,10 +108,23 @@ export async function presignGet(
       Key: key,
       ...(o.download ? { ResponseContentDisposition: attachment(o.download) } : {}),
       ...(o.contentType ? { ResponseContentType: o.contentType } : {}),
+      ...(o.cacheControl ? { ResponseCacheControl: o.cacheControl } : {}),
     }),
     { expiresIn: o.expiresIn, ...(o.signingDate ? { signingDate: o.signingDate } : {}) },
   )
 }
+
+/**
+ * A photo link for the team app: the same address for a whole period (`photoPeriod`), and the
+ * browser may keep the picture (never a shared cache). Photo files never change under their key.
+ * The setting is part of the signed address, so it must stay a fixed text.
+ */
+export const presignPhoto = (key: string): Promise<string> =>
+  presignGet('photos', key, {
+    expiresIn: LINK_SECONDS.photo,
+    cacheControl: `private, max-age=${PHOTO_PERIOD_SECONDS}, immutable`,
+    signingDate: new Date(photoPeriod(Date.now())),
+  })
 
 /** `attachment; filename="…"; filename*=UTF-8''…` with the name made safe for a header. */
 export function attachment(name: string): string {

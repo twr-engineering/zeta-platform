@@ -21,6 +21,7 @@ import {
   UUID,
   cleanFileName,
   downloadType,
+  photoPeriod,
   photoType,
   sniff,
   uploadRequestOk,
@@ -29,7 +30,7 @@ import {
 } from './files'
 import { addHistory, lockListing, oneListing, type HistoryJSON, type ListingJSON } from './data-listings'
 import { makePhoto, photoKeys, PHOTO_WIDTHS, type PhotoWidth } from './photos'
-import { deleteKeys, getBytes, headSize, presignGet, presignPut, putBytes, storageConfigured, type BucketKind } from './storage'
+import { deleteKeys, getBytes, headSize, presignGet, presignPhoto, presignPut, putBytes, storageConfigured, type BucketKind } from './storage'
 
 const bucket = (kind: FileKind): BucketKind => (kind === 'photo' ? 'photos' : 'documents')
 const storageOff: Fail = { error: 'unavailable', message: FILE_COPY.storageOff }
@@ -101,7 +102,7 @@ export async function confirmUpload(ctx: Ctx, uploadId: string): Promise<Confirm
   const kind = row.kind as FileKind
   const out = (previewKey?: string | null): Promise<ConfirmOut> | ConfirmOut =>
     previewKey
-      ? presignGet('photos', previewKey, { expiresIn: LINK_SECONDS.photo }).then((previewUrl) => ({ uploadId, kind, fileName: row.fileName, bytes: Number(row.bytes), previewUrl }))
+      ? presignPhoto(previewKey).then((previewUrl) => ({ uploadId, kind, fileName: row.fileName, bytes: Number(row.bytes), previewUrl }))
       : { uploadId, kind, fileName: row.fileName, bytes: Number(row.bytes) }
   if (row.status === 'confirmed') return out(kind === 'photo' ? (row.variants as Variants | null)?.['400'] : null)
 
@@ -288,7 +289,7 @@ export async function documentsOf(ctx: Ctx, req: Req | undefined, listingId: num
   return docs.docs.map((d) => ({ id: d.id, slot: d.slot as DocSlot, fileName: d.fileName, bytes: Number(d.bytes), uploadedOn: d.uploadedOn ?? '' }))
 }
 
-/** The listing's live photos, cover first, each with signed links valid 12 hours (03 §8.3). */
+/** The listing's live photos, cover first, each with signed links valid for up to 12 hours (03 §8.3). */
 export async function photosOf(ctx: Ctx, req: Req | undefined, listingId: number): Promise<PhotoJSON[]> {
   const res = await ctx.payload.find({ collection: 'comps-listing-photos', where: { listing: { equals: listingId } }, sort: 'position', depth: 0, pagination: false, ...as(ctx, req) })
   if (!res.docs.length || !storageConfigured()) return []
@@ -296,7 +297,7 @@ export async function photosOf(ctx: Ctx, req: Req | undefined, listingId: number
     res.docs.map(async (p) => {
       const v = p.variants as Variants
       const urls = {} as Record<PhotoWidth, string>
-      for (const w of PHOTO_WIDTHS) urls[w] = await presignGet('photos', v[`${w}`], { expiresIn: LINK_SECONDS.photo })
+      for (const w of PHOTO_WIDTHS) urls[w] = await presignPhoto(v[`${w}`])
       return { id: p.id, position: Number(p.position), width: Number(p.width), height: Number(p.height), urls }
     }),
   )
@@ -305,7 +306,9 @@ export async function photosOf(ctx: Ctx, req: Req | undefined, listingId: number
 /** GET /api/listings/{id}/photos/links */
 export async function photoLinks(ctx: Ctx, listingId: number): Promise<{ photos: PhotoJSON[]; expiresAt: string } | Fail> {
   if (!(await oneListing(ctx, {}, listingId))) return { error: 'not_found' }
-  return { photos: await photosOf(ctx, undefined, listingId), expiresAt: expiresIn(LINK_SECONDS.photo) }
+  // Taken before signing, so it is never later than the links' real end.
+  const expiresAt = new Date(photoPeriod(Date.now()) + LINK_SECONDS.photo * 1000).toISOString()
+  return { photos: await photosOf(ctx, undefined, listingId), expiresAt }
 }
 
 /**

@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { isFail, txSql, type Ctx } from '@/lib/data'
 import { attachDocuments, confirmUpload, documentLink, photoLinks, removeDocument, startUpload } from '@/lib/data-files'
+import { PHOTO_PERIOD_SECONDS } from '@/lib/files'
 import { createListing, getListing, loadListings, patchListing, trashListing, type ListingJSON } from '@/lib/data-listings'
 import { purgeListings, runPurge } from '@/lib/purge'
 import { ensureBuckets, listKeys, presignGet, storageConfigured } from '@/lib/storage'
@@ -152,6 +153,30 @@ describe('photos on a listing (03 §5, DATA-012)', () => {
     expect(ok(await photoLinks(ctx, l.id)).photos.map((p) => p.id)).toEqual(after.photos.map((p) => p.id))
     // The bootstrap list carries the same cover.
     expect((await loadListings(ctx)).find((x) => x.id === l.id)?.coverPhoto?.id).toBe(pc)
+  })
+
+  it('a photo link stays the same between loads, lets the browser keep the picture, and dies at its stated end', async () => {
+    const id = await photo('keep.jpg')
+    const l = await listing({ photos: { order: [id] } })
+    // Never across the change of period.
+    const left = PHOTO_PERIOD_SECONDS * 1000 - (Date.now() % (PHOTO_PERIOD_SECONDS * 1000))
+    if (left < 10_000) await new Promise((r) => setTimeout(r, left + 100))
+    const cover = async () => (await loadListings(ctx)).find((x) => x.id === l.id)!.coverPhoto!.url
+    const first = await cover()
+    await new Promise((r) => setTimeout(r, 1100)) // signing times are whole seconds
+    expect(await cover()).toBe(first)
+    const got = ok(await photoLinks(ctx, l.id))
+    expect(got.photos[0].urls[400]).toBe(await cover())
+    const res = await fetch(first)
+    expect(res.status).toBe(200)
+    expect(res.headers.get('cache-control')).toBe('private, max-age=21600, immutable')
+    const q = new URL(got.photos[0].urls[400]).searchParams
+    const signed = Date.parse(q.get('X-Amz-Date')!.replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/, '$1-$2-$3T$4:$5:$6Z'))
+    expect(Date.parse(got.expiresAt)).toBe(signed + Number(q.get('X-Amz-Expires')) * 1000)
+    expect(Date.parse(got.expiresAt) - Date.now()).toBeGreaterThan(5.9 * 3600_000)
+    // Past 12 hours the store refuses it.
+    const old = await presignGet('photos', `photos/${id}/w400.webp`, { expiresIn: 12 * 3600, signingDate: new Date(Date.now() - 12 * 3600_000 - 60_000) })
+    expect((await fetch(old)).status).toBe(403)
   })
 
   it('DATA-012: more than 20 photos are refused; a photo of another listing too', async () => {

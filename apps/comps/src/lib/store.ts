@@ -8,6 +8,7 @@ import { DEFAULT_BAR, keepFitting, typeInfoOf, type BarState, type Fx, type Sort
 import type { TrendBy } from './rates'
 import { DEFAULT_CMA_SETTINGS, type CmaSettings } from './cma'
 import type { Furn } from './deals'
+import { photoPeriod } from './files'
 import { compsPool } from './pool'
 import type { ListingJSON } from './data-listings'
 import type { SyncJSON } from './data-sync'
@@ -31,6 +32,11 @@ type DataState = {
   today: string
   /** Where the next `GET /api/sync` starts (v2 part 03 §3). */
   cursor: string
+  /**
+   * The period (`photoPeriod`, server time) the photo links on screen were signed in. When it moves
+   * on, whatever shows photos asks for new links while the old ones still have 6 hours left.
+   */
+  photosFrom: number
   /** Rows changed by others since the cursor (every 30 s, on focus, back online, at Manila midnight). */
   sync: () => Promise<void>
   /** Cities in forms, used for comps or holding a place, each with its barangays (v2 part 03 §3). */
@@ -248,14 +254,15 @@ export function toLogin() {
 
 let syncing = false
 
-async function fetchBootstrap(): Promise<BootstrapJSON> {
+async function fetchBootstrap(): Promise<BootstrapJSON & { photosFrom: number }> {
   const res = await fetch('/api/bootstrap', { cache: 'no-store', credentials: 'same-origin' })
   if (res.status === 401) {
     toLogin()
     throw new Error('unauthenticated')
   }
   if (!res.ok) throw new Error(`bootstrap ${res.status}`)
-  return res.json()
+  const data = (await res.json()) as BootstrapJSON
+  return { ...data, photosFrom: photoPeriod(Date.parse(data.cursor)) }
 }
 
 export const useData = create<DataState>()((set, get) => ({
@@ -265,6 +272,7 @@ export const useData = create<DataState>()((set, get) => ({
   listings: [],
   today: '',
   cursor: '',
+  photosFrom: 0,
   sync: async () => {
     const st = get()
     if (st.status !== 'ready' || !st.cursor || syncing) return
@@ -292,6 +300,18 @@ export const useData = create<DataState>()((set, get) => ({
         today: d.today,
         cursor: d.cursor,
       })
+      // New cover links before the old ones run out (a tab left open). Only the links are taken from
+      // the answer, so a save made meanwhile stays. If it fails, the next tick tries again.
+      if (photoPeriod(Date.parse(d.cursor)) <= get().photosFrom) return
+      const fresh = await fetchBootstrap()
+      const covers = new Map(fresh.listings.map((l) => [l.id, l.coverPhoto]))
+      set((s) => ({
+        photosFrom: fresh.photosFrom,
+        listings: s.listings.map((l) => {
+          const c = covers.get(l.id)
+          return c && c.id === l.coverPhoto?.id ? { ...l, coverPhoto: c } : l
+        }),
+      }))
     } catch {
       // Offline or a blip: the next tick tries again.
     } finally {
@@ -410,6 +430,25 @@ export async function api<T>(path: string, method: string, body?: unknown): Prom
   if (res.ok) return { ok: true, status: res.status, data: json as T }
   const err = (json as { error?: { code?: string; message?: string; field?: string } } | null)?.error
   return { ok: false, status: res.status, code: err?.code ?? 'server', message: err?.message, field: err?.field, body: json }
+}
+
+/** No answer, or the server's own trouble: worth asking again. */
+export const passing = (r: { ok: boolean; status: number }) => !r.ok && (r.status === 0 || r.status === 429 || r.status >= 500)
+
+/** Runs `go` now and again every 30 s until it answers true. Returns how to stop. */
+export function keepTrying(go: () => Promise<boolean>): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let stopped = false
+  const run = async () => {
+    // An answer cut off half way throws: that counts as not done.
+    const done = await go().catch(() => false)
+    if (!done && !stopped) timer = setTimeout(run, 30_000)
+  }
+  void run()
+  return () => {
+    stopped = true
+    clearTimeout(timer)
+  }
 }
 
 /** Deals in cities used for comps (lib/pool): what Closed deals, Market rates and the CMA count. */

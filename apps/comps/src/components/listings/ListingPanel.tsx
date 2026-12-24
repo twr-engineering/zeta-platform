@@ -11,7 +11,7 @@ import type { DocumentJSON, PhotoJSON } from '@/lib/data-files'
 import { listingUrl } from '@/lib/listing'
 import { pcChip, priceCheck } from '@/lib/listings'
 import { lFacts, lName, mediaLink, panelPrice, statusPill, type LRow } from '@/lib/listings/view'
-import { api, useCompsDeals, useData } from '@/lib/store'
+import { api, keepTrying, passing, useCompsDeals, useData } from '@/lib/store'
 
 import { CloseDialog, TakeOffDialog } from './ListingDialogs'
 import { PhotoGallery } from './PhotoGallery'
@@ -69,17 +69,23 @@ export function ListingPanel() {
   }, [sel])
 
   const version = r?.l.version
+  // A new period: the panel's photos need new links too (`photosFrom` in the store).
+  const photosFrom = useData((s) => s.photosFrom)
   useEffect(() => {
     if (sel === null || version === undefined) return
     let dead = false
-    void api<{ listing: ListingJSON; history: HistoryJSON[]; photos: PhotoJSON[]; documents: DocumentJSON[] }>(`/api/listings/${sel}`, 'GET').then((res) => {
-      if (dead || !res.ok) return
+    const stop = keepTrying(async () => {
+      const res = await api<{ listing: ListingJSON; history: HistoryJSON[]; photos: PhotoJSON[]; documents: DocumentJSON[] }>(`/api/listings/${sel}`, 'GET')
+      if (dead) return true
+      if (!res.ok) return !passing(res)
       setDetail({ id: sel, version: res.data.listing.version, history: res.data.history, photos: res.data.photos, documents: res.data.documents })
+      return true
     })
     return () => {
       dead = true
+      stop()
     }
-  }, [sel, version])
+  }, [sel, version, photosFrom])
 
   const close = () => {
     const id = sel
