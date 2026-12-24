@@ -354,7 +354,14 @@ test.describe.serial('a deal made by Mark sold', { tag: '@write' }, () => {
 
     await page.locator('#dpEdit').click()
     await expect(page.locator('#aSub')).toContainText(`This deal came from listing ${l.code}.`)
-    for (const id of ['#aPin', '#aLoc', '#aType', '#aArea']) await expect(page.locator(id)).toBeDisabled()
+    // Locked, and grey so it shows: the same as each other, and not the same as a box that can be changed.
+    const open = await css(page, '#aNote', 'background-color')
+    const grey = await css(page, '#aType', 'background-color')
+    expect(grey).not.toBe(open)
+    for (const id of ['#aPin', '#aLoc', '#aType', '#aArea']) {
+      await expect(page.locator(id)).toBeDisabled()
+      await expect(page.locator(id)).toHaveCSS('background-color', grey)
+    }
     await expect(page.getByRole('button', { name: 'Delete deal' })).toHaveCount(0)
     const refused = await request.patch(`/api/deals/${deal.id}`, { headers, data: { version: deal.version, changes: { area: '101' } } })
     expect(refused.status()).toBe(422)
