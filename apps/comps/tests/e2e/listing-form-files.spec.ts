@@ -31,7 +31,8 @@ test('photos: add, cover badge, menu moves, remove all; Cancel keeps nothing (06
   await addPhotos(page, [await photo('a.jpg', '#c00'), await photo('b.jpg', '#0c0'), await photo('c.jpg', '#00c')])
   const tiles = page.locator('.lfphoto:not(.addtile)')
   await expect(tiles).toHaveCount(3)
-  await expect(tiles.locator('img')).toHaveCount(3)
+  // The three real uploads: the first ones on a new GitHub runner can take longer than the usual 5 seconds.
+  await expect(tiles.locator('img')).toHaveCount(3, { timeout: 15_000 })
   await expect(tiles.first().locator('.lfcover')).toHaveText('Cover')
   await expect(page.locator('#lfPhotos')).toContainText('3 photos. Drag to reorder; the first one is the cover.')
   await page.getByRole('button', { name: 'Photo 3 options' }).click()

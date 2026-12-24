@@ -1,0 +1,20 @@
+name: Migrate the test database
+description: Runs the CMS migrations, then checks that every one was applied. Run after pnpm install, with DATABASE_URI set.
+runs:
+  using: composite
+  steps:
+    # "payload migrate" can stop before it starts and still exit 0 (comps run #32), and the tests
+    # then fail on missing tables. So count what was applied, and try again when some are missing.
+    - shell: bash
+      working-directory: ${{ github.workspace }}/apps/cms
+      run: |
+        set -euo pipefail
+        want=$(find ../../packages/cms-config/src/migrations -name '*.ts' ! -name index.ts | wc -l)
+        for i in 1 2 3; do
+          pnpm payload migrate
+          have=$(psql "$DATABASE_URI" -Atc 'select count(*) from cms.payload_migrations' || echo 0)
+          echo "migrations applied: $have of $want"
+          [ "$have" -eq "$want" ] && exit 0
+        done
+        echo "::error::Only $have of $want migrations were applied."
+        exit 1

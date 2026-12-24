@@ -116,6 +116,17 @@ test('phones: list first, the floating button swaps to the map (LST-051, LST-052
   await expect(page.locator('.lcard').first()).toBeVisible()
 })
 
+test('phones: one column even before the script has measured the window (06a §6)', async ({ page }) => {
+  await open(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  // The desktop class on a phone-width window: the state a page is in until its resize event arrives.
+  const columns = await page.locator('.lbody').evaluate((el) => {
+    el.setAttribute('class', 'lbody withmap')
+    return getComputedStyle(el).gridTemplateColumns.split(' ').length
+  })
+  expect(columns).toBe(1)
+})
+
 test.describe.serial('all cities', { tag: '@write' }, () => {
   test('two cities: zoom out to all cities, then open one (MAP-009, MAP-010)', async ({ page, baseURL }) => {
     const boot = await (await page.request.get('/api/bootstrap')).json()

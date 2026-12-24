@@ -1052,6 +1052,8 @@ dialog.ldlg { width: min(520px, 100vw - 32px); max-height: calc(100dvh - 32px); 
 
 /* ---------- v2 Listings map (PRD v2 06a §1, §6; 07 §3) ---------- */
 .lbody.withmap { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: start; }
+/* One column on phones from the first paint, not only once the script has measured the window (06a §6). */
+@media (max-width: 760px) { .lbody.withmap { grid-template-columns: minmax(0, 1fr); } }
 .lmapcol { position: sticky; top: calc(84px + env(safe-area-inset-top, 0px)); display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .lbody.narrow .lmapcol { position: static; }
 .lbody.narrow { padding-bottom: 76px; }
