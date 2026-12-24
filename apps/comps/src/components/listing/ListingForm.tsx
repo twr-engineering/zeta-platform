@@ -252,6 +252,14 @@ export function ListingForm({ id }: { id: number | null }) {
   }
 
   // ----- moving between steps -----
+  // On phones the step bar scrolls sideways: keep the current step in view, also when Edit first opens (#111).
+  const steps = useRef<HTMLElement>(null)
+  const ready = !!f && !!done
+  useEffect(() => {
+    const row = steps.current
+    const cur = row?.querySelector<HTMLElement>('[aria-current="step"]')
+    if (row && cur) row.scrollLeft = cur.offsetLeft - (row.clientWidth - cur.offsetWidth) / 2
+  }, [step, ready])
   const goStep = (n: Step, focusQ = true) => {
     if (n !== step) setLeft((v) => new Set(v).add(step))
     setStep(n)
@@ -474,7 +482,7 @@ export function ListingForm({ id }: { id: number | null }) {
           </div>
         </div>
         <div className="lfwiz">
-          <nav className="lfsteps" aria-label="Steps">
+          <nav className="lfsteps" aria-label="Steps" ref={steps}>
             {STEPS.map((n) => {
               const own = needs.filter((x) => x.step === n)
               const show = visited.has(n) && n !== step

@@ -63,7 +63,7 @@ export function ListingList() {
           </p>
         </div>
         <label className="lsort">
-          <span>Sort</span>
+          <span className="srl">Sort</span>
           <select id="lSort" value={lst.sort} onChange={(e) => setLst({ sort: e.target.value as LSort })}>
             {L_SORTS.map(([v, label]) => (
               <option key={v} value={v}>

@@ -64,7 +64,7 @@ export function TopBar({ name }: { name: string }) {
         </GuardedLink>
         <nav className="tabs" aria-label="Sections">
           {TABS.map((t) => (
-            <GuardedLink key={t.href} className="tab" href={t.href} aria-current={pathname === t.href || (t.href === '/listings' && onListings) ? 'page' : undefined} title={'title' in t ? t.title : undefined}>
+            <GuardedLink key={t.href} className="tab" href={t.href} aria-current={pathname === t.href || (t.href === '/listings' && onListings) || (t.href === '/deals' && onAddOrEdit) ? 'page' : undefined} title={'title' in t ? t.title : undefined}>
               <Icon name={t.icon} className="tabicon" />
               <span>{t.label}</span>
             </GuardedLink>

@@ -6,7 +6,7 @@
  */
 import type { DealJSON, TypeJSON } from './data'
 import type { Form } from './settings'
-import { FIN_OPTS, FURN_OPTS, COND_OPTS, LEGACY_TYPE, hasFurnish, hasRooms, refKey, type TypeInfo } from './deals'
+import { FIN_OPTS, FURN_OPTS, COND_OPTS, LEGACY_TYPE, hasFurnish, hasRooms, propertyKey, refKey, type TypeInfo } from './deals'
 import { MIN_DEALS, pctSorted } from './stats'
 
 // ---------- filter bar (§6.3) ----------
@@ -237,7 +237,10 @@ export const searchText = (d: DealJSON) =>
     .map((x) => String(x ?? '').toLowerCase())
     .join(' | ')
 
-/** `searched()`: every word must match, plainly or with punctuation removed. */
+/**
+ * `searched()`: the block and lot typed any way ("blk 1 lot 4" finds "B1 L4", as on Listings), or every
+ * word matches, plainly or with punctuation removed.
+ */
 export function searched<T extends DealJSON>(list: T[], query: string): T[] {
   const words = query
     .toLowerCase()
@@ -245,8 +248,11 @@ export function searched<T extends DealJSON>(list: T[], query: string): T[] {
     .filter(Boolean)
     .map((w) => ({ w, sq: squash(w) }))
   if (!words.length) return list
+  const qk = propertyKey(query)
+  const byKey = qk.length >= 3 && /\d/.test(qk)
   return list.filter((d) => {
-    const { t, tq } = haystack(d)
+    const { t, tq, key } = haystack(d)
+    if (byKey && key.startsWith(qk)) return true
     return words.every(({ w, sq }) => t.includes(w) || (!!sq && tq.includes(sq)))
   })
 }
@@ -255,7 +261,7 @@ export function searched<T extends DealJSON>(list: T[], query: string): T[] {
  * A deal's search text, built once per deal object (NFR-002: 20,000 deals per keystroke). Deals
  * from the store are never mutated, an edit replaces the object, so the cache cannot go stale.
  */
-const HAY = new WeakMap<DealJSON, { t: string; tq: string }>()
+const HAY = new WeakMap<DealJSON, { t: string; tq: string; key: string }>()
 
 /** Fill the search-text cache ahead of the first search. */
 export function warmSearch(deals: DealJSON[]): void {
@@ -265,7 +271,7 @@ function haystack(d: DealJSON) {
   let h = HAY.get(d)
   if (!h) {
     const t = searchText(d)
-    h = { t, tq: squash(t) }
+    h = { t, tq: squash(t), key: propertyKey(d.details) }
     HAY.set(d, h)
   }
   return h
