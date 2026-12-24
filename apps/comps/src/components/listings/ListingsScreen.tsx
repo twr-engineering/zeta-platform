@@ -64,7 +64,6 @@ export function ListingsScreen() {
       <PageHead
         title="Listings"
         sub="Resale and rental listings in every city Zeta sells in. A resale listing marked sold in a comps city adds its closed deal automatically."
-        style={{ paddingTop: 8 }}
       />
       {status === 'error' ? (
         <LoadErrorText text={LISTINGS_FAILED} />

@@ -40,6 +40,8 @@ const PATHS = {
   pin: <><path d="M12 21s-6.5-6.2-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 14.8 12 21 12 21z" /><circle cx="12" cy="9.8" r="2.3" /></>,
   ruler: <><path d="M3.5 15.5 15.5 3.5l5 5-12 12z" /><path d="M7.5 11.5l2 2M10.5 8.5l2 2M13.5 5.5l2 2" /></>,
   copy: <><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" /></>,
+  /** More types: three tiles and a plus. */
+  moreTypes: <><rect x="4" y="4" width="6" height="6" rx="1" /><rect x="14" y="4" width="6" height="6" rx="1" /><rect x="4" y="14" width="6" height="6" rx="1" /><path d="M17 14v6M14 17h6" /></>,
   chart: <path d="M4 20h16M7 16v-4M12 16V8M17 16v-6" />,
   person: <><circle cx="12" cy="8.5" r="3.5" /><path d="M5 20c1.2-3.6 3.8-5.5 7-5.5s5.8 1.9 7 5.5" /></>,
 } as const

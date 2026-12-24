@@ -484,7 +484,7 @@ export function DealScreen({ editId }: { editId?: number }) {
   ]
 
   const head = isEdit ? PAGE_HEADS.edit : PAGE_HEADS.add
-  const detailsPh = zone ? 'Street or landmark, such as corner of Tiano and Hayes' : condo ? 'Unit number, such as Tower 2, 14B' : 'Block and lot, such as B22 L27'
+  const detailsPh = zone ? 'Such as Tiano St' : condo ? 'Such as Tower 2, 14B' : 'Such as B22 L27'
 
   return (
     <main className={'addwrap' + (fromListing ? ' locked' : '')}>

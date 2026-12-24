@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
 
 /** Page head (app PRD §6.1): one h1 per page (A11Y-003), subtitle in --muted. */
-export function PageHead({ title, sub, after, style }: { title: string; sub?: string | null; after?: ReactNode; style?: React.CSSProperties }) {
+export function PageHead({ title, sub, after }: { title: string; sub?: string | null; after?: ReactNode }) {
   return (
-    <div className="pagehead" style={style}>
+    <div className="pagehead">
       <h1>
         {title}
         {after}

@@ -380,7 +380,8 @@ export function SettingsScreen({ initialTab }: { initialTab: Tab }) {
             else openDlg({ kind: 'type', editing: types.find((t) => t.id === menu.id) ?? null })
           }}
           onToggle={() => {
-            closeMenu(false)
+            // Back to the row's "⋯", so a keyboard user keeps their place.
+            closeMenu(true)
             toggleHidden(menu.kind, menu.id)
           }}
           onDelete={() => {

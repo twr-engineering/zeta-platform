@@ -234,7 +234,7 @@ function Step1(p: Props) {
           })}
           {more.length > 0 && !open && (
             <button type="button" className="lftile more" onClick={() => setOpen(true)}>
-              <Icon name="copy" />
+              <Icon name="moreTypes" />
               <span>More types ({more.length})</span>
             </button>
           )}
@@ -563,7 +563,7 @@ function Step3(p: Props) {
   return (
     <>
       <Head n={3} q="Tell us about the property" line="Fill in what you know. You can add the rest later." p={p} />
-      <div className="lfgrid">
+      <div className="lfgrid fit">
         <div className="lffield">
           <Lab htmlFor="lfArea" tip="area">
             {x.lot ? 'Lot area (sqm)' : 'Floor area (sqm)'}
@@ -589,60 +589,6 @@ function Step3(p: Props) {
             <Err field="frontage" p={p} />
           </div>
         )}
-        {x.condo && (
-          <div className="lffield">
-            <Lab htmlFor="lfFloor">Floor level</Lab>
-            <input id="lfFloor" inputMode="numeric" placeholder="Such as 14" value={f.floorLevel} onChange={(e) => set({ floorLevel: e.target.value })} onKeyDown={onEnterNext(p)} {...errAttrs('floorLevel', p)} />
-            <Err field="floorLevel" p={p} />
-          </div>
-        )}
-        {x.house && (
-          <div className="lffield">
-            <Lab htmlFor="lfYear">Year built</Lab>
-            <input id="lfYear" inputMode="numeric" placeholder="Such as 2018" value={f.yearBuilt} onChange={(e) => set({ yearBuilt: e.target.value })} onKeyDown={onEnterNext(p)} {...errAttrs('yearBuilt', p)} />
-            <Err field="yearBuilt" p={p} />
-          </div>
-        )}
-        {x.house && (
-          <div className="lffield">
-            <Lab htmlFor="lfCond">Condition</Lab>
-            <select id="lfCond" value={f.condition} onChange={(e) => set({ condition: e.target.value })}>
-              <option value="">Select</option>
-              {conds.map(([v, l]) => (
-                <option key={v} value={v}>
-                  {l}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-        {x.furnish && (
-          <div className="lffield">
-            <Lab htmlFor="lfFurn" tip="furnish">
-              Furnishing
-            </Lab>
-            <select id="lfFurn" value={f.furnishing} onChange={(e) => set({ furnishing: e.target.value })}>
-              <option value="">Select</option>
-              {furns.map(([v, l]) => (
-                <option key={v} value={v}>
-                  {l}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-        {x.condo && (f.parking ?? 0) > 0 && (
-          <div className="lffield">
-            <Lab htmlFor="lfParkIncl" tip="parkincl">
-              Parking in the price?
-            </Lab>
-            <select id="lfParkIncl" value={f.parkingIncluded} onChange={(e) => set({ parkingIncluded: e.target.value })}>
-              <option value="">Select</option>
-              <option value="Included">Yes, included</option>
-              <option value="Separate">No, sold separately</option>
-            </select>
-          </div>
-        )}
       </div>
       {(x.rooms || x.parking) && (
         <div className="lfctrs">
@@ -650,6 +596,64 @@ function Step3(p: Props) {
           {x.rooms && <Counter k="baths" p={p} />}
           {x.parking && <Counter k="parking" p={p} />}
           {x.house && <Counter k="storeys" p={p} />}
+        </div>
+      )}
+      {(x.house || x.condo || x.furnish) && (
+        <div className="lfgrid fit">
+          {x.condo && (f.parking ?? 0) > 0 && (
+            <div className="lffield">
+              <Lab htmlFor="lfParkIncl" tip="parkincl">
+                Parking in the price?
+              </Lab>
+              <select id="lfParkIncl" value={f.parkingIncluded} onChange={(e) => set({ parkingIncluded: e.target.value })}>
+                <option value="">Select</option>
+                <option value="Included">Yes, included</option>
+                <option value="Separate">No, sold separately</option>
+              </select>
+            </div>
+          )}
+          {x.condo && (
+            <div className="lffield">
+              <Lab htmlFor="lfFloor">Floor level</Lab>
+              <input id="lfFloor" inputMode="numeric" placeholder="Such as 14" value={f.floorLevel} onChange={(e) => set({ floorLevel: e.target.value })} onKeyDown={onEnterNext(p)} {...errAttrs('floorLevel', p)} />
+              <Err field="floorLevel" p={p} />
+            </div>
+          )}
+          {x.house && (
+            <div className="lffield">
+              <Lab htmlFor="lfCond">Condition</Lab>
+              <select id="lfCond" value={f.condition} onChange={(e) => set({ condition: e.target.value })}>
+                <option value="">Select</option>
+                {conds.map(([v, l]) => (
+                  <option key={v} value={v}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          {x.house && (
+            <div className="lffield">
+              <Lab htmlFor="lfYear">Year built</Lab>
+              <input id="lfYear" inputMode="numeric" placeholder="Such as 2018" value={f.yearBuilt} onChange={(e) => set({ yearBuilt: e.target.value })} onKeyDown={onEnterNext(p)} {...errAttrs('yearBuilt', p)} />
+              <Err field="yearBuilt" p={p} />
+            </div>
+          )}
+          {x.furnish && (
+            <div className="lffield">
+              <Lab htmlFor="lfFurn" tip="furnish">
+                Furnishing
+              </Lab>
+              <select id="lfFurn" value={f.furnishing} onChange={(e) => set({ furnishing: e.target.value })}>
+                <option value="">Select</option>
+                {furns.map(([v, l]) => (
+                  <option key={v} value={v}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
       )}
       {x.lot && (

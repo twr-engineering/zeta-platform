@@ -10,7 +10,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const { tab } = await searchParams
   return (
     <main className="addwrap" style={{ maxWidth: 1040 }}>
-      <PageHead title={PAGE_HEADS.settings.title} sub={PAGE_HEADS.settings.sub} style={{ paddingTop: 8 }} />
+      <PageHead title={PAGE_HEADS.settings.title} sub={PAGE_HEADS.settings.sub} />
       <SettingsScreen initialTab={tab === 'types' ? 'types' : tab === 'cities' ? 'cities' : 'locs'} />
     </main>
   )

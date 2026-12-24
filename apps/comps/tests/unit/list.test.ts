@@ -159,6 +159,12 @@ describe('search and sort (§8.7, §7.1.4)', () => {
     expect(searched(DEALS, '   ')).toHaveLength(75)
     expect(searched(DEALS, 'old masterson').map((d) => d.ref)).toEqual(['X01'])
   })
+  it('finds a block and lot typed any way, from its start (#110)', () => {
+    for (const q of ['blk 22 lot 27', 'Block 22, Lot 27', 'b22 l27', 'B22L27'])
+      expect(searched(DEALS, q).map((d) => d.ref), q).toContain('L01')
+    // The same deals either way, and no more.
+    expect(searched(DEALS, 'blk 22 lot 27')).toHaveLength(searched(DEALS, 'b22 l27').length)
+  })
   it('sorts by each key; ties newest first', () => {
     const pp = sortList(DEALS, 'pp', 'desc').map((d) => d.pp)
     expect(pp).toEqual([...pp].sort((a, b) => b - a))

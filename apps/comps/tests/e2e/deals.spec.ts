@@ -49,14 +49,14 @@ test('Townhouse shows and hides the right fields (ADD-001)', async ({ page }) =>
   await pickPlace(page, 'Uptown main road, north stretch')
   await expect(page.locator('#aFrontL')).toHaveText('Frontage (m)')
   await expect(page.locator('#aBLL')).toHaveText('Property details, optional')
-  await expect(page.locator('#aBL')).toHaveAttribute('placeholder', 'Street or landmark, such as corner of Tiano and Hayes')
+  await expect(page.locator('#aBL')).toHaveAttribute('placeholder', 'Such as Tiano St')
   await expectNoSidewaysScroll(page)
 })
 
 test('placeholders read as examples on the add form and both Settings dialogs (R15, ADD-007)', async ({ page }) => {
   const allowed = [
-    'Optional', 'Search block and lot, code or place', 'Type a name to search', 'ZTP777 or a listing link', 'Block and lot, such as B22 L27', 'Unit number, such as Tower 2, 14B',
-    'Street or landmark, such as corner of Tiano and Hayes', 'Anything that helps the team compare, such as beside the clubhouse or road widening planned',
+    'Optional', 'Search block and lot, code or place', 'Type a name to search', 'ZTP777 or a listing link',
+    'Anything that helps the team compare, such as beside the clubhouse or road widening planned',
     // v2 part 09 Settings: the phases box.
     'One per line, such as Phase 1A',
   ]
