@@ -13,6 +13,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Read `docs/change-log.md` before starting an issue. It is the process Jong and Julius agreed for bugs and changes.
 - The approved prototype is the source of truth for how the app looks and behaves, because Jong tries and approves each change there first. It is the Claude artifact "Zeta Comps with Listings", and each issue names the version to match. If you cannot open it, say so in the pull request instead of guessing.
 - The PRD is kept out of git while the repo is public. If an issue points to a PRD section you cannot read, ask for that section.
+- `docs/PRODUCT.md`, `docs/DESIGN.md` and `docs/SECURITY.md` in this folder say what must stay true and why. Read the one that fits the change.
 - Every bug fix adds or updates a test that fails without the fix, so the bug cannot quietly return. If an existing test looks wrong, say so instead of changing it to pass.
 - Keep to what the issue asks. List anything else you notice in the pull request.
 - Migrations live in `packages/cms-config/src/migrations`. Add a new one instead of editing one that is already on `main`, because a database that has run it will not run it again.
