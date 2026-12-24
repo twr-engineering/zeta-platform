@@ -2,6 +2,7 @@ import 'server-only'
 
 import { apiError, sameOrigin } from './api'
 import type { Ctx, Fail } from './data'
+import { errorName } from './error-name'
 import { payload } from './payload'
 import { getSessionUser } from './session'
 
@@ -27,7 +28,7 @@ export function route<P = Record<string, string>>(
       const out = await fn({ req, ctx: { payload: await payload(), user: user.raw }, params: await params })
       return out instanceof Response ? out : apiError(out.error, out.message, out.field, out.current, out.extra)
     } catch (e) {
-      console.error(`[comps] ${req.method} ${new URL(req.url).pathname} failed:`, e instanceof Error ? `${e.name}: ${e.message}` : e)
+      console.error(`[comps] ${req.method} ${new URL(req.url).pathname} failed:`, errorName(e))
       return apiError('server')
     }
   }

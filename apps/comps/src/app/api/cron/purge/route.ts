@@ -1,5 +1,6 @@
 import { payload } from '@/lib/payload'
 import { apiError } from '@/lib/api'
+import { errorName } from '@/lib/error-name'
 import { cronAuthorized, runPurge } from '@/lib/purge'
 
 /**
@@ -17,7 +18,7 @@ export async function GET(req: Request) {
     console.info(`[comps] nightly purge: ${result.purged} deal(s), ${result.listings} listing(s), ${result.photos} photo(s), ${result.documents} document(s), ${result.uploads} upload(s), ${result.files} file(s) removed`)
     return Response.json(result, { headers: { 'cache-control': 'no-store' } })
   } catch (e) {
-    console.error('[comps] nightly purge failed:', e instanceof Error ? `${e.name}: ${e.message}` : e)
+    console.error('[comps] nightly purge failed:', errorName(e))
     return apiError('server')
   }
 }
