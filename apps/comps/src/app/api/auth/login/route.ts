@@ -2,6 +2,7 @@ import { createLocalReq, logoutOperation, type PayloadRequest } from 'payload'
 
 import { apiError, readBody, sameOrigin } from '@/lib/api'
 import { LOGIN_COPY as MSG } from '@/lib/copy'
+import { errorName } from '@/lib/error-name'
 import { payload } from '@/lib/payload'
 import { authCookieName, hasCompsAccess, sessionCookieOptions, SESSION_SECONDS } from '@/lib/session'
 import type { User } from '@zeta/cms-config/types'
@@ -50,8 +51,8 @@ export async function POST(req: Request) {
     // error class cannot be checked reliably here (minified names, and the route can hold a
     // different copy of Payload's classes than the one that threw), so go by status.
     if ((e as { status?: number })?.status === 401) return apiError('invalid_credentials', MSG.wrong)
-    // Class and message only: never the request body (NFR-011, no passwords or tokens in logs).
-    console.error('login failed:', (e as Error)?.constructor?.name, (e as Error)?.message)
+    // Name and code only (NFR-011, no passwords or tokens in logs).
+    console.error('login failed:', errorName(e))
     return apiError('server')
   }
 }
