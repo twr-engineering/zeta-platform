@@ -29,7 +29,7 @@ jobs:
       - id: diff
         uses: ./.github/actions/changed
         with:
-          paths: '^(apps/cms/|packages/|package\.json$|pnpm-workspace\.yaml$|pnpm-lock\.yaml$|\.github/workflows/cms\.yml$|\.github/actions/changed/)'
+          paths: '^(apps/cms/|packages/|package\.json$|pnpm-workspace\.yaml$|pnpm-lock\.yaml$|\.github/workflows/cms\.yml$|\.github/actions/(changed|migrate)/)'
 
   check:
     needs: changes
@@ -71,7 +71,7 @@ jobs:
         run: pnpm test
 
       - name: Migrate
-        run: pnpm payload migrate
+        uses: ./.github/actions/migrate
       # Dev auto-push is off, so a collection change without a committed migration would ship a
       # schema the database never gets. --skip-empty writes a file only when the schema drifted.
       - name: Schema matches committed migrations
