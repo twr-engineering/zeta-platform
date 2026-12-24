@@ -17,7 +17,7 @@ import { askingChip, dealListing, dealTitle, factsLine, noPhotoCaption, panelSec
 import { peso } from '@/lib/format'
 import { linkLabel } from '@/lib/listing'
 import { metres } from '@/lib/stats'
-import { api, useCompsDeals, useCompsPlaces, useData } from '@/lib/store'
+import { api, keepTrying, passing, useCompsDeals, useCompsPlaces, useData } from '@/lib/store'
 
 /** Selected deal colours, the same in both themes (v2 07 §6). */
 const SEL_FILL = '#FEDD00'
@@ -113,19 +113,24 @@ function PanelBody({ d, from }: { d: DealJSON; from: DealListing | null }) {
   const photosOf = from?.live && from.photos > 0 ? from.id : null
   const [photos, setPhotos] = useState<PhotoJSON[] | null>(null)
   const [failed, setFailed] = useState(false)
+  const photosFrom = useData((s) => s.photosFrom)
   useEffect(() => {
     if (photosOf === null) return
     let dead = false
-    void api<{ photos: PhotoJSON[] }>(`/api/listings/${photosOf}`, 'GET').then((res) => {
-      if (dead) return
+    const stop = keepTrying(async () => {
+      const res = await api<{ photos: PhotoJSON[] }>(`/api/listings/${photosOf}`, 'GET')
+      if (dead) return true
       if (res.ok) setPhotos(res.data.photos)
       else setFailed(true)
+      return !passing(res)
     })
     return () => {
       dead = true
+      stop()
     }
-  }, [photosOf])
-  const gallery = photosOf !== null && !failed && (photos === null || photos.length > 0)
+  }, [photosOf, photosFrom])
+  // Photos already shown stay when only their new links could not be had.
+  const gallery = photosOf !== null && (photos ? photos.length > 0 : !failed)
   const people = useData((s) => s.people)
   const user = useData((s) => s.user)
   const addedBy = d.createdBy === null ? null : (people.find((p) => p.id === d.createdBy)?.name ?? (user && user.id === d.createdBy ? user.name : null))

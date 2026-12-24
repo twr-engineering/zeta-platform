@@ -31,9 +31,8 @@ import {
   type Platform,
   type Status,
 } from './listings'
-import { LINK_SECONDS } from './files'
 import { parsePin, pinOk, round6 } from './settings'
-import { presignGet, storageConfigured } from './storage'
+import { presignPhoto, storageConfigured } from './storage'
 
 // ---------- the ListingSummary shape (part 03 §3) ----------
 
@@ -111,7 +110,7 @@ export function serializeListing(l: CompsListing, x: ListingExtras = NO_EXTRAS) 
     sellerSocial: l.sellerSocialPlatform && (l.sellerSocialUrl || l.sellerSocialUser) ? { platform: l.sellerSocialPlatform as Platform, url: l.sellerSocialUrl ?? '', user: l.sellerSocialUser ?? '' } : null,
     teamNotes: l.teamNotes ?? null,
     photoCount: x.photoCount,
-    // Signed by `withCovers` (async), 400 px, valid 12 h.
+    // Signed by `withCovers` (async), 400 px, valid for up to 12 h.
     coverPhoto: null as { id: number; url: string } | null,
     documentSlots: x.documentSlots,
     createdAt: l.createdAt,
@@ -152,13 +151,13 @@ export async function listingExtras(ctx: Ctx, ids: number[], req?: Req): Promise
   return out
 }
 
-/** Signs each listing's cover link (400 px, 12 h; 03 §3). Presigning is local, no network call. */
+/** Signs each listing's cover link (400 px, up to 12 h; 03 §3). Presigning is local, no network call. */
 async function withCovers(list: ListingJSON[], x: Map<number, ListingExtras>): Promise<ListingJSON[]> {
   if (!storageConfigured()) return list
   await Promise.all(
     list.map(async (l) => {
       const c = x.get(l.id)?.cover
-      if (c) l.coverPhoto = { id: c.id, url: await presignGet('photos', c.key, { expiresIn: LINK_SECONDS.photo }) }
+      if (c) l.coverPhoto = { id: c.id, url: await presignPhoto(c.key) }
     }),
   )
   return list

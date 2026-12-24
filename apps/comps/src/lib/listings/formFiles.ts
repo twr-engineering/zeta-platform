@@ -25,6 +25,12 @@ export function filesFromSaved(photos: readonly { id: number; urls: Record<numbe
   }
 }
 
+/** New links for photos already in the form, by tile key. Order, uploads and removals stay as they are. */
+export const withPhotoLinks = (s: FilesState, urls: ReadonlyMap<string, string>): FilesState => ({
+  ...s,
+  photos: s.photos.map((p) => (urls.has(p.key) ? { ...p, url: urls.get(p.key)! } : p)),
+})
+
 const photoOrder = (s: FilesState) => s.photos.filter((p) => p.state === 'ok').map((p) => p.id ?? p.uploadId!)
 
 /** Has anything changed since the form opened? (the leave guard, the PATCH) */

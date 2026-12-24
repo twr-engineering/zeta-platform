@@ -14,6 +14,14 @@ export type DocSlot = (typeof DOC_SLOTS)[number]
 
 /** Link lifetimes in seconds (03 §8): upload 10 min, photos 12 h, documents 5 min. */
 export const LINK_SECONDS = { upload: 600, photo: 12 * 3600, document: 300 } as const
+/**
+ * Photo links are the same for 6 hours at a time, so the browser reuses the picture it has instead
+ * of downloading it again: they are signed as if at the start of the period, and so have 6 to 12
+ * hours left. The browser keeps a photo (privately) for as long. Keep it under `LINK_SECONDS.photo`.
+ */
+export const PHOTO_PERIOD_SECONDS = 6 * 3600
+/** The start, in ms, of the period that `at` (server time, ms) falls in. */
+export const photoPeriod = (at: number) => Math.floor(at / (PHOTO_PERIOD_SECONDS * 1000)) * PHOTO_PERIOD_SECONDS * 1000
 /** Unclaimed uploads are swept after 24 hours (03 §8.1 step 4). */
 export const UPLOAD_TTL_MS = 24 * 3600 * 1000
 /** Upload link requests per minute per account (SEC-007). */

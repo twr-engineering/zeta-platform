@@ -35,6 +35,7 @@ import type { DocumentJSON, PhotoJSON } from '@/lib/data-files'
 import { api, useData } from '@/lib/store'
 
 import { FormSteps } from './FormSteps'
+import { useFreshPhotoLinks } from './useFreshPhotoLinks'
 
 export type FormErr = { field: string | null; message: string } | null
 
@@ -137,6 +138,8 @@ export function ListingForm({ id }: { id: number | null }) {
       dead = true
     }
   }, [status, f, isEdit, id, types])
+
+  useFreshPhotoLinks(id, files, setFiles)
 
   // The marks refresh 250 ms after typing stops (06b §2).
   useEffect(() => {

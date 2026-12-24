@@ -5,7 +5,7 @@ import { route } from '@/lib/route'
 
 type P = { id: string }
 
-/** GET /api/listings/{id}/photos/links (v2 part 03 §8.3): signed links, valid 12 hours, for every photo. */
+/** GET /api/listings/{id}/photos/links (v2 part 03 §8.3): signed links, valid for up to 12 hours, for every photo. */
 export const GET = route<P>(async ({ ctx, params }) => {
   const id = idParam(params.id)
   if (id === null) return { error: 'not_found' }
