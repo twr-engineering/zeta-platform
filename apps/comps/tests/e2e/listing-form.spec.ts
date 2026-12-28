@@ -181,6 +181,8 @@ test.describe.serial('saving', { tag: '@write' }, () => {
     await page.locator('#lfTitle').fill('E2E lot in Xavier Estates')
     await page.locator('#lfs-5').click()
     await page.locator('#lfPrice').fill('9000000')
+    await page.locator('#lfs-6').click()
+    await page.locator('#lfAgType').getByRole('radio', { name: 'Non-exclusive' }).click()
     await page.locator('#lfs-7').click()
     await expect(page.locator('#lfReady')).toHaveText('Ready to publish')
     await page.locator('#lfPublish').dblclick()
@@ -202,6 +204,8 @@ test.describe.serial('saving', { tag: '@write' }, () => {
     await page.locator('#lfTitle').fill('Second listing for the same lot')
     await page.locator('#lfs-5').click()
     await page.locator('#lfPrice').fill('9500000')
+    await page.locator('#lfs-6').click()
+    await page.locator('#lfAgType').getByRole('radio', { name: 'Non-exclusive' }).click()
     await page.locator('#lfs-7').click()
     await page.locator('#lfPublish').click()
     await expect(page.locator('#confirmT')).toHaveText('This property may already be listed')
@@ -216,7 +220,7 @@ test.describe.serial('saving', { tag: '@write' }, () => {
     const twin = b.listings.find((x) => x.propertyDetails === 'Blk 12 Lot 3')!
     const made = await request.post('/api/listings', {
       headers: origin(baseURL),
-      data: { mode: 'Sale', typeId: twin.typeId, placeId: twin.placeId, propertyDetails: 'B12 L3', pin: '8.48930, 124.66200', area: '300', price: '9500000', title: 'Draft twin', publish: false },
+      data: { mode: 'Sale', typeId: twin.typeId, placeId: twin.placeId, propertyDetails: 'B12 L3', pin: '8.48930, 124.66200', area: '300', price: '9500000', title: 'Draft twin', agreementType: 'Non-exclusive', publish: false },
     })
     expect(made.ok()).toBe(true)
     const draft = (await made.json()).listing

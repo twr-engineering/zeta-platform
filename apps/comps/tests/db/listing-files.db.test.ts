@@ -69,7 +69,7 @@ const listing = async (extra: Record<string, unknown> = {}): Promise<ListingJSON
   ok(
     await createListing(ctx, {
       mode: 'Sale', typeId: lot, placeId: place, propertyDetails: `B${n++} L3`, pin: '8.48930, 124.66200', area: '300', price: '9,000,000',
-      title: 'A lot with photos', publish: true, confirmDuplicate: true, ...extra,
+      title: 'A lot with photos', agreementType: 'Non-exclusive', publish: true, confirmDuplicate: true, ...extra,
     }),
   ).listing
 

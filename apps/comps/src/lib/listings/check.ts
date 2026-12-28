@@ -16,6 +16,11 @@ export type ListingCheck = { field: string | null; message: string }
 export type ListingInput = {
   /** Draft, or a sold or off-market listing without a live closed deal: "publish only" rows skip. */
   soft: boolean
+  /** From Respacio: publishes without block and lot, unit number, frontage and agreement type (issue #120 A3). */
+  imported: boolean
+  /** Sold, leased or off the market: never asked for the agreement type. */
+  past: boolean
+  agreementType: string | null
   mode: Mode
   form: Form
   pin: string
@@ -67,7 +72,7 @@ export function checkListing(x: ListingInput): ListingCheck | null {
   // 4 to 6: place
   if (!x.placeId) return fail('placeId', 'Choose the subdivision or area.')
   if (hard && x.kind === 'Zone' && !x.barangayId) return fail('barangayId', 'Choose the barangay. An area outside subdivisions can run through more than one.')
-  if (hard && x.kind === 'Subdivision' && blank(x.details))
+  if (hard && x.kind === 'Subdivision' && !x.imported && blank(x.details))
     return fail('details', x.form === 'condo' ? 'Enter the property details, such as the tower and unit number.' : 'Enter the property details, such as the block and lot.')
   if ((x.details ?? '').trim().length > 120) return fail('details', 'Keep the property details to 120 characters.')
   // 7 to 12: sizes
@@ -84,7 +89,7 @@ export function checkListing(x: ListingInput): ListingCheck | null {
   if (x.form === 'lot') {
     const f = num(x.frontage)
     if (!Number.isNaN(f) && (f < 1 || f > 2000)) return fail('frontage', 'Check the frontage. It should be between 1 and 2,000 metres.')
-    if (hard && Number.isNaN(f) && x.kind === 'Zone') return fail('frontage', 'A lot outside a subdivision needs its frontage in metres.')
+    if (hard && Number.isNaN(f) && x.kind === 'Zone' && !x.imported) return fail('frontage', 'A lot outside a subdivision needs its frontage in metres.')
   }
   // 13, 14: price
   const price = num(x.price)
@@ -111,6 +116,7 @@ export function checkListing(x: ListingInput): ListingCheck | null {
     if (!Number.isInteger(f) || f < 1 || f > 100) return fail('floorLevel', 'Check the floor level.')
   }
   // 20 to 23: agreement and commission
+  if (hard && !x.agreementType && !x.imported && !x.past) return fail('agreementType', 'Choose the agreement type, Exclusive or Non-exclusive.')
   if (x.agreementSignedOn && x.agreementEndsOn && x.agreementEndsOn < x.agreementSignedOn) return fail('agreementEndsOn', 'The end date is before the date signed.')
   if (x.commissionType && !blank(x.commissionValue)) {
     const v = Number(x.commissionValue.replace(/[,₱%\s]/g, ''))

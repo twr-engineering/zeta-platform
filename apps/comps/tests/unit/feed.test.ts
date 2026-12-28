@@ -10,7 +10,7 @@ const src = (o: Partial<FeedSource> = {}): FeedSource => ({
   city: 'Cagayan de Oro City', type: { name: 'Residential lot', form: 'lot', category: 'Residential' }, area: 500, lotArea: null, frontage: 20, beds: null,
   baths: null, parking: null, parkingIncluded: null, storeys: null, floorLevel: null, condition: null, yearBuilt: null, furnishing: null, corner: true,
   ridgeView: true, terrain: 'Flat', title: 'Ridge-view lot', description: 'Nice', videoUrl: null, tourUrl: null, dateListed: '2026-10-01',
-  price: 12_500_000, priceHidden: false, lat: 8.489312, lng: 124.662987, photos: [{ w400: 'a', w1200: 'b', w2000: 'c' }], ...o,
+  price: 12_500_000, priceHidden: false, lat: 8.489312, lng: 124.662987, webExact: false, webMove: [173, -121], photos: [{ w400: 'a', w1200: 'b', w2000: 'c' }], ...o,
 })
 
 describe('publicListing (SEC-012, SEC-013)', () => {
@@ -31,9 +31,9 @@ describe('publicListing (SEC-012, SEC-013)', () => {
     expect(text).not.toContain('12,500,000')
     expect(text).not.toContain('25000')
   })
-  it('rounds the pin to 3 decimals and links the public page', () => {
+  it('sends a circle for an area-only listing (more in website-location.test.ts) and links the public page', () => {
     const out = publicListing(src(), listingUrl)
-    expect([out.lat, out.lng]).toEqual([8.489, 124.663])
+    expect([out.lat, out.lng, out.locationExact, out.locationRadiusM]).toEqual([8.48822, 124.66456, false, 300])
     expect(out.pricePerSqm).toBe(25000)
     expect(out.publicUrl).toBe('https://zetagroup.ph/r/ZTP1042/')
   })

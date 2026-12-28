@@ -5,6 +5,10 @@
  */
 export const TIPS = {
   kind: ['Subdivision or area', 'A subdivision is a registered project with its own roads, and often a gate and HOA, like Xavier Estates. An area is a road or part of town outside any subdivision, like the uptown main road. Lots in an area are priced more on frontage and road access.'],
+  webloc: ['Website location', 'Hides the exact spot, so people cannot go around the agent and contact the owner directly. The circle is moved off center, so its middle is not the property. The street address, block and lot or unit number never go to the website. The team always sees the exact pin.'],
+  webarea: ['Area only on the website', 'Buyers see a circle about 600 m wide. Only the team sees the exact pin.'],
+  webspot: ['Exact spot on the website', 'Buyers see a pin on the property.'],
+  phhide: ['Photos and videos', 'Skip any that show a house number or street sign, so the exact spot stays hidden. Leave the street, block and lot out of the title and description too.'],
   pin: ['Map pin', 'The exact spot of the property. In Google Maps, right-click the property (or press and hold on a phone) and copy the two numbers, for example 8.48930, 124.66200. The pin is how nearby comps are found.'],
   note: ['Notes', 'Extra facts that help when comparing, like a landmark, a view, or something that pushed the price up or down. It shows in full when you open the deal. Leave out owner names and title numbers.'],
   details: ['Property details', 'Block and lot for subdivision lots and houses, tower and unit number for condos, or a street or landmark for lots outside subdivisions. Keep it short so it fits the deal list, and put anything longer in Notes. Only the team sees this. Leave out owner names and title numbers.'],

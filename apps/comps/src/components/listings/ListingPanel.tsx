@@ -10,10 +10,11 @@ import type { HistoryJSON, ListingJSON } from '@/lib/data-listings'
 import type { DocumentJSON, PhotoJSON } from '@/lib/data-files'
 import { listingUrl } from '@/lib/listing'
 import { pcChip, priceCheck } from '@/lib/listings'
-import { lFacts, lName, mediaLink, panelPrice, statusPill, type LRow } from '@/lib/listings/view'
+import { draftNeeds, lFacts, lName, mediaLink, panelPrice, statusPill, type LRow } from '@/lib/listings/view'
 import { api, keepTrying, passing, useCompsDeals, useData } from '@/lib/store'
 
 import { CloseDialog, TakeOffDialog } from './ListingDialogs'
+import { NeedList } from './NeedList'
 import { PhotoGallery } from './PhotoGallery'
 import { AgreementTab, HistoryTab, OverviewTab, PriceCheckTab } from './PanelTabs'
 import { SAVE_FAILED, DELETED_ELSEWHERE, useDeleteListing, useListingAction } from './useListingActions'
@@ -140,6 +141,7 @@ export function ListingPanel() {
         )}
         <Media l={l} />
         <PriceBlock r={r} />
+        <DraftNeeds r={r} />
         <Attention r={r} />
         <div className="lptabs" role="tablist" aria-label="Listing details" onKeyDown={(e) => tabKeys(e, tab, setTab)}>
           {PTABS.map(([k, label]) => (
@@ -280,6 +282,19 @@ function PriceBlock({ r }: { r: LRow }) {
   )
 }
 
+/** What a draft still needs (issue #120 A4). Everyone who can open Comps can edit, so the links always show. */
+function DraftNeeds({ r }: { r: LRow }) {
+  const router = useRouter()
+  const needs = draftNeeds(r)
+  if (!needs.length) return null
+  return (
+    <section className="lneeds" id="lpNeeds" aria-labelledby="lpNeedsT">
+      <h3 id="lpNeedsT">Still needed to publish</h3>
+      <NeedList needs={needs} onPick={(n) => router.push(`/listings/${r.l.id}/edit?focus=${n.field}`)} />
+    </section>
+  )
+}
+
 const ATTN_ICON: Record<string, IconName> = { calendar: 'calendar', camera: 'camera', tag: 'tag', pin: 'pin', document: 'document', ruler: 'ruler', clock: 'clock', copy: 'copy' }
 
 function Attention({ r }: { r: LRow }) {
@@ -299,7 +314,7 @@ function Attention({ r }: { r: LRow }) {
         return (
           <button key={a.key} type="button" className="item fix" onClick={() => router.push(href)}>
             {body}
-            <span className="fixlink">Fix</span>
+            <span className="fixlink">{a.action ?? 'Fix'}</span>
           </button>
         )
       })}

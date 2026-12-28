@@ -20,6 +20,8 @@ export type MapKind = 'main' | 'static'
 export const TILE_URL = process.env.NEXT_PUBLIC_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 export const TILE_ATTRIBUTION =
   process.env.NEXT_PUBLIC_TILE_ATTRIBUTION || '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+/** Leaflet's credit without its flag, the same on every map. */
+export const LEAFLET_CREDIT = '<a href="https://leafletjs.com" title="A JavaScript library for interactive maps">Leaflet</a>'
 /**
  * Satellite imagery from MapTiler (Julius, 2026-12-07). The key goes to the browser in the tile
  * URL, as MapTiler intends: restrict it to the app's domains in the MapTiler account. Without a key
@@ -131,7 +133,7 @@ export function createZetaMap(L: L, el: HTMLElement, label: string, kind: MapKin
   }
   const onLayer = () => setLayer(savedLayer())
   window.addEventListener('zeta:maplayer', onLayer)
-  L.control.attribution({ position: 'bottomleft', prefix: '<a href="https://leafletjs.com" title="A JavaScript library for interactive maps">Leaflet</a>' }).addTo(map)
+  L.control.attribution({ position: 'bottomleft', prefix: LEAFLET_CREDIT }).addTo(map)
   L.control.scale({ metric: true, imperial: false, position: 'bottomleft', maxWidth: 100 }).addTo(map)
   const north = new (L.Control.extend({
     onAdd: () => {

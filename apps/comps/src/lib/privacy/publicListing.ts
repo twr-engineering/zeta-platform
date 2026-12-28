@@ -1,9 +1,10 @@
 /**
  * `publicListing` (v2 PRD 01 §7.3, SEC-012, SEC-013): the only way a listing becomes public. It
  * picks the public fields by name (an allow-list), sends no price when Price upon request is on,
- * rounds the pin to 3 decimals (about 110 m) and never includes the property details, the seller,
+ * sends a circle in place of the pin unless the listing shows its exact spot, and never includes the property details, the seller,
  * the agreement, documents, notes, History or who made it. Pure, with its own test.
  */
+import { WEB_RADIUS_M, webCenter, type WebMove } from '../listings/website'
 import type { Form, Kind } from '../settings'
 
 /** What the feed knows about one listing row before it goes out. */
@@ -40,6 +41,8 @@ export type FeedSource = {
   priceHidden: boolean
   lat: number | null
   lng: number | null
+  webExact: boolean
+  webMove: WebMove | null
   photos: { w400: string; w1200: string; w2000: string }[]
 }
 
@@ -47,10 +50,22 @@ export type FeedSource = {
 export const PUBLIC_KEYS = [
   'code', 'mode', 'status', 'place', 'phase', 'barangay', 'city', 'type', 'area', 'lotArea', 'frontage', 'beds', 'baths', 'parking',
   'parkingIncluded', 'storeys', 'floorLevel', 'condition', 'yearBuilt', 'furnishing', 'corner', 'ridgeView', 'terrain', 'title',
-  'description', 'videoUrl', 'tourUrl', 'dateListed', 'price', 'priceHidden', 'pricePerSqm', 'lat', 'lng', 'photos', 'publicUrl',
+  'description', 'videoUrl', 'tourUrl', 'dateListed', 'price', 'priceHidden', 'pricePerSqm', 'lat', 'lng',
+  'locationExact', 'locationRadiusM', 'photos', 'publicUrl',
 ] as const
 
-const round3 = (n: number | null) => (n === null ? null : Math.round(n * 1000) / 1000)
+const round5 = (n: number) => Math.round(n * 1e5) / 1e5
+
+/**
+ * What the public gets of the location (issue #120 A1). Without a pin, or without the saved move of
+ * an area-only listing, nothing: a listing never falls back to its real pin.
+ */
+function publicLocation(s: Pick<FeedSource, 'lat' | 'lng' | 'webExact' | 'webMove'>) {
+  const pin = s.lat !== null && s.lng !== null ? { lat: s.lat, lng: s.lng } : null
+  const at = !pin ? null : s.webExact ? pin : s.webMove ? webCenter(pin, s.webMove) : null
+  if (!at) return { lat: null, lng: null, locationExact: false, locationRadiusM: null }
+  return { lat: round5(at.lat), lng: round5(at.lng), locationExact: s.webExact, locationRadiusM: s.webExact ? null : WEB_RADIUS_M }
+}
 
 export function publicListing(s: FeedSource, listingUrl: (code: string) => string) {
   const hidden = s.priceHidden
@@ -87,8 +102,7 @@ export function publicListing(s: FeedSource, listingUrl: (code: string) => strin
     price,
     priceHidden: hidden,
     pricePerSqm: price && s.area ? Math.round(price / s.area) : null,
-    lat: round3(s.lat),
-    lng: round3(s.lng),
+    ...publicLocation(s),
     photos: s.photos.map((p) => ({ w400: p.w400, w1200: p.w1200, w2000: p.w2000 })),
     publicUrl: listingUrl(s.code),
   }

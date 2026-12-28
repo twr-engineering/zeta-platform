@@ -9,6 +9,7 @@ import 'server-only'
 import type { Payload } from 'payload'
 
 import { relId } from './data'
+import { webMoveOf } from './data-listings'
 import { cursorFor, feedSelect, type FeedQuery } from './feed'
 import { listingUrl } from './listing'
 import { publicListing, type FeedSource, type PublicListing } from './privacy/publicListing'
@@ -56,7 +57,7 @@ async function rows(payload: Payload): Promise<Row[]> {
       baths: num(l.baths), parking: num(l.parking), parkingIncluded: l.parkingIncluded ?? null, storeys: num(l.storeys), floorLevel: num(l.floorLevel),
       condition: l.condition ?? null, yearBuilt: num(l.yearBuilt), furnishing: l.furnishing ?? null, corner: !!l.corner, ridgeView: !!l.ridgeView, terrain: l.terrain ?? null,
       title: l.title ?? null, description: l.description ?? null, videoUrl: l.videoUrl ?? null, tourUrl: l.tourUrl ?? null, dateListed: l.dateListed ?? null,
-      price: num(l.price), priceHidden: !!l.priceHidden, lat: num(l.lat), lng: num(l.lng), photos: [],
+      price: num(l.price), priceHidden: !!l.priceHidden, lat: num(l.lat), lng: num(l.lng), webExact: !!l.webExact, webMove: webMoveOf(l), photos: [],
     })
   }
   return out

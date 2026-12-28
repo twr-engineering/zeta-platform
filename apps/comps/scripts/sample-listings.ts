@@ -36,27 +36,27 @@ export async function seedSampleListings(ctx: Ctx): Promise<number> {
     { body: { mode: 'Sale', typeId: house, placeId: place.teakwood, propertyDetails: 'Blk 7 Lot 12', title: 'Two-storey house in Teakwood Hills', publish: false } },
     { body: { mode: 'Sale', typeId: lot, placeId: place.xavier, propertyDetails: 'Blk 12 Lot 3', pin: '8.48960, 124.66180', area: '300', price: '9,500,000', title: 'Corner lot near the Xavier Estates clubhouse', dateListed: day(-45), commissionType: 'Rate', commissionValue: '3', agreementType: 'Exclusive', ...seller, publish: true } },
     {
-      body: { mode: 'Sale', ...houseFacts, placeId: place.pueblo, propertyDetails: 'Blk 3 Lot 21', pin: '8.46230, 124.62870', price: '13,500,000', title: 'Family house in Pueblo de Oro', dateListed: day(-12), publish: true },
+      body: { mode: 'Sale', ...houseFacts, placeId: place.pueblo, propertyDetails: 'Blk 3 Lot 21', pin: '8.46230, 124.62870', price: '13,500,000', title: 'Family house in Pueblo de Oro', dateListed: day(-12), agreementType: 'Non-exclusive', publish: true },
       then: [(id, version) => patchListing(ctx, id, { version, changes: { price: '12,800,000' } })],
     },
     {
-      body: { mode: 'Sale', typeId: lot, placeId: place.granEuropa, propertyDetails: 'Blk 2 Lot 8', pin: '8.47120, 124.64080', area: '250', price: '7,200,000', title: 'Flat lot in Gran Europa', dateListed: day(-30), publish: true },
+      body: { mode: 'Sale', typeId: lot, placeId: place.granEuropa, propertyDetails: 'Blk 2 Lot 8', pin: '8.47120, 124.64080', area: '250', price: '7,200,000', title: 'Flat lot in Gran Europa', dateListed: day(-30), agreementType: 'Non-exclusive', publish: true },
       then: [(id, version) => reserveListing(ctx, id, { version })],
     },
     {
-      body: { mode: 'Sale', typeId: lot, placeId: place.xavier, propertyDetails: 'Blk 20 Lot 5', pin: '8.48820, 124.66310', area: '420', price: '12,000,000', title: 'Ridge-view lot in Xavier Estates', dateListed: day(-120), publish: true },
+      body: { mode: 'Sale', typeId: lot, placeId: place.xavier, propertyDetails: 'Blk 20 Lot 5', pin: '8.48820, 124.66310', area: '420', price: '12,000,000', title: 'Ridge-view lot in Xavier Estates', dateListed: day(-120), agreementType: 'Non-exclusive', publish: true },
       then: [(id, version) => takeOffListing(ctx, id, { version, reason: 'Agreement expired', date: day(-20), note: 'Seller may relist after the holidays' })],
     },
     {
-      body: { mode: 'Sale', typeId: lot, placeId: place.teakwood, propertyDetails: 'Blk 1 Lot 4', pin: '8.47710, 124.65480', area: '240', price: '6,900,000', title: 'Lot in Teakwood Hills', dateListed: day(-90), publish: true },
+      body: { mode: 'Sale', typeId: lot, placeId: place.teakwood, propertyDetails: 'Blk 1 Lot 4', pin: '8.47710, 124.65480', area: '240', price: '6,900,000', title: 'Lot in Teakwood Hills', dateListed: day(-90), agreementType: 'Non-exclusive', publish: true },
       then: [(id, version) => closeListing(ctx, id, { version, price: null, date: day(-10) })],
     },
     {
-      body: { mode: 'Rent', ...houseFacts, placeId: place.pueblo, propertyDetails: 'Blk 9 Lot 2', pin: '8.46150, 124.63010', price: '45,000', title: 'House for rent in Pueblo de Oro', dateListed: day(-60), commissionType: 'Fixed', commissionValue: '45,000', publish: true },
+      body: { mode: 'Rent', ...houseFacts, placeId: place.pueblo, propertyDetails: 'Blk 9 Lot 2', pin: '8.46150, 124.63010', price: '45,000', title: 'House for rent in Pueblo de Oro', dateListed: day(-60), agreementType: 'Non-exclusive', commissionType: 'Fixed', commissionValue: '45,000', publish: true },
       then: [(id, version) => closeListing(ctx, id, { version, price: '42,000', date: day(-25) })],
     },
     {
-      body: { mode: 'Rent', ...houseFacts, placeId: place.xavier, propertyDetails: 'Blk 30 Lot 1', pin: '8.49030, 124.66090', price: '38,000', title: 'Furnished house for rent in Xavier Estates', dateListed: day(-8), publish: true },
+      body: { mode: 'Rent', ...houseFacts, placeId: place.xavier, propertyDetails: 'Blk 30 Lot 1', pin: '8.49030, 124.66090', price: '38,000', title: 'Furnished house for rent in Xavier Estates', dateListed: day(-8), agreementType: 'Non-exclusive', publish: true },
       then: [
         (id, version) => takeOffListing(ctx, id, { version, reason: 'Other', date: day(-6) }),
         (id, version) => activateListing(ctx, id, { version }),

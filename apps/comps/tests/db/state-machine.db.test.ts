@@ -85,7 +85,7 @@ describe(`state machine, random (${RUNS} x ${STEPS}, seed ${SEED})`, () => {
     for (let run = 0; run < RUNS; run++) {
       const key = `B${900 + run} L${1 + Math.floor(r() * 50)}`
       const mk = async (o: Record<string, unknown>) => {
-        const out = await createListing(ctx, { mode: 'Sale', typeId: lot, placeId: place, propertyDetails: key, pin: '8.48930, 124.66200', area: '300', price: '9,000,000', title: 'A lot for the state machine', dateListed: LISTED, publish: true, confirmDuplicate: true, ...o })
+        const out = await createListing(ctx, { mode: 'Sale', typeId: lot, placeId: place, propertyDetails: key, pin: '8.48930, 124.66200', area: '300', price: '9,000,000', title: 'A lot for the state machine', agreementType: 'Non-exclusive', dateListed: LISTED, publish: true, confirmDuplicate: true, ...o })
         if (isFail(out)) throw new Error(JSON.stringify(out))
         return out.listing.id
       }

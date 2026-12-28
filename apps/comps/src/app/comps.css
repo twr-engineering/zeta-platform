@@ -1357,3 +1357,37 @@ html body .placepick .ppbox input[type="text"] { padding: 10px 40px 10px 36px; }
   body:has(.split .mapcol:not(.full)) #toast { left: auto; right: 24px; transform: none; max-width: min(480px, 40vw); }
   body:has(.lmapcol:not(.full)) #toast { left: 24px; transform: none; max-width: min(480px, 40vw); }
 }
+
+/* ---------- Issue #120 part A ---------- */
+/* Step 2: the choice on the left, what the website will show on the right. */
+.lfweb { display: flex; flex-wrap: wrap; gap: 16px 24px; margin-top: 4px; border-top: 1px solid var(--line-soft); padding-top: 20px; }
+.lfweb > :first-child { flex: 3 1 300px; min-width: 0; }
+.lfweb > :last-child { flex: 2 1 240px; min-width: 0; }
+.lfweb .choices legend, .lfwebt { font-size: 14px; font-weight: 600; color: var(--ink); margin: 0 0 8px; }
+.lfweb .choices legend { display: flex; align-items: center; gap: 6px; }
+.lfwebt { display: block; }
+.lfwebmap { position: relative; isolation: isolate; overflow: hidden; border-radius: 12px; background: var(--surface-2); aspect-ratio: 8 / 5; }
+.lfwebmap .zmap.minimap { aspect-ratio: auto; height: 100%; width: 100%; }
+.lfwebmap path.webarea { stroke: var(--ink); }
+.lfwebcap { position: absolute; inset: auto 10px 10px auto; z-index: 500; padding: 2px 8px; border-radius: 99px; font-size: 12px; font-weight: 600; color: #fff; background: rgb(0 0 0 / 62%); }
+.lfwebno { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; padding: 16px; color: var(--muted); font-size: 14px; text-align: center; }
+/* Step 4: the warning shares the label's line, so the field never moves while someone types. */
+.lflab.lflkr { display: flex; column-gap: 10px; min-height: 18px; line-height: 18px; }
+.lflkr > label, .lflkr .lfcount { flex-shrink: 0; }
+.lflkr .lfcount { margin-left: auto; }
+.lflab .lfleak { display: inline-flex; align-items: center; column-gap: 5px; min-width: 0; font-weight: 500; color: var(--mid); }
+.lfleak > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.lfleak > span b { font-weight: 700; }
+.lfleak svg { flex-shrink: 0; width: 14px; height: 14px; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+@media (min-width: 561px) { .lfnarrow { display: none; } }
+@media (max-width: 560px) { .lfwide, .lflkr:has(.lfleak > span) .lfcount { display: none; } }
+.lfsug { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.lfsug b { color: var(--ink); font-weight: 600; }
+/* Review: the website location row. */
+.lfset li > div { display: grid; row-gap: 2px; flex: 1; min-width: 0; }
+.lfset b { font-weight: 600; }
+.lfset li > div > span { color: var(--muted); font-size: 13px; }
+/* Panel: what a draft still needs. */
+.lneeds { margin-top: 14px; }
+.lneeds h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
+.lpkv dt { display: flex; align-items: center; gap: 4px; }

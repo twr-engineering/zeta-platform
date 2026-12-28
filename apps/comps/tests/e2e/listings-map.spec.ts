@@ -135,7 +135,7 @@ test.describe.serial('all cities', { tag: '@write' }, () => {
     const lot = boot.types.find((t: { name: string }) => t.name === 'Residential lot')
     const res = await page.request.post('/api/listings', {
       headers: { origin: baseURL! },
-      data: { mode: 'Sale', typeId: lot.id, placeId: place.id, propertyDetails: 'Blk 1 Lot 1', pin: `${place.lat.toFixed(5)}, ${place.lng.toFixed(5)}`, area: '200', price: '6,000,000', title: 'E2E lot in Cebu', publish: true },
+      data: { mode: 'Sale', typeId: lot.id, placeId: place.id, propertyDetails: 'Blk 1 Lot 1', pin: `${place.lat.toFixed(5)}, ${place.lng.toFixed(5)}`, area: '200', price: '6,000,000', title: 'E2E lot in Cebu', agreementType: 'Non-exclusive', publish: true },
     })
     expect(res.status(), await res.text()).toBe(201)
     const id = (await res.json()).listing.id
