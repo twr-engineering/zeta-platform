@@ -51,8 +51,11 @@ beforeAll(async () => {
   lot = (await payload.find({ collection: 'comps-property-types', where: { name: { equals: 'Residential lot' } }, overrideAccess: true })).docs[0].id
   place = (await payload.find({ collection: 'comps-locations', where: { name: { equals: 'Xavier Estates' } }, overrideAccess: true })).docs[0].id
 })
+/** Closed deals made here: left behind, the next run would find the same sale already entered. */
+const deals: number[] = []
 afterAll(async () => {
   await purgeListings(payload, ctx.user.id)
+  if (deals.length) await payload.delete({ collection: 'comps-deals', where: { id: { in: deals } }, trash: true, overrideAccess: true })
 })
 
 describe('the move behind the circle (A1)', () => {
@@ -136,6 +139,17 @@ describe('the move behind the circle (A1)', () => {
     expect(await move(d.id)).toEqual(await move(a.id))
   })
 
+  it('a draft moved to another property gives back the move it took, and keeps one of its own', async () => {
+    const a = await importOne({ pin: '8.454400, 124.634400' })
+    const d = await importOne({ pin: '8.454400, 124.634400' })
+    expect(await move(d.id)).toEqual(await move(a.id))
+    const moved = (await save(d, { pin: '8.455900, 124.635900' })).listing
+    const own = await move(d.id)
+    expect(own).not.toEqual(await move(a.id))
+    await save(moved, { pin: '8.457900, 124.637900' })
+    expect(await move(d.id)).toEqual(own)
+  })
+
   it('the feed holds neither the pin nor the move of an area-only listing, in the list and alone', async () => {
     const l = await add({ pin: '8.471357, 124.641753' })
     const [e, north] = await move(l.id)
@@ -187,6 +201,7 @@ describe('the agreement type (A3)', () => {
     await payload.update({ collection: 'comps-listings', id: l.id, data: { agreementType: null }, overrideAccess: true, depth: 0 })
     const now = ok(await getListing(ctx, l.id)).listing
     const sold = ok(await closeListing(ctx, l.id, { version: now.version, price: '8,500,000', date: manilaISO() }))
+    if (sold.deal) deals.push(sold.deal.id)
     expect(sold.deal).not.toBeNull()
     expect((await save(sold.listing, { title: 'Another title for it' })).listing.title).toBe('Another title for it')
   })
@@ -207,6 +222,7 @@ describe('listings from Respacio (A3)', () => {
     const live = ok(await publishListing(ctx, l.id, { version: l.version })).listing
     expect(live).toMatchObject({ status: 'Active', propertyDetails: null, agreementType: null })
     const sold = ok(await closeListing(ctx, l.id, { version: live.version, price: '8,400,000', date: manilaISO() }))
+    if (sold.deal) deals.push(sold.deal.id)
     expect(sold.deal).not.toBeNull()
     const deal = (await payload.find({ collection: 'comps-deals', where: { listing: { equals: l.id } }, depth: 0, overrideAccess: true })).docs[0]
     expect([relId(deal.location), deal.details ?? null, Number(deal.price)]).toEqual([place, null, 8_400_000])

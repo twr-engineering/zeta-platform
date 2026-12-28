@@ -63,7 +63,8 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
 
   -- A new listing takes the move of the same property, else a random one of 104 to 240 m. An update
   -- never changes it, with one exception: a draft, which was never on the website, takes the other
-  -- listing's move when it becomes the same property. So one property never gets two circles.
+  -- listing's move when it becomes the same property, and gets its own when it stops being that. So
+  -- one property never gets two circles.
   CREATE FUNCTION "cms"."comps_listings_web_move"() RETURNS trigger LANGUAGE plpgsql AS $$
   DECLARE
     twin record;
@@ -85,7 +86,9 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
       NEW."web_move_north" := twin.n;
       RETURN NEW;
     END IF;
-    IF TG_OP = 'INSERT' THEN
+    -- Also for a draft that took a move from a property it no longer is.
+    IF TG_OP = 'INSERT' OR EXISTS (SELECT 1 FROM "cms"."comps_listings" WHERE "id" <> NEW."id"
+      AND "web_move_east" = NEW."web_move_east" AND "web_move_north" = NEW."web_move_north") THEN
       a := random() * 2 * pi();
       d := sqrt(104 ^ 2 + random() * (240 ^ 2 - 104 ^ 2));
       NEW."web_move_east" := round((d * cos(a))::numeric);
