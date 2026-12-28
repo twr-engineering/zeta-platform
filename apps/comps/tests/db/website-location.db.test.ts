@@ -113,6 +113,29 @@ describe('the move behind the circle (A1)', () => {
     expect(await move(live.id)).toEqual(own)
   })
 
+  it('without a block and lot, the same place with a pin within 10 m counts as the same property', async () => {
+    const a = await importOne({ pin: '8.451100, 124.631100' })
+    ok(await trashListing(ctx, a.id))
+    // Imported again, pinned 3 m away; then typed in with its block and lot.
+    const again = await importOne({ pin: '8.451120, 124.631120' })
+    expect(await move(again.id)).toEqual(await move(a.id))
+    const typed = await add({ propertyDetails: 'B813 L1', pin: '8.451100, 124.631100' })
+    expect(await move(typed.id)).toEqual(await move(a.id))
+    // 55 m away is another property, and so is another block and lot on the same pin.
+    const far = await importOne({ pin: '8.451600, 124.631100' })
+    expect(await move(far.id)).not.toEqual(await move(a.id))
+    const [x, y] = [await add({ propertyDetails: 'B814 L1', pin: '8.452900, 124.632900' }), await add({ propertyDetails: 'B814 L2', pin: '8.452900, 124.632900' })]
+    expect(await move(x.id)).not.toEqual(await move(y.id))
+  })
+
+  it('a draft that gets its pin later takes the move of the property there', async () => {
+    const a = await importOne({ pin: '8.453300, 124.633300' })
+    const d = await importOne({ pin: null })
+    expect(await move(d.id)).not.toEqual(await move(a.id))
+    await save(d, { pin: '8.453300, 124.633300' })
+    expect(await move(d.id)).toEqual(await move(a.id))
+  })
+
   it('the feed holds neither the pin nor the move of an area-only listing, in the list and alone', async () => {
     const l = await add({ pin: '8.471357, 124.641753' })
     const [e, north] = await move(l.id)
