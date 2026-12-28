@@ -14,7 +14,7 @@ import { useToast } from '@/components/Toast'
 import type { DealJSON, LocationJSON } from '@/lib/data'
 import { nearName, refKey, suggestFor } from '@/lib/deals'
 import { peso, pinText } from '@/lib/format'
-import { kPerSqm, makeShader, typeColors } from '@/lib/mapColors'
+import { perSqm, makeShader, typeColors } from '@/lib/mapColors'
 import { pinOk } from '@/lib/settings'
 import { metres } from '@/lib/stats'
 import { draftHasText, emptyDraft, useCompsDeals, useCompsPlaces, useData } from '@/lib/store'
@@ -228,7 +228,7 @@ export function DealsMap({ full = false, onFull }: { full?: boolean; onFull?: ()
     }
     if (sel) {
       const m = Lf.circleMarker([sel.lat, sel.lng], { renderer, radius: big ? 11.7 : 9, color: SEL_STROKE, weight: 2, fillColor: SEL_FILL, fillOpacity: 1, bubblingMouseEvents: false })
-      m.bindTooltip(kPerSqm(sel.pp), { permanent: true, direction: 'top', offset: [0, -12], className: 'seltip' })
+      m.bindTooltip(perSqm(sel.pp), { permanent: true, direction: 'top', offset: [0, -12], className: 'seltip' })
       wire(m, sel)
       m.addTo(layer)
       s.markers.set(sel.id, m)
@@ -426,7 +426,7 @@ function PinCard({ pin, map, near, onClose, onAdd }: { pin: LatLng; map: Leaflet
       <span className="pinnear" id="pinNear">
         {near ? `Near ${near}` : 'Not near a saved subdivision or area'}
       </span>
-      <button ref={add} type="button" className="btn primary" id="pinAdd" onClick={onAdd}>
+      <button ref={add} type="button" className="btn dark" id="pinAdd" onClick={onAdd}>
         + Add a deal here
       </button>
     </div>

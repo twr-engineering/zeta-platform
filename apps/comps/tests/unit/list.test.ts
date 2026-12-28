@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { askingChip, askingGap, bedsLabel, dealListing, dealTitle, factsLine, noPhotoCaption, panelSections, parkLabel } from '@/lib/details'
+import { askingChip, askingGap, bedsLabel, dealListing, dealTitle, detailsName, factsLine, noPhotoCaption, panelSections, parkLabel } from '@/lib/details'
 import {
   DEFAULT_BAR,
   FDEFS,
@@ -53,7 +53,7 @@ describe('linkLabel (§8.8, §17.4)', () => {
 
 describe('labels (§17.4)', () => {
   it('bedsLabel and parkLabel', () => {
-    expect([0, 2, 5].map(bedsLabel)).toEqual(['Studio', '2BR', '5+ BR'])
+    expect([0, 2, 5].map(bedsLabel)).toEqual(['Studio', '2 BR', '5+ BR'])
     expect([parkLabel(0, null), parkLabel(1, 'Included'), parkLabel(3, 'Separate'), parkLabel(2, null)]).toEqual(['None', '1, included in the price', '3 or more, sold separately', '2'])
   })
   it('asking gap (CD-014)', () => {
@@ -292,11 +292,23 @@ describe('the deal panel for Appendix D deals (v2 06c §4)', () => {
     expect(panelSections(d, null, gone)[2].fields).toEqual([{ label: 'Listing', kind: 'text', value: 'ZTP1109' }])
     expect(noPhotoCaption(dealListing({ ...d, listingId: null }, []))).toBe('No photos · not a Zeta listing')
   })
+  it('names the details by what they are, never "Property details" (#120, B2)', () => {
+    expect([detailsName('Subdivision', 'lot'), detailsName('Subdivision', 'condo'), detailsName('Zone', 'lot'), detailsName('Zone', 'condo')]).toEqual([
+      'Block and lot',
+      'Unit number',
+      'Street address',
+      'Street address',
+    ])
+    const names = (d: (typeof DEALS)[number]) => panelSections({ ...d, details: 'X' }, null)[1].fields.map((f) => f.label)
+    expect(names(byRef('L01'))).toContain('Block and lot')
+    expect(names(DEALS.find((d) => d.type.form === 'condo' && d.location.kind !== 'Zone')!)).toContain('Unit number')
+    expect(names(DEALS.find((d) => d.location.kind === 'Zone')!)).toContain('Street address')
+  })
   it('title and facts line', () => {
     const d = byRef('L01')
-    expect(dealTitle(d)).toBe(d.details ? `${d.location.name} · ${d.details}` : d.location.name)
-    expect(factsLine({ ...d, type: { ...d.type, form: 'lot' }, area: 580, frontage: 20, beds: null, baths: null, parking: null })).toBe('580 sqm lot · 20 m frontage')
-    expect(factsLine({ ...d, type: { ...d.type, form: 'house' }, area: 90, lotArea: 120, beds: 3, baths: 2, parking: 1 })).toBe('3 BR · 2 BA · 1 parking · 120 sqm lot · 90 sqm floor')
+    expect(dealTitle(d)).toBe(d.details ? `${d.location.name}, ${d.details}` : d.location.name)
+    expect(factsLine({ ...d, type: { ...d.type, form: 'lot' }, area: 580, frontage: 20, beds: null, baths: null, parking: null })).toBe('580 sqm lot, 20 m frontage')
+    expect(factsLine({ ...d, type: { ...d.type, form: 'house' }, area: 90, lotArea: 120, beds: 3, baths: 2, parking: 1 })).toBe('3 BR, 2 BA, 1 parking, 120 sqm lot, 90 sqm floor')
   })
 })
 

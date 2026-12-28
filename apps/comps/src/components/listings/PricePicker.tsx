@@ -150,7 +150,7 @@ function PricePop({ mode, count, onDone }: { mode: Mode; count: number; onDone: 
           step={1}
           value={loI}
           aria-label="Minimum price"
-          aria-valuetext={loI === 0 ? 'No minimum' : prShort(mode, steps[loI])}
+          aria-valuetext={loI === 0 ? 'No minimum' : prShort(steps[loI])}
           onChange={(e) => {
             const i = Math.min(Number(e.target.value), hiI)
             setPrice(i === 0 ? null : steps[i], bar.hi)
@@ -164,7 +164,7 @@ function PricePop({ mode, count, onDone }: { mode: Mode; count: number; onDone: 
           step={1}
           value={hiI}
           aria-label="Maximum price"
-          aria-valuetext={hiI === last ? 'No maximum' : prShort(mode, steps[hiI])}
+          aria-valuetext={hiI === last ? 'No maximum' : prShort(steps[hiI])}
           onChange={(e) => {
             const i = Math.max(Number(e.target.value), loI)
             setPrice(bar.lo, i === last ? null : steps[i])
@@ -178,9 +178,9 @@ function PricePop({ mode, count, onDone }: { mode: Mode; count: number; onDone: 
             id="lPrMin"
             inputMode="decimal"
             placeholder="No minimum"
-            value={box.lo ?? (bar.lo === null ? '' : prShort(mode, bar.lo))}
+            value={box.lo ?? (bar.lo === null ? '' : prShort(bar.lo))}
             onChange={(e) => setBox((b) => ({ ...b, lo: e.target.value }))}
-            onFocus={() => setBox((b) => ({ ...b, lo: b.lo ?? (bar.lo === null ? '' : prShort(mode, bar.lo)) }))}
+            onFocus={() => setBox((b) => ({ ...b, lo: b.lo ?? (bar.lo === null ? '' : prShort(bar.lo)) }))}
             onBlur={() => readBox('lo')}
             onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
           />
@@ -192,9 +192,9 @@ function PricePop({ mode, count, onDone }: { mode: Mode; count: number; onDone: 
             id="lPrMax"
             inputMode="decimal"
             placeholder="No maximum"
-            value={box.hi ?? (bar.hi === null ? '' : prShort(mode, bar.hi))}
+            value={box.hi ?? (bar.hi === null ? '' : prShort(bar.hi))}
             onChange={(e) => setBox((b) => ({ ...b, hi: e.target.value }))}
-            onFocus={() => setBox((b) => ({ ...b, hi: b.hi ?? (bar.hi === null ? '' : prShort(mode, bar.hi)) }))}
+            onFocus={() => setBox((b) => ({ ...b, hi: b.hi ?? (bar.hi === null ? '' : prShort(bar.hi)) }))}
             onBlur={() => readBox('hi')}
             onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
           />
@@ -215,7 +215,7 @@ function PricePop({ mode, count, onDone }: { mode: Mode; count: number; onDone: 
         >
           Reset
         </button>
-        <button type="button" className="btn primary" id="lPrShow" onClick={onDone}>
+        <button type="button" className="btn dark" id="lPrShow" onClick={onDone}>
           Show {count} listing{count === 1 ? '' : 's'}
         </button>
       </div>

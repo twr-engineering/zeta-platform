@@ -44,7 +44,7 @@ export function CitiesTab({ cities, locations, save, setErr }: { cities: CityJSO
   return (
     <section className="card" id="setCityCard" role="tabpanel" aria-labelledby="stCities">
       <div className="panelhead">
-        <p className="muted" style={{ fontSize: 13 }}>
+        <p className="muted">
           Cities and barangays come from the official PSGC list of the Philippine Statistics Authority.
         </p>
       </div>

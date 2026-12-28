@@ -4,6 +4,7 @@
  */
 import type { DealJSON, TypeJSON } from './data'
 import { refKey } from './deals'
+import { peso } from './format'
 
 export type TypeColors = {
   /** Color token of a type key (`id:5` or `name:…`), or '--muted' for grey. */
@@ -43,5 +44,5 @@ export function makeShader(sortedPps: number[]): (pp: number) => string {
   return (pp) => `--s${Math.min(4, Math.floor(((first.get(pp) ?? -1) / top) * 5)) + 1}`
 }
 
-/** "₱26k / sqm" for the selected deal's tooltip (§9.2.2). */
-export const kPerSqm = (pp: number) => `₱${Math.round(pp / 1000)}k / sqm`
+/** "₱26,451 / sqm" for the selected deal's tooltip (§9.2.2). */
+export const perSqm = (pp: number) => `${peso(pp)} / sqm`

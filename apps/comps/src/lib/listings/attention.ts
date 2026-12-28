@@ -112,7 +112,8 @@ export function needsAttention(l: ListingFacts, today: string, dups: readonly { 
   return out
 }
 
-export type Sash = { text: string; tone: 'bad' | 'warn' | 'ink' | 'plain' | 'good' | 'brand' } | null
+/** `check` marks the one label with a color: something to look at (issue #120 B1). */
+export type Sash = { text: string; check?: true } | null
 
 /**
  * The card label (04 §7.3), the first that applies: "Needs attention"; the status word when not
@@ -120,13 +121,13 @@ export type Sash = { text: string; tone: 'bad' | 'warn' | 'ink' | 'plain' | 'goo
  * within 7 days).
  */
 export function lSash(l: ListingFacts, today: string, attention: readonly Attention[]): Sash {
-  if (attention.length) return { text: 'Needs attention', tone: 'bad' }
-  if (l.status === 'Reserved') return { text: 'Reserved', tone: 'warn' }
-  if (l.status === 'Closed') return { text: l.mode === 'Rent' ? 'Leased' : 'Sold', tone: 'ink' }
-  if (l.status === 'Draft') return { text: 'Draft', tone: 'plain' }
-  if (l.status === 'Off') return { text: 'Off market', tone: 'plain' }
-  if (l.price && l.prevPrice && l.price < l.prevPrice && l.priceChangedOn && isoDays(l.priceChangedOn, today) <= 30) return { text: 'Price drop', tone: 'good' }
-  if (l.dateListed && l.dateListed <= today && isoDays(l.dateListed, today) <= 7) return { text: 'New', tone: 'brand' }
+  if (attention.length) return { text: 'Needs attention', check: true }
+  if (l.status === 'Reserved') return { text: 'Reserved' }
+  if (l.status === 'Closed') return { text: l.mode === 'Rent' ? 'Leased' : 'Sold' }
+  if (l.status === 'Draft') return { text: 'Draft' }
+  if (l.status === 'Off') return { text: 'Off market' }
+  if (l.price && l.prevPrice && l.price < l.prevPrice && l.priceChangedOn && isoDays(l.priceChangedOn, today) <= 30) return { text: 'Price drop' }
+  if (l.dateListed && l.dateListed <= today && isoDays(l.dateListed, today) <= 7) return { text: 'New' }
   return null
 }
 

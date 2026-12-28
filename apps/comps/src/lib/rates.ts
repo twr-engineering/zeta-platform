@@ -61,8 +61,8 @@ export function groupsOf(list: DealJSON[]): Group[] {
 
 export type TrendBy = 'q' | 'h' | 'y'
 export const PERIOD: Record<TrendBy, { per: number; show: number; word: string; label: (q: number) => string }> = {
-  q: { per: 4, show: 8, word: 'quarter', label: (q) => `Q${(q % 4) + 1} ’${String(Math.floor(q / 4)).slice(2)}` },
-  h: { per: 2, show: 6, word: 'half-year', label: (q) => `H${(q % 2) + 1} ’${String(Math.floor(q / 2)).slice(2)}` },
+  q: { per: 4, show: 8, word: 'quarter', label: (q) => `Q${(q % 4) + 1} ${Math.floor(q / 4)}` },
+  h: { per: 2, show: 6, word: 'half-year', label: (q) => `H${(q % 2) + 1} ${Math.floor(q / 2)}` },
   y: { per: 1, show: 5, word: 'year', label: (q) => String(q) },
 }
 

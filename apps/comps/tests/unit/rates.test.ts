@@ -76,9 +76,9 @@ describe('trend per ready row (D.5, MR-005, MR-006)', () => {
 })
 
 describe('periods and chart helpers (§7.2.4, §17.4)', () => {
-  it('pIndex and labels: Q4 ’26, H2 ’26, 2026', () => {
-    expect(PERIOD.q.label(pIndex('2026-11-04', 4))).toBe('Q4 ’26')
-    expect(PERIOD.h.label(pIndex('2026-07-01', 2))).toBe('H2 ’26')
+  it('pIndex and labels: Q4 2026, H2 2026, 2026', () => {
+    expect(PERIOD.q.label(pIndex('2026-11-04', 4))).toBe('Q4 2026')
+    expect(PERIOD.h.label(pIndex('2026-07-01', 2))).toBe('H2 2026')
     expect(PERIOD.y.label(pIndex('2026-01-01', 1))).toBe('2026')
     expect(pIndex('2026-03-31', 4) + 1).toBe(pIndex('2026-04-01', 4))
   })

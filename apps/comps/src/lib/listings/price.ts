@@ -113,14 +113,7 @@ export function commText(mode: Mode, type: 'Rate' | 'Fixed' | null, value: numbe
 // ---------- price words (§4) ----------
 
 /** The map pin label (`priceTag`). */
-export function priceTag(mode: Mode, p: number | null): string {
-  if (!p) return 'No price'
-  if (mode === 'Rent') return p >= 1000 ? `₱${String(Math.round(p / 100) / 10).replace(/\.0$/, '')}k/mo` : `₱${p}/mo`
-  if (p >= 1e9) return `₱${Math.round(p / 1e8) / 10}B`
-  if (p >= 1e6) return `₱${Math.round(p / 1e5) / 10}M`
-  if (p >= 1000) return `₱${Math.round(p / 1000)}k`
-  return `₱${p}`
-}
+export const priceTag = (p: number | null): string => (p ? pesoShort(p) : 'No price')
 
 /** The listing's price text (`lPriceText`). */
 export const lPriceText = (mode: Mode, p: number | null) => (!p ? (mode === 'Rent' ? 'No rent yet' : 'No price yet') : mode === 'Rent' ? `${peso(p)} / month` : pesoShort(p))
@@ -141,22 +134,19 @@ export function prSteps(mode: Mode, highest: number): number[] {
   return steps.slice(0, Math.max(i, floor) + 1)
 }
 
-/** `prShort`: the picker's labels. Whole millions show in full ("₱10M"). */
-export function prShort(mode: Mode, n: number): string {
-  if (mode === 'Rent') return n >= 1000 ? `₱${String(Math.round(n / 100) / 10).replace(/\.0$/, '')}k` : `₱${n.toLocaleString('en-US')}`
+/** The picker's labels: the one place where millions stay short ("₱10M", "₱2.5M"). Below a million in full. */
+export function prShort(n: number): string {
   if (n >= 1e9) return `₱${Math.round(n / 1e7) / 100}B`
-  if (n >= 1e6) return `₱${Math.round(n / 1e4) / 100}M`
-  if (n >= 1000) return `₱${Math.round(n / 1000)}k`
-  return `₱${n}`
+  return n >= 999_500 ? `₱${Math.round(n / 1e4) / 100}M` : peso(n)
 }
 
 /** The price button text (`lPriceLabel`). */
 export function lPriceLabel(mode: Mode, lo: number | null, hi: number | null): string {
-  const mo = mode === 'Rent' ? '/mo' : ''
+  const mo = mode === 'Rent' ? ' / month' : ''
   if (lo === null && hi === null) return 'Any price'
-  if (lo !== null && hi !== null) return `${prShort(mode, lo)} to ${prShort(mode, hi)}${mo}`
-  if (lo !== null) return `${prShort(mode, lo)}${mo} and up`
-  return `Up to ${prShort(mode, hi!)}${mo}`
+  if (lo !== null && hi !== null) return `${prShort(lo)} to ${prShort(hi)}${mo}`
+  if (lo !== null) return `${prShort(lo)}${mo} and up`
+  return `Up to ${prShort(hi!)}${mo}`
 }
 
 /** Typed amounts (`parsePeso`): "8M", "8.5m", "25k", "8,000,000"; a bare number under 1,000 is millions (sale) or thousands (rent). NaN when unreadable. */

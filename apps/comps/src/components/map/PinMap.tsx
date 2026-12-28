@@ -49,7 +49,7 @@ export function PinMap({
   dots: LatLng[]
   chosenId: number | null
   fitLabel: string
-  /** The city in the corner label, "{city} · N ↑". */
+  /** The city in the corner label, "{city}, N ↑". */
   area?: string
   onPick: (p: LatLng) => void
   /** Kept by the screen, so leaving a form step and coming back keeps a moved view. */
@@ -120,7 +120,7 @@ export function PinMap({
       if (chosen) s.chosen = lab
     }
     const north = s.map.getContainer().querySelector('.mapnorth')
-    if (north) north.textContent = city ? `${city} · N ↑` : 'N ↑'
+    if (north) north.textContent = city ? `${city}, N ↑` : 'N ↑'
     tidySoon()
   }
 

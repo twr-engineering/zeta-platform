@@ -561,7 +561,7 @@ export function ListingForm({ id }: { id: number | null }) {
                 )}
                 {step === 7 && draftish && (
                   <button type="button" className="btn" id="lfSaveDraft" disabled={saving || busyFiles} onClick={() => void once(() => saveDraft(false))()}>
-                    {isEdit ? 'Save draft' : 'Save as draft'}
+                    Save draft
                   </button>
                 )}
                 {step === 7 && draftish && (

@@ -42,6 +42,7 @@ import {
   type Opt,
   type TypeInfo,
 } from '@/lib/deals'
+import { detailsName } from '@/lib/details'
 import { manilaISO, peso, pinText } from '@/lib/format'
 import { CATEGORIES, SETTINGS_COPY, parsePin, pinOk } from '@/lib/settings'
 import { metres } from '@/lib/stats'
@@ -484,6 +485,7 @@ export function DealScreen({ editId }: { editId?: number }) {
   ]
 
   const head = isEdit ? PAGE_HEADS.edit : PAGE_HEADS.add
+  const detailsLabel = detailsName(zone ? 'Zone' : 'Subdivision', condo ? 'condo' : 'lot')
   const detailsPh = zone ? 'Such as Tiano St' : condo ? 'Such as Tower 2, 14B' : 'Such as B22 L27'
 
   return (
@@ -551,7 +553,7 @@ export function DealScreen({ editId }: { editId?: number }) {
                   <div className="f">
                     <span className="lt">
                       <span id="aLocL">Subdivision or area</span> <InfoButton tip="kind" />{' '}
-                      <span id="aLocHint" className={'rv' + (d.hintWarn ? ' warn' : '')} style={{ fontSize: 11, fontWeight: d.hintWarn ? 600 : 500 }}>
+                      <span id="aLocHint" className={'rv' + (d.hintWarn ? ' warn' : '')} style={{ fontSize: 12, fontWeight: d.hintWarn ? 600 : 500 }}>
                         {d.hint}
                       </span>
                     </span>
@@ -606,7 +608,11 @@ export function DealScreen({ editId }: { editId?: number }) {
                 </label>
                 <label className="f" htmlFor="aBL">
                   <span className="lt">
-                    <span id="aBLL">Property details{zone ? ', optional' : ''}</span> <InfoButton tip="details" />
+                    <span id="aBLL">
+                      {detailsLabel}
+                      {zone ? ', optional' : ''}
+                    </span>{' '}
+                    <InfoButton tip="details" title={detailsLabel} />
                   </span>
                   <input type="text" id="aBL" placeholder={detailsPh} autoComplete="off" maxLength={40} value={d.details} onChange={(e) => set('details', e.target.value)} {...fieldErr('details')} />
                   {errMsg('details')}
@@ -832,7 +838,7 @@ export function DealScreen({ editId }: { editId?: number }) {
                   <>
                     <span className="pp">
                       {peso(pv.pp)}{' '}
-                      <span className="muted" style={{ fontSize: 13, fontWeight: 500 }}>
+                      <span className="muted" style={{ fontSize: 14, fontWeight: 500 }}>
                         per sqm
                       </span>
                     </span>

@@ -72,13 +72,13 @@ test('hover links map and list; a marker click opens and scrolls to its row (MAP
   await expect(page.locator(`.drow[data-id="${d.id}"]`)).toBeInViewport()
 })
 
-test('the selected deal shows the black "₱{k}k / sqm" tooltip (MAP-003)', async ({ page }) => {
+test('the selected deal shows the black price per sqm tooltip in full (MAP-003)', async ({ page }) => {
   await open(page)
   await page.locator('#dSearch').fill('b22-l27')
   await expect(page.locator('#listCount')).toHaveText('1 closed deal found')
   await page.locator('.drow').first().click()
   const tip = page.locator('.leaflet-tooltip.seltip')
-  await expect(tip).toHaveText('₱37k / sqm')
+  await expect(tip).toHaveText('₱37,069 / sqm')
   await expect(tip).toHaveCSS('background-color', 'rgb(0, 0, 0)')
   await expect(tip).toHaveCSS('color', 'rgb(255, 255, 255)')
 })

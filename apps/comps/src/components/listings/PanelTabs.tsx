@@ -134,7 +134,7 @@ export function PriceCheckTab({ r }: { r: LRow }) {
   }
   const cta = (
     <div className="lpcma">
-      <button type="button" className="btn primary" id="lpCma" onClick={open}>
+      <button type="button" className="link" id="lpCma" onClick={open}>
         Open in the CMA
       </button>
       <p className="muted">The CMA opens with this property filled in, so you can adjust the distance, period and similar-property rules.</p>
@@ -204,7 +204,7 @@ export function PriceCheckTab({ r }: { r: LRow }) {
               <li key={d.id}>
                 <span className="m">{distanceLabel(Math.round(m))}</span>
                 <span className="w">
-                  {[d.location.name, d.details, fmtMonth(d.date)].filter(Boolean).join(' · ')}
+                  {[d.location.name, d.details, fmtMonth(d.date)].filter(Boolean).join(', ')}
                 </span>
                 <strong>{peso(d.pp)}</strong>
               </li>

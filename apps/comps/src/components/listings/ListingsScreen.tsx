@@ -61,10 +61,7 @@ export function ListingsScreen() {
 
   return (
     <>
-      <PageHead
-        title="Listings"
-        sub="Resale and rental listings in every city Zeta sells in. A resale listing marked sold in a comps city adds its closed deal automatically."
-      />
+      <PageHead title="Listings" />
       {status === 'error' ? (
         <LoadErrorText text={LISTINGS_FAILED} />
       ) : status === 'loading' ? (
@@ -143,7 +140,7 @@ function Body({ search }: { search: React.RefObject<HTMLInputElement | null> }) 
       {narrow && !full && (
         <button
           type="button"
-          className="btn primary lfloat"
+          className="btn dark lfloat"
           id="lFloat"
           onClick={() => {
             setPhoneMap(!phoneMap)
@@ -205,7 +202,7 @@ function StatusTabs() {
           onClick={() => pick(t.k)}
         >
           {t.label}
-          <span className={'n' + (t.k === 'attention' && counts.attention > 0 ? ' red' : '')}>{counts[t.k]}</span>
+          <span className={'n' + (t.k === 'attention' && counts.attention > 0 ? ' check' : '')}>{counts[t.k]}</span>
         </button>
       ))}
     </div>

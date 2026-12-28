@@ -251,7 +251,7 @@ export function ListingsMap({ full, onFull, alone }: { full: boolean; onFull: ()
     const north = map.getContainer().querySelector('.mapnorth')
     const cur = live.current
     if (cur.allView) {
-      if (north) north.textContent = 'All cities · N ↑'
+      if (north) north.textContent = 'All cities, N ↑'
       const items = [...cur.byCity.values()].map((c) => {
         const [la, ln] = avg(c.rows)
         const p = map.latLngToContainerPoint([la, ln])
@@ -284,21 +284,21 @@ export function ListingsMap({ full, onFull, alone }: { full: boolean; onFull: ()
       return
     }
     box.current?.setAttribute('data-bubbles', '0')
-    if (north) north.textContent = `${cur.cityName} · N ↑`
+    if (north) north.textContent = `${cur.cityName}, N ↑`
     const bounds = map.getBounds().pad(0.2)
     const selR = cur.sel === null ? null : (cur.pins.find((r) => r.l.id === cur.sel) ?? null)
     const inView = cur.pins.filter((r) => r !== selR && bounds.contains([r.l.lat!, r.l.lng!]))
     const gs = groupPins(
       inView.map((r) => {
         const p = map.latLngToContainerPoint([r.l.lat!, r.l.lng!])
-        return { x: p.x, y: p.y, w: pillWidth(priceTag(r.l.mode, r.l.price)), item: r }
+        return { x: p.x, y: p.y, w: pillWidth(priceTag(r.l.price)), item: r }
       }),
     )
     const taken: Box[] = []
     let pills = 0
     let nGroups = 0
     const addPill = (r: LRow, x: number, y: number, selected: boolean) => {
-      const text = priceTag(r.l.mode, r.l.price)
+      const text = priceTag(r.l.price)
       const w = pillWidth(text)
       const cx = Math.max(w / 2 + 4, Math.min(size.x - w / 2 - 4, x))
       const cy = Math.max(28, Math.min(size.y - 4, y))
@@ -356,7 +356,7 @@ export function ListingsMap({ full, onFull, alone }: { full: boolean; onFull: ()
     })
     for (const lb of placeLabels(cands, [...taken, ...controlBoxes(wrap.current, map.getContainer())], size)) {
       const el = document.createElement('span')
-      el.className = 'mlab muted lplab'
+      el.className = 'mlab'
       el.textContent = lb.item
       el.style.transform = `translate(${Math.round(lb.x)}px, ${Math.round(lb.y)}px)`
       labels.appendChild(el)
@@ -556,13 +556,13 @@ function PopCard({ r, map, onClose }: { r: LRow; map: Leaflet.Map; onClose: () =
         {facts && <span>{facts}</span>}
         <span>
           {r.place?.name ?? ''}
-          {r.l.propertyDetails ? ` · ${r.l.propertyDetails}` : ''}
+          {r.l.propertyDetails ? `, ${r.l.propertyDetails}` : ''}
         </span>
         <span className="muted">
-          {r.l.code ? `${r.l.code} · ` : ''}
+          {r.l.code ? `${r.l.code}, ` : ''}
           {statusWord(r.l.status, r.l.mode)}
         </span>
-        <button ref={see} type="button" className="btn primary" id="lpopSee" onClick={open}>
+        <button ref={see} type="button" className="link" id="lpopSee" onClick={open}>
           See details
         </button>
       </div>

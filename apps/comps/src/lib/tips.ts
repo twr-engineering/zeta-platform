@@ -11,7 +11,7 @@ export const TIPS = {
   phhide: ['Photos and videos', 'Skip any that show a house number or street sign, so the exact spot stays hidden. Leave the street, block and lot out of the title and description too.'],
   pin: ['Map pin', 'The exact spot of the property. In Google Maps, right-click the property (or press and hold on a phone) and copy the two numbers, for example 8.48930, 124.66200. The pin is how nearby comps are found.'],
   note: ['Notes', 'Extra facts that help when comparing, like a landmark, a view, or something that pushed the price up or down. It shows in full when you open the deal. Leave out owner names and title numbers.'],
-  details: ['Property details', 'Block and lot for subdivision lots and houses, tower and unit number for condos, or a street or landmark for lots outside subdivisions. Keep it short so it fits the deal list, and put anything longer in Notes. Only the team sees this. Leave out owner names and title numbers.'],
+  details: ['Block and lot, unit number or street address', 'Block and lot for subdivision lots and houses, tower and unit number for condos, or a street or landmark for lots outside subdivisions. Keep it short so it fits the deal list, and put anything longer in Notes. Only the team sees this. Leave out owner names and title numbers.'],
   area: ['Area in sqm', 'For lots, the lot area on the title. For houses, buildings and condo units, the floor area from the plan or the developer’s sheet. Price per sqm is worked out from this number.'],
   lotarea: ['Lot area', 'The land area on the title. Price per sqm for houses and buildings is still based on floor area, but the lot size is saved so you only compare houses on similar lots.'],
   parkincl: ['Parking in the sold price', 'Condo parking is often sold separately. If a slot was included, the price per sqm looks higher than the unit alone, so note it here to compare fairly.'],
@@ -55,4 +55,4 @@ export const TIPS = {
 export type TipKey = keyof typeof TIPS
 
 /** The "i" button's accessible name: "About {title in lower case}". */
-export const tipLabel = (key: TipKey): string => 'About ' + TIPS[key][0].toLowerCase()
+export const tipLabel = (key: TipKey, title: string = TIPS[key][0]): string => 'About ' + title.toLowerCase()

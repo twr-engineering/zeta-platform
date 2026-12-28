@@ -451,7 +451,7 @@ function Result({ subj, cma, radTxt, onWiden }: { subj: Subject; cma: ReturnType
     return (
       <>
         <div className="eyebrow">{subj.typeName}</div>
-        <div className="big muted" style={{ fontSize: 24 }}>
+        <div className="big muted" style={{ fontSize: 20 }}>
           Enter the {lot ? 'lot' : 'floor'} area to see a value
         </div>
       </>
@@ -460,7 +460,7 @@ function Result({ subj, cma, radTxt, onWiden }: { subj: Subject; cma: ReturnType
     return (
       <>
         <div className="eyebrow">{description(subj)}</div>
-        <div className="big" style={{ fontSize: 24 }}>
+        <div className="big" style={{ fontSize: 20 }}>
           Not enough comps yet
         </div>
         <p className="muted">
@@ -554,9 +554,9 @@ function CompsTable({ subj, inside }: { subj: Subject; inside: ReturnType<typeof
           {inside.map(({ d, dist }) => (
             <tr key={d.id}>
               <td className="num n-away">{Math.round(dist)} m</td>
-              <td className="n-loc" title={d.location.name + (d.details ? ` · ${d.details}` : '')}>
+              <td className="n-loc" title={d.location.name + (d.details ? `, ${d.details}` : '')}>
                 {d.location.name}
-                {d.details && <span className="nar"> · {d.details}</span>}
+                {d.details && <span className="nar">, {d.details}</span>}
               </td>
               <td className="n-sold">
                 <span className="wid">{fmtDate(d.date)}</span>

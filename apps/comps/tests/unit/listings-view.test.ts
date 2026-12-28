@@ -12,7 +12,6 @@ import {
   historyLines,
   lBadge,
   lFacts,
-  listSub,
   mediaLink,
   overviewRows,
   panelPrice,
@@ -165,16 +164,16 @@ describe('sorting (LST-044, 04 §15)', () => {
 
 describe('cards (06a §5)', () => {
   it('builds the rooms, sizes and place lines', () => {
-    expect(roomFacts({ beds: 3, baths: 2, parking: 1 })).toBe('3 BR · 2 BA · 1 parking')
-    expect(roomFacts({ beds: 0, baths: 6, parking: 4 })).toBe('Studio · 5+ BA · 3+ parking')
+    expect(roomFacts({ beds: 3, baths: 2, parking: 1 })).toBe('3 BR, 2 BA, 1 parking')
+    expect(roomFacts({ beds: 0, baths: 6, parking: 4 })).toBe('Studio, 5+ BA, 3+ parking')
     expect(sizeFacts({ area: 580, lotArea: null }, { form: 'lot', category: 'Residential' })).toBe('580 sqm lot')
-    expect(sizeFacts({ area: 90, lotArea: 120 }, { form: 'house', category: 'Residential' })).toBe('120 sqm lot · 90 sqm floor')
+    expect(sizeFacts({ area: 90, lotArea: 120 }, { form: 'house', category: 'Residential' })).toBe('120 sqm lot, 90 sqm floor')
     const [r] = rows([L({ phaseId: 50 })])
-    expect(placeLine(r)).toBe('Xavier Estates Phase 2 · B5 L6')
+    expect(placeLine(r)).toBe('Xavier Estates Phase 2, B5 L6')
   })
   it('names the card for screen readers', () => {
     const [r] = rows([L({ code: 'ZTP1042', priceHidden: true, price: 12_000_000 })])
-    expect(cardName(r, '₱12M')).toBe('ZTP1042, Xavier Estates · B5 L6, Active, ₱12M, shown on the website as Price upon request')
+    expect(cardName(r, '₱12.00M')).toBe('ZTP1042, Xavier Estates, B5 L6, Active, ₱12.00M, shown on the website as Price upon request')
   })
   it('shows "New" within 7 days and "Price drop" within 30', () => {
     expect(rows([L({ dateListed: '2026-11-21', marketPeriods: [{ startedOn: '2026-11-21', endedOn: null, endReason: null }] })])[0].sash?.text).toBe('New')
@@ -185,11 +184,6 @@ describe('cards (06a §5)', () => {
 
 describe('list head and empty states (06a §5.1, §5.2)', () => {
   const unf = { active: 0, reserved: 2, drafts: 1, attention: 0, closed: 0, off: 0, all: 3 }
-  it('reads the sub-line per tab', () => {
-    expect(listSub('active')).toBe('Showing active.')
-    expect(listSub('attention')).toBe('Listings with something to fix or follow up.')
-    expect(listSub('all')).toBe('Every status.')
-  })
   it('no listings at all', () => expect(emptyState('active', { total: 0, filtered: false, query: '', unfiltered: unf }).title).toBe('No listings yet'))
   it('an empty tab points to the first tab with listings', () => {
     const e = emptyState('active', { total: 3, filtered: false, query: '', unfiltered: unf })
@@ -234,10 +228,10 @@ describe('panel (06a §7)', () => {
   })
   it('price block and facts', () => {
     expect(panelPrice({ mode: 'Sale', price: 9_000_000, area: 300 })).toEqual({ main: '₱9,000,000', small: '₱30,000 / sqm', empty: false })
-    expect(panelPrice({ mode: 'Rent', price: 35_000, area: 80 }).small).toBe('a month')
+    expect(panelPrice({ mode: 'Rent', price: 35_000, area: 80 }).small).toBe('/ month')
     expect(panelPrice({ mode: 'Rent', price: null, area: 80 }).main).toBe('No rent yet')
     const [r] = rows([L({ frontage: 20 })])
-    expect(lFacts(r)).toBe('300 sqm lot · 20 m frontage')
+    expect(lFacts(r)).toBe('300 sqm lot, 20 m frontage')
   })
   it('only http(s) media links become buttons', () => {
     expect(mediaLink('javascript:alert(1)', 'video')).toBeNull()
