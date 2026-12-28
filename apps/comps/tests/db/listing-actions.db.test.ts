@@ -69,7 +69,7 @@ const listed = async (o: ListingBody = {}): Promise<ListingJSON> =>
   ok(
     await createListing(ctx, {
       mode: 'Sale', typeId: id['Residential lot'], placeId: id['Xavier Estates'], propertyDetails: `B${n++} L7`, pin: '8.48930, 124.66200',
-      area: '300', price: '9,000,000', title: 'A lot in Xavier Estates', dateListed: LISTED, ...o, publish: true,
+      area: '300', price: '9,000,000', title: 'A lot in Xavier Estates', dateListed: LISTED, agreementType: 'Non-exclusive', ...o, publish: true,
     }),
   ).listing
 const v = (l: ListingJSON) => ({ version: l.version })

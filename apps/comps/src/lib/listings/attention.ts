@@ -4,6 +4,7 @@
  */
 import { fmtDate } from '../format'
 import { isoDays, type ListingFacts } from './core'
+import { leakOf } from './leaks'
 
 const LIVE = new Set(['Draft', 'Active', 'Reserved'])
 
@@ -27,8 +28,35 @@ export function listingDuplicates<T extends Pick<ListingFacts, 'id' | 'status' |
 export type AttentionIcon = 'calendar' | 'camera' | 'tag' | 'pin' | 'document' | 'ruler' | 'clock' | 'copy'
 /** Where a Fix button opens: a form step and field, the Review step, or nothing. */
 export type Fix = { step: 2 | 3 | 4 | 5 | 6; field: string } | { review: true } | null
-export type Attention = { key: string; text: string; icon: AttentionIcon; fix: Fix }
+/** `action`: the link's words, "Fix" when not given. */
+export type Attention = { key: string; text: string; icon: AttentionIcon; fix: Fix; action?: string }
 
+type Missing = { word: string; icon: AttentionIcon; fix: { step: 2 | 3 | 4 | 5 | 6; field: string } }
+
+/**
+ * What a listing from Respacio may be published without (issue #120 A3). It stays a reminder until
+ * someone adds it. Nothing for a listing typed in the app: publishing asks it for these.
+ */
+export function importGaps(l: Pick<ListingFacts, 'imported' | 'kind' | 'type' | 'details' | 'frontage' | 'agreementType'>): Missing[] {
+  if (!l.imported) return []
+  const out: Missing[] = []
+  if (l.kind === 'Subdivision' && !l.details?.trim()) out.push({ word: l.type.form === 'condo' ? 'unit number' : 'block and lot', icon: 'document', fix: { step: 2, field: 'details' } })
+  if (l.kind === 'Zone' && l.type.form === 'lot' && !l.frontage) out.push({ word: 'frontage', icon: 'ruler', fix: { step: 3, field: 'frontage' } })
+  if (!l.agreementType) out.push(NO_AGREEMENT_TYPE)
+  return out
+}
+const NO_AGREEMENT_TYPE: Missing = { word: 'agreement type', icon: 'document', fix: { step: 6, field: 'agreementType' } }
+
+/** Title and description words that may give away the exact spot (issue #120 A2), for a listing or the form. */
+export function leakReminders(l: Pick<ListingFacts, 'title' | 'description' | 'details' | 'webExact' | 'status'> & { form: ListingFacts['type']['form'] }): Attention[] {
+  const one = (field: 'title' | 'description', name: string): Attention[] =>
+    leakOf({ text: l[field], details: l.details, webExact: l.webExact, form: l.form, status: l.status })
+      ? [{ key: `leak-${field}`, text: `${name} may give away the exact location`, icon: 'pin', fix: { step: 4, field }, action: `Edit ${field}` }]
+      : []
+  return [...one('title', 'Title'), ...one('description', 'Description')]
+}
+
+const noLine = (m: readonly Missing[]): Attention => ({ key: 'missing', text: `No ${m.map((x) => x.word).join(', ')}`, icon: m[0].icon, fix: m[0].fix })
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
 /**
@@ -47,13 +75,15 @@ export function needsAttention(l: ListingFacts, today: string, dups: readonly { 
     else if (n <= 30) out.push({ key: 'agreementSoon', text: `Agreement ends in ${plural(n, 'day')}`, icon: 'calendar', fix })
   }
   if (live) {
-    const missing: { word: string; icon: AttentionIcon; fix: Fix }[] = []
+    const missing: Missing[] = []
     if (!l.photoCount) missing.push({ word: 'photos', icon: 'camera', fix: { step: 4, field: 'photos' } })
     if (!l.price) missing.push({ word: 'price', icon: 'tag', fix: { step: 5, field: 'price' } })
     if (l.lat === null || l.lng === null) missing.push({ word: 'map pin', icon: 'pin', fix: { step: 2, field: 'pin' } })
     if (!(l.title ?? '').trim()) missing.push({ word: 'title', icon: 'document', fix: { step: 4, field: 'title' } })
     if (!l.area) missing.push({ word: l.type.form === 'lot' ? 'lot area' : 'floor area', icon: 'ruler', fix: { step: 3, field: 'area' } })
-    if (missing.length) out.push({ key: 'missing', text: `No ${missing.map((m) => m.word).join(', ')}`, icon: missing[0].icon, fix: missing[0].fix })
+    missing.push(...importGaps(l))
+    if (!l.imported && !l.agreementType) missing.push(NO_AGREEMENT_TYPE)
+    if (missing.length) out.push(noLine(missing))
   }
   if (l.status === 'Reserved' && l.reservedOn) {
     const n = isoDays(l.reservedOn, today)
@@ -64,7 +94,10 @@ export function needsAttention(l: ListingFacts, today: string, dups: readonly { 
     const n = since ? isoDays(since, today) : 0
     if (n > 90) out.push({ key: 'stalePrice', text: `No price change in ${n} days`, icon: 'tag', fix: { step: 5, field: 'price' } })
   }
+  out.push(...leakReminders({ ...l, form: l.type.form }))
   if (l.status === 'Draft') {
+    const gaps = importGaps(l)
+    if (gaps.length) out.push(noLine(gaps))
     const n = isoDays(l.createdOn, today)
     if (n > 7) out.push({ key: 'oldDraft', text: `Still a draft after ${n} days`, icon: 'clock', fix: { review: true } })
   }

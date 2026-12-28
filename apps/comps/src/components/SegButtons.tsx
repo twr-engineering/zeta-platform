@@ -16,6 +16,8 @@ export function SegButtons({
   label,
   labelledBy,
   attrs,
+  id,
+  errorId,
 }: {
   options: readonly (readonly [string, string])[]
   value: string | undefined
@@ -25,6 +27,9 @@ export function SegButtons({
   label?: string
   labelledBy?: string
   attrs?: (v: string) => Record<string, string>
+  id?: string
+  /** The id of the message under it, while the choice is refused. */
+  errorId?: string
 }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([])
   const picked = options.findIndex(([v]) => v === value)
@@ -38,7 +43,7 @@ export function SegButtons({
     onPick(options[j][0])
   }
   return (
-    <div className={className} role="radiogroup" aria-label={label} aria-labelledby={labelledBy}>
+    <div className={className} role="radiogroup" id={id} aria-label={label} aria-labelledby={labelledBy} aria-invalid={errorId ? true : undefined} aria-describedby={errorId}>
       {options.map(([v, l], i) => {
         const on = v === value
         return (

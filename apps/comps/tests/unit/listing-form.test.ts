@@ -30,29 +30,29 @@ const dist = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) 
 
 describe('needList (06b §10.1)', () => {
   it('lists the must-haves in step order', () => {
-    expect(needList(f(), { info: LOT, kind: 'Subdivision', soft: false }).map((n) => n.label)).toEqual(['Map pin', 'Subdivision or area', 'Block and lot', 'Lot area', 'Title', 'Asking price'])
+    expect(needList(f({ placeId: 3 }), { info: LOT, kind: 'Subdivision', soft: false, imported: false, past: false }).map((n) => n.label)).toEqual(['Map pin', 'Block and lot', 'Lot area', 'Title', 'Asking price', 'Agreement type'])
   })
   it('an Area needs a barangay, a lot there its frontage; houses their lot area; condos a unit number', () => {
-    expect(needList(f({ mode: 'Rent' }), { info: LOT, kind: 'Zone', soft: false }).map((n) => n.label)).toEqual(['Map pin', 'Subdivision or area', 'Barangay', 'Lot area', 'Frontage', 'Title', 'Monthly rent'])
-    expect(needList(f(), { info: HOUSE, kind: 'Subdivision', soft: false }).map((n) => n.label)).toContain('Lot area')
-    expect(needList(f(), { info: CONDO, kind: 'Subdivision', soft: false }).map((n) => n.label)).toContain('Unit number')
+    expect(needList(f({ mode: 'Rent', placeId: 3 }), { info: LOT, kind: 'Zone', soft: false, imported: false, past: false }).map((n) => n.label)).toEqual(['Map pin', 'Barangay', 'Lot area', 'Frontage', 'Title', 'Monthly rent', 'Agreement type'])
+    expect(needList(f(), { info: HOUSE, kind: 'Subdivision', soft: false, imported: false, past: false }).map((n) => n.label)).toContain('Lot area')
+    expect(needList(f({ placeId: 3 }), { info: CONDO, kind: 'Subdivision', soft: false, imported: false, past: false }).map((n) => n.label)).toContain('Unit number')
   })
   it('a soft save needs nothing (sold or off market without a live deal)', () => {
-    expect(needList(f(), { info: LOT, kind: 'Subdivision', soft: true })).toEqual([])
+    expect(needList(f(), { info: LOT, kind: 'Subdivision', soft: true, imported: false, past: false })).toEqual([])
     expect(softListing('Closed', false)).toBe(true)
     expect(softListing('Closed', true)).toBe(false)
     expect(softListing('Draft', false)).toBe(false)
   })
   it('names what a step needs (06b §2)', () => {
-    const n = needList(f(), { info: LOT, kind: 'Subdivision', soft: false }).filter((x) => x.step === 2)
-    expect(stepNeedText(n)).toBe('Add map pin, subdivision or area and 1 more')
+    const n = needList(f(), { info: LOT, kind: null, soft: false, imported: false, past: false })
+    expect(stepNeedText(n.slice(0, 3))).toBe('Add map pin, subdivision or area and 1 more')
     expect(stepNeedText(n.slice(0, 2))).toBe('Add map pin and subdivision or area')
   })
 })
 
 describe('stepDone (06b §2)', () => {
   it('ticks each step by its rule', () => {
-    const d = stepDone(f({ pin: '8.4, 124.6', placeId: 3, details: 'B1 L2', area: '300', title: 'A lot here', price: '5,000,000', agreementType: 'Exclusive' }), { info: LOT, kind: 'Subdivision', soft: false }, { photos: 0, agreementFiles: 1 })
+    const d = stepDone(f({ pin: '8.4, 124.6', placeId: 3, details: 'B1 L2', area: '300', title: 'A lot here', price: '5,000,000', agreementType: 'Exclusive' }), { info: LOT, kind: 'Subdivision', soft: false, imported: false, past: false }, { photos: 0, agreementFiles: 1 })
     expect(d).toEqual({ 1: true, 2: true, 3: true, 4: false, 5: true, 6: true, 7: false })
   })
 })

@@ -7,6 +7,7 @@ import {
   DEFAULT_LBAR,
   buildRows,
   cardName,
+  draftNeeds,
   emptyState,
   historyLines,
   lBadge,
@@ -55,7 +56,7 @@ const L = (o: Partial<ListingJSON> = {}): ListingJSON =>
     furnishing: null, title: 'Ridge-view lot', description: null, videoUrl: null, tourUrl: null, price: 9_000_000, priceHidden: false, prevPrice: null,
     priceChangedOn: null, dateListed: '2026-11-01', dateListedByHand: false, createdOn: '2026-11-01', reservedOn: null, closedPrice: null, closedOn: null,
     paymentMode: null, priceProof: null, offReason: null, offOn: null, offNote: null, marketPeriods: [{ startedOn: '2026-11-01', endedOn: null, endReason: null }],
-    liveDealId: null, compsDealRemoved: false, agreementType: null, agreementSignedOn: null, agreementEndsOn: null, commissionType: null, commissionValue: null,
+    liveDealId: null, compsDealRemoved: false, webExact: false, imported: false, agreementType: 'Non-exclusive', agreementSignedOn: null, agreementEndsOn: null, commissionType: null, commissionValue: null,
     sellerName: null, sellerPhone: null, sellerPhoneCountry: null, sellerEmail: null, sellerSocial: null, teamNotes: null, photoCount: 3, coverPhoto: null,
     documentSlots: { agreement: 1, title: 0, taxdec: 0, plan: 0, other: 0 }, createdAt: '', createdBy: null, updatedAt: '', updatedBy: null, ...o,
   }) as ListingJSON
@@ -216,6 +217,20 @@ describe('panel (06a §7)', () => {
     expect(ov.find((x) => x.label === 'Days off the market, not counted')?.value).toBe('12')
     expect(ov.find((x) => x.label === 'Sold price')?.value).toBe('₱9,000,000')
     expect(ov.find((x) => x.label === 'Barangay')?.value).toBe('Lumbia')
+  })
+  it('says what the website shows of the location, after the city, while a listing is or will be there (issue #120)', () => {
+    const row = (o: Partial<ListingJSON>) => overviewRows(rows([L(o)])[0], TODAY).find((x) => x.label === 'Website location')
+    expect(row({})).toEqual({ label: 'Website location', value: 'Area only', tip: 'webarea' })
+    expect(row({ webExact: true })).toEqual({ label: 'Website location', value: 'Exact spot', tip: 'webspot' })
+    expect(row({ lat: null, lng: null })).toBeUndefined()
+    expect(row({ status: 'Off', offOn: '2026-11-20' })).toBeUndefined()
+    const labels = overviewRows(rows([L()])[0], TODAY).map((x) => x.label)
+    expect(labels[labels.indexOf('City') + 1]).toBe('Website location')
+  })
+  it('a draft lists what publishing needs; any other status nothing (issue #120)', () => {
+    const o = { typeId: CONDO, propertyDetails: null, price: null }
+    expect(draftNeeds(rows([L({ ...o, status: 'Draft' })])[0]).map((n) => [n.label, n.verb])).toEqual([['Unit number', 'Add'], ['Asking price', 'Add']])
+    expect(draftNeeds(rows([L(o)])[0])).toEqual([])
   })
   it('price block and facts', () => {
     expect(panelPrice({ mode: 'Sale', price: 9_000_000, area: 300 })).toEqual({ main: '₱9,000,000', small: '₱30,000 / sqm', empty: false })

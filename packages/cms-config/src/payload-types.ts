@@ -1491,6 +1491,9 @@ export interface CompsListing {
   propertyType: number | CompsPropertyType;
   lat?: number | null;
   lng?: number | null;
+  webExact: boolean;
+  webMoveEast?: number | null;
+  webMoveNorth?: number | null;
   area?: number | null;
   lotArea?: number | null;
   frontage?: number | null;
@@ -1541,6 +1544,7 @@ export interface CompsListing {
   sellerSocialUrl?: string | null;
   sellerSocialUser?: string | null;
   teamNotes?: string | null;
+  imported: boolean;
   searchText?: string | null;
   version: number;
   createdBy?: (number | null) | User;
@@ -1572,7 +1576,7 @@ export interface CompsListingHistory {
   id: number;
   listing: number | CompsListing;
   enteredOn?: string | null;
-  kind: 'created' | 'status' | 'price' | 'price_hidden' | 'date_listed' | 'files' | 'deal';
+  kind: 'created' | 'status' | 'price' | 'price_hidden' | 'web_location' | 'date_listed' | 'files' | 'deal';
   text: string;
   txid?: number | null;
   createdBy?: (number | null) | User;
@@ -2852,6 +2856,9 @@ export interface CompsListingsSelect<T extends boolean = true> {
   propertyType?: T;
   lat?: T;
   lng?: T;
+  webExact?: T;
+  webMoveEast?: T;
+  webMoveNorth?: T;
   area?: T;
   lotArea?: T;
   frontage?: T;
@@ -2900,6 +2907,7 @@ export interface CompsListingsSelect<T extends boolean = true> {
   sellerSocialUrl?: T;
   sellerSocialUser?: T;
   teamNotes?: T;
+  imported?: T;
   searchText?: T;
   version?: T;
   createdBy?: T;

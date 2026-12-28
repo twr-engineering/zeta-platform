@@ -11,7 +11,7 @@ import { useToast } from '@/components/Toast'
 import type { LocationJSON } from '@/lib/data'
 import type { ListingJSON } from '@/lib/data-listings'
 import { firstShownType, type TypeInfo } from '@/lib/deals'
-import { statusWord } from '@/lib/listings'
+import { exampleMove, statusWord, type WebMove } from '@/lib/listings'
 import {
   FIELD_STEP,
   blankForm,
@@ -41,7 +41,7 @@ export type FormErr = { field: string | null; message: string } | null
 
 /** Element ids per field: errors focus them, Fix links put the cursor there (06b §11.2, §13). */
 export const FIELD_ID: Record<string, string> = {
-  pin: 'lfPin', placeId: 'lfPlace', barangayId: 'lfBrgy', phaseId: 'lfPhase', details: 'lfDetails', area: 'lfArea', lotArea: 'lfLotArea',
+  typeId: 'lfTiles', pin: 'lfPin', webExact: 'lfWeb', placeId: 'lfPlace', barangayId: 'lfBrgy', phaseId: 'lfPhase', details: 'lfDetails', area: 'lfArea', lotArea: 'lfLotArea',
   frontage: 'lfFront', yearBuilt: 'lfYear', floorLevel: 'lfFloor', title: 'lfTitle', description: 'lfDesc', videoUrl: 'lfVideo', tourUrl: 'lfTour',
   price: 'lfPrice', dateListed: 'lfDate', agreementType: 'lfAgType', agreement: 'lfAgType', agreementSignedOn: 'lfSigned', agreementEndsOn: 'lfEnd',
   commissionValue: 'lfComm', sellerName: 'lfSeller', phone: 'lfPhone', email: 'lfEmail', social: 'lfSocial', teamNotes: 'lfNotes', photos: 'lfq-4',
@@ -53,8 +53,10 @@ const STEPS: Step[] = [1, 2, 3, 4, 5, 6, 7]
 function focusFieldDom(field: string | null, st: Step) {
   const el = field ? document.getElementById(FIELD_ID[field] ?? '') : null
   if (!el) return document.getElementById(`lfq-${st}`)?.focus()
+  // A group of choices takes the cursor on the choice that Tab would stop at.
+  const at = el.matches('[role="radiogroup"], fieldset') ? (el.querySelector<HTMLElement>('[role="radio"][tabindex="0"], input:checked') ?? el) : el
   el.scrollIntoView({ block: 'center' })
-  el.focus({ preventScroll: true })
+  at.focus({ preventScroll: true })
 }
 const MARK_MS = 250
 
@@ -91,6 +93,8 @@ export function ListingForm({ id }: { id: number | null }) {
   const [loadedFiles, setLoadedFiles] = useState<FilesState>(NO_FILES)
   const leaving = useRef(false)
   const [mapView] = useState(pinViewStore)
+  // The circle's move for the step 2 preview: the saved one, or an example until the first save picks it.
+  const [webMove, setWebMove] = useState<WebMove>(exampleMove)
   /** One save at a time: a double click on Publish sends once (LF-044). */
   const busy = useRef(false)
   const once = (fn: () => Promise<void>) => async () => {
@@ -116,11 +120,12 @@ export function ListingForm({ id }: { id: number | null }) {
   useEffect(() => {
     if (status !== 'ready' || f || !isEdit) return
     let dead = false
-    void api<{ listing: ListingJSON; photos: PhotoJSON[]; documents: DocumentJSON[] }>(`/api/listings/${id}`, 'GET').then((res) => {
+    void api<{ listing: ListingJSON; photos: PhotoJSON[]; documents: DocumentJSON[]; webMove: WebMove | null }>(`/api/listings/${id}`, 'GET').then((res) => {
       if (dead) return
       if (!res.ok) return setGone(true)
       const form = formFromListing(res.data.listing)
       setSaved(res.data.listing)
+      if (res.data.webMove) setWebMove(res.data.webMove)
       setF(form)
       setLoaded(form)
       setMarksFor(form)
@@ -155,7 +160,8 @@ export function ListingForm({ id }: { id: number | null }) {
   const lstatus = saved?.status ?? null
   const published = !!lstatus && lstatus !== 'Draft'
   const soft = softListing(lstatus, !!saved?.liveDealId)
-  const ctx: FormCtx = { info, kind, soft }
+  const past = lstatus === 'Closed' || lstatus === 'Off'
+  const ctx: FormCtx = { info, kind, soft, imported: !!saved?.imported, past }
   const markForm = marksFor ?? f
   const needs = markForm ? needList(markForm, ctx) : []
   const photosOk = files.photos.filter((x) => x.state === 'ok').length
@@ -266,6 +272,8 @@ export function ListingForm({ id }: { id: number | null }) {
   const goStep = (n: Step, focusQ = true) => {
     if (n !== step) setLeft((v) => new Set(v).add(step))
     setStep(n)
+    // The marks catch up at once: on Review, a row that leaves late would move the links below it.
+    setMarksFor(latest.current.f)
     setVisited((v) => new Set(v).add(n))
     setErr(null)
     requestAnimationFrame(() => {
@@ -529,6 +537,8 @@ export function ListingForm({ id }: { id: number | null }) {
               files={files}
               setFiles={setFiles}
               mapView={mapView}
+              webMove={webMove}
+              past={past}
             />
             {bannerErr && (
               <div className="err" role="alert" id="lfBanner">

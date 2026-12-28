@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useRef, useState, type Dispatch, type KeyboardEvent, type ReactNode, type SetStateAction } from 'react'
+import { useEffect, useMemo, useRef, useState, type Dispatch, type KeyboardEvent, type ReactNode, type SetStateAction } from 'react'
 
 import { DateField } from '@/components/DateField'
 import { Icon, type IconName } from '@/components/Icon'
@@ -19,10 +19,16 @@ import { fmtDate, pinText } from '@/lib/format'
 import {
   COUNTRIES,
   commHint,
+  importGaps,
+  leakOf,
+  leakReminders,
   listingDuplicates,
   priceGuide,
   socParse,
+  titleIdea,
+  webWord,
   type Platform,
+  type WebMove,
 } from '@/lib/listings'
 import {
   COUNTERS,
@@ -46,6 +52,7 @@ import { roomFacts, sizeFacts } from '@/lib/listings/view'
 import { parsePin, pinOk, defaultIcon } from '@/lib/settings'
 import { metres } from '@/lib/stats'
 import { api, useCompsDeals, useData } from '@/lib/store'
+import { NeedList } from '@/components/listings/NeedList'
 
 import type { FilesState } from '@/lib/listings/formFiles'
 
@@ -53,6 +60,7 @@ import { DocsField, PhotosField } from './FormFiles'
 import type { FormErr } from './ListingForm'
 import { PhoneInput } from './PhoneInput'
 import { SocialField } from './SocialField'
+import { WebPreview } from './WebPreview'
 
 type Props = {
   step: Step
@@ -76,6 +84,9 @@ type Props = {
   setFiles: Dispatch<SetStateAction<FilesState>>
   /** Where the pick map was moved to, kept between steps (CR-01). */
   mapView: PinViewStore
+  webMove: WebMove
+  /** Sold, leased or off the market: not on the website. */
+  past: boolean
 }
 
 const CDO = 'Cagayan de Oro City'
@@ -120,7 +131,7 @@ function NeedNote({ needs, p }: { needs: Need[]; p: Props }) {
     <p className="lfsneed" role="note">
       <Icon name="info" />
       <span>
-        To publish, add{' '}
+        To publish, {needs[0].verb === 'Fix' ? '' : 'add '}
         {needs.map((n, i) => (
           <span key={n.field}>
             <button type="button" className="link" onClick={() => p.focusField(n.field, n.step)}>
@@ -210,7 +221,7 @@ function Step1(p: Props) {
       </div>
       <div className="lffield">
         <Lab id="lfTypeL">Property type</Lab>
-        <div className="lftiles" role="radiogroup" aria-labelledby="lfTypeL">
+        <div className="lftiles" role="radiogroup" id="lfTiles" aria-labelledby="lfTypeL">
           {shown.map((t, i) => {
             const on = t.id === p.f.typeId
             return (
@@ -265,7 +276,7 @@ function Step2(p: Props) {
   const pinGood = pin && pinOk(pin) ? pin : null
   const condo = p.info.form === 'condo'
   const phases = place ? place.phases.filter((x) => !x.removed || x.id === p.saved?.phaseId) : []
-  const dl = detailsLabel(place?.kind ?? null, p.info.form)
+  const dl = detailsLabel(place?.kind ?? null, p.info.form, !!p.saved?.imported)
 
   const runSuggest = (pt: LatLng, nextPin: string) => {
     const s = suggestPlace(pt, pickable, f.placeManual ? f.placeId : null, metres)
@@ -437,6 +448,7 @@ function Step2(p: Props) {
               {...errAttrs('details', p)}
             />
             {f.details.length > 80 && <span className="lfcount">{f.details.length} / 120</span>}
+            {p.saved?.imported && !p.past && place?.kind === 'Subdivision' && !f.details.trim() && <span className="lfhint">Imported from Respacio. You can add this later.</span>}
             <Err field="details" p={p} />
           </div>
           {dups.length > 0 && (
@@ -463,6 +475,30 @@ function Step2(p: Props) {
           onPick={(pt) => runSuggest(pt, pinText(pt.lat, pt.lng))}
         />
       </div>
+      {!p.past && (
+        <div className="lfweb">
+          <fieldset className="choices" id="lfWeb">
+            <legend>
+              Website location <InfoButton tip="webloc" />
+            </legend>
+            <label className="choice">
+              <input type="radio" name="lfWeb" id="lfWebArea" checked={!f.webExact} onChange={() => set({ webExact: false })} />
+              <span>
+                <strong>Show the area only</strong>
+                <span className="desc">A circle about 600 m wide, with the property somewhere inside.</span>
+              </span>
+            </label>
+            <label className="choice">
+              <input type="radio" name="lfWeb" id="lfWebExact" checked={f.webExact} onChange={() => set({ webExact: true })} />
+              <span>
+                <strong>Show the exact spot</strong>
+                <span className="desc">A pin on the property. Only if the owner agrees.</span>
+              </span>
+            </label>
+          </fieldset>
+          <WebPreview pin={pinGood} exact={f.webExact} move={p.webMove} />
+        </div>
+      )}
       {dlg && (
         <PlaceDialog
           key={`${dlg.editing?.id ?? 'new'}-${dlg.name}`}
@@ -583,7 +619,7 @@ function Step3(p: Props) {
         {x.lot && (
           <div className="lffield">
             <Lab htmlFor="lfFront" tip="frontage">
-              {zone ? 'Frontage (m)' : 'Frontage (m), optional'}
+              {zone && !p.saved?.imported ? 'Frontage (m)' : 'Frontage (m), optional'}
             </Lab>
             <input id="lfFront" inputMode="decimal" placeholder="Such as 20" value={f.frontage} onChange={(e) => set({ frontage: e.target.value })} onKeyDown={onEnterNext(p)} {...errAttrs('frontage', p)} />
             <Err field="frontage" p={p} />
@@ -698,23 +734,109 @@ function Step3(p: Props) {
 
 // ---------- step 4 ----------
 
+/** A label with the count at its end, and between them the words that may give away the exact location (issue #120 A2). */
+function LeakLab({ htmlFor, text, count, children, p }: { htmlFor: string; text: string; count?: string; children: ReactNode; p: Props }) {
+  const words = leakOf({ text, details: p.f.details, webExact: p.f.webExact, form: p.info.form, status: p.saved?.status ?? null })
+  return (
+    <span className="lflab lflkr">
+      <label htmlFor={htmlFor}>{children}</label>
+      {/* Always there, so a screen reader says the warning when it appears. */}
+      <span className="lfleak" role="status" id={`${htmlFor}Leak`}>
+        {words && (
+          <>
+            <Icon name="warn" />
+            <span title={words}>
+              <span className="lfwide">This may give away the exact location: </span>
+              <span className="lfnarrow">May reveal the spot: </span>
+              <b>{words}</b>
+            </span>
+          </>
+        )}
+      </span>
+      {count && <span className="lfcount">{count}</span>}
+    </span>
+  )
+}
+
 function Step4(p: Props) {
   const { f, set } = p
+  const place = p.place
+  const city = place ? p.cities.find((c) => c.id === place.cityId) : null
+  const idea = p.past
+    ? ''
+    : titleIdea({
+        mode: f.mode,
+        type: p.type,
+        place: place?.name ?? null,
+        kind: place?.kind ?? null,
+        barangay: city?.barangays.find((b) => b.id === f.barangayId)?.name ?? null,
+        city: city?.name ?? '',
+        phase: place?.phases.find((x) => x.id === f.phaseId)?.name ?? null,
+        beds: f.beds,
+        area: Number(f.area.replace(/[,\s]/g, '')) || null,
+        corner: f.corner,
+        ridgeView: f.ridgeView,
+        furnishing: f.furnishing || null,
+      })
+  // While the title is empty, or still an earlier suggestion whose facts have changed. A typed title is never touched.
+  const cur = f.title.trim()
+  const showIdea = !!idea && idea !== cur && (!cur || cur === f.usedIdea)
+  // The line's height is held during typing: hiding it would move the description up mid-word.
+  const [sugRoom, setSugRoom] = useState(false)
+  if (showIdea && !sugRoom) setSugRoom(true)
+  const sugTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(sugTimer.current), [])
   return (
     <>
       <Head n={4} q="Add photos and describe it" line="Buyers look at the photos first. Add at least 5 if you can." p={p} />
       <div className="lffield">
-        <Lab id="lfPhotosL">Photos</Lab>
+        <Lab id="lfPhotosL" tip={f.webExact ? undefined : 'phhide'}>
+          Photos
+        </Lab>
         <PhotosField files={p.files} setFiles={p.setFiles} />
       </div>
       <div className="lffield">
-        <Lab htmlFor="lfTitle">Title</Lab>
-        <input id="lfTitle" maxLength={80} placeholder="Such as ridge-view lot in Xavier Estates Phase 1A" value={f.title} onChange={(e) => set({ title: e.target.value })} onKeyDown={onEnterNext(p)} {...errAttrs('title', p)} />
-        {f.title && <span className="lfcount">{f.title.length} / 80</span>}
+        <LeakLab htmlFor="lfTitle" text={f.title} p={p} count={f.title ? `${f.title.length} / 80` : ''}>
+          Title
+        </LeakLab>
+        <input
+          id="lfTitle"
+          maxLength={80}
+          placeholder="Such as ridge-view lot in Xavier Estates Phase 1A"
+          value={f.title}
+          onChange={(e) => set({ title: e.target.value })}
+          onKeyDown={onEnterNext(p)}
+          onFocus={() => clearTimeout(sugTimer.current)}
+          onBlur={() => {
+            // After a click on the line itself, or on what is under it, has landed.
+            sugTimer.current = setTimeout(() => setSugRoom(false), 200)
+          }}
+          {...errAttrs('title', p)}
+        />
         <Err field="title" p={p} />
+        {(showIdea || sugRoom) && (
+          <p className="lfsug" id="lfSug" style={showIdea ? undefined : { visibility: 'hidden' }}>
+            <span>
+              Suggested: <b>{idea}</b>
+            </span>
+            <button
+              type="button"
+              className="link"
+              id="lfSugUse"
+              onClick={() => {
+                set({ title: idea, usedIdea: idea })
+                document.getElementById('lfTitle')?.focus()
+              }}
+            >
+              Use this title
+            </button>
+          </p>
+        )}
       </div>
       <div className="lffield">
-        <Lab htmlFor="lfDesc">Description</Lab>
+        <LeakLab htmlFor="lfDesc" text={f.description} p={p}>
+          Description
+        </LeakLab>
         <textarea id="lfDesc" rows={6} maxLength={2000} placeholder="What a buyer or tenant should know, such as the view, nearby schools, title status and what is included" value={f.description} onChange={(e) => set({ description: e.target.value })} />
       </div>
       <div className="lfgrid">
@@ -825,8 +947,10 @@ function Step6(p: Props) {
         Listing agreement <InfoButton tip="agreement" />
       </h3>
       <div className="lffield">
-        <Lab id="lfAgTypeL">Agreement type</Lab>
+        <Lab id="lfAgTypeL">{p.saved?.imported ? 'Agreement type, optional' : 'Agreement type'}</Lab>
         <SegButtons
+          id="lfAgType"
+          errorId={p.err?.field === 'agreementType' ? 'lfe-agreementType' : undefined}
           className="segb lfseg"
           labelledBy="lfAgTypeL"
           optional
@@ -837,7 +961,7 @@ function Step6(p: Props) {
           value={f.agreementType || undefined}
           onPick={(v) => set({ agreementType: (v ?? '') as LForm['agreementType'] })}
         />
-        <span id="lfAgType" tabIndex={-1} />
+        <Err field="agreementType" p={p} />
       </div>
       <div className="lfgrid">
         <div className="lffield">
@@ -960,9 +1084,16 @@ function Step7(p: Props) {
   const missing = p.needs
   const draftish = !p.published
   const dups = dupsOf(f, p.saved?.id ?? null, listings)
-  const reminders: { text: string; icon: IconName; field: string; step: Step }[] = []
+  const reminders: { text: string; icon: IconName; field: string; step: Step; action?: string }[] = []
   const okPhotos = p.files.photos.filter((x) => x.state === 'ok')
   if (!okPhotos.length) reminders.push({ text: 'No photos yet', icon: 'camera', field: 'photos', step: 4 })
+  if (!p.past) {
+    const typedFrontage = Number(f.frontage.replace(/[,\s]/g, '')) || null
+    for (const g of importGaps({ imported: !!p.saved?.imported, kind: p.place?.kind ?? null, type: p.info, details: f.details, frontage: typedFrontage, agreementType: f.agreementType || null }))
+      reminders.push({ text: `No ${g.word}`, icon: g.icon, ...g.fix })
+    for (const a of leakReminders({ title: f.title, description: f.description, details: f.details, webExact: f.webExact, form: p.info.form, status: p.saved?.status ?? 'Draft' }))
+      reminders.push({ text: a.text, icon: 'pin', field: a.key === 'leak-title' ? 'title' : 'description', step: 4, action: a.action })
+  }
   if (!p.files.docs.some((d) => d.slot === 'agreement' && d.state === 'ok')) reminders.push({ text: 'No listing agreement attached yet', icon: 'document', field: 'agreement', step: 6 })
   if (f.agreementType === 'Exclusive' && !f.agreementEndsOn) reminders.push({ text: 'Exclusive agreement has no end date', icon: 'calendar', field: 'agreementEndsOn', step: 6 })
   for (const d of dups) reminders.push({ text: `Same property as ${d.code} (${dupWords(d.status)}${d.sellerName ? `, seller ${d.sellerName}` : ''})`, icon: 'copy', field: 'details', step: 2 })
@@ -1026,16 +1157,7 @@ function Step7(p: Props) {
           {missing.length > 0 ? (
             <div id="lfStill">
               <h3 className="lfh3">{p.published ? 'Still needed to save' : 'Still needed to publish'}</h3>
-              <ul className="lfneed">
-                {missing.map((n) => (
-                  <li key={n.field}>
-                    <span>{n.label}</span>
-                    <button type="button" className="link" onClick={() => p.focusField(n.field, n.step)}>
-                      Add
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <NeedList needs={missing} onPick={(n) => p.focusField(n.field, n.step)} />
               {draftish && <p className="muted lfsmall">You can still save it as a draft and finish it later.</p>}
             </div>
           ) : (
@@ -1055,12 +1177,25 @@ function Step7(p: Props) {
                   <button key={r.text} type="button" className="item fix" onClick={() => p.focusField(r.field, r.step)}>
                     <Icon name={r.icon} />
                     <span className="t">{r.text}</span>
-                    <span className="fixlink">Fix</span>
+                    <span className="fixlink">{r.action ?? 'Fix'}</span>
                   </button>
                 ))}
               </div>
               <p className="muted lfsmall">These are reminders. They do not stop you from {p.published ? 'saving' : 'publishing'}.</p>
             </>
+          )}
+          {!p.past && (
+            <ul className="lfneed lfset">
+              <li id="lfWebRow">
+                <div>
+                  <b>Website location</b>
+                  <span>{f.pin.trim() ? webWord(f.webExact) : 'Add the map pin first'}</span>
+                </div>
+                <button type="button" className="link" id="lfWebChg" aria-label="Change the website location" onClick={() => p.focusField('webExact', 2)}>
+                  Change
+                </button>
+              </li>
+            </ul>
           )}
         </div>
       </div>

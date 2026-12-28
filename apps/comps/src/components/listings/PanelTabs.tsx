@@ -74,7 +74,10 @@ export function OverviewTab({ r, onAddPrice }: { r: LRow; onAddPrice: () => void
       <dl className="kv dpkv lpkv">
         {rows.map((x) => (
           <div key={x.label}>
-            <dt>{x.label}</dt>
+            <dt>
+              {x.label}
+              {x.tip && <InfoButton tip={x.tip} />}
+            </dt>
             <dd>{x.value}</dd>
           </div>
         ))}

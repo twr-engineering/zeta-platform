@@ -11,7 +11,10 @@ import { fmtDate, peso, pesoShort } from '../format'
 import { needsAttention, listingDuplicates, lSash, type Attention, type Sash } from './attention'
 import { daysOffNotCounted, daysOnMarket, finWord, furnWord, isoDays, OFF_REASONS, statusWord, type ListingFacts, type Mode, type OffReason } from './core'
 import { safeHref, tourButton, videoButton } from './contact'
+import { publishNeeds, type Need } from './needs'
+import type { TipKey } from '../tips'
 import { listingMatches, listingSearchText } from './search'
+import { webWord } from './website'
 
 // ---------- one row per listing ----------
 
@@ -36,13 +39,13 @@ type Refs = { types: TypeJSON[]; locations: LocationJSON[]; cities: CityJSON[]; 
 const HOUSE: TypeInfo = { form: 'house', category: 'Residential' }
 
 /** The rules' shape of a listing (part 04). */
-export function factsOf(l: ListingJSON, info: TypeInfo): ListingFacts {
+export function factsOf(l: ListingJSON, info: TypeInfo, kind: ListingFacts['kind']): ListingFacts {
   return {
-    id: l.id, code: l.code || null, status: l.status, mode: l.mode, placeId: l.placeId, phaseId: l.phaseId, propertyKey: l.propertyKey, type: info,
-    area: l.area, lotArea: l.lotArea, lat: l.lat, lng: l.lng, title: l.title, price: l.price, prevPrice: l.prevPrice, priceChangedOn: l.priceChangedOn,
+    id: l.id, code: l.code || null, status: l.status, mode: l.mode, placeId: l.placeId, phaseId: l.phaseId, propertyKey: l.propertyKey, type: info, kind, details: l.propertyDetails,
+    area: l.area, lotArea: l.lotArea, frontage: l.frontage, lat: l.lat, lng: l.lng, title: l.title, description: l.description, price: l.price, prevPrice: l.prevPrice, priceChangedOn: l.priceChangedOn,
     dateListed: l.dateListed, createdOn: l.createdOn, reservedOn: l.reservedOn, closedPrice: l.closedPrice, closedOn: l.closedOn, offOn: l.offOn,
     agreementType: l.agreementType as ListingFacts['agreementType'], agreementEndsOn: l.agreementEndsOn, compsDealRemoved: l.compsDealRemoved,
-    photoCount: l.photoCount, hasAgreement: l.documentSlots.agreement > 0, periods: l.marketPeriods,
+    photoCount: l.photoCount, hasAgreement: l.documentSlots.agreement > 0, periods: l.marketPeriods, imported: l.imported, webExact: l.webExact,
   }
 }
 
@@ -68,7 +71,7 @@ export function buildRows(listings: readonly ListingJSON[], refs: Refs): LRow[] 
     const phase = l.phaseId === null ? null : (place?.phases.find((p) => p.id === l.phaseId)?.name ?? null)
     const brgyId = place?.kind === 'Zone' ? l.barangayId : (place?.barangayId ?? null)
     const barangay = brgyId === null ? null : (city?.barangays.find((b) => b.id === brgyId)?.name ?? null)
-    return { l, type, info, place, city, phase, barangay, facts: factsOf(l, info) }
+    return { l, type, info, place, city, phase, barangay, facts: factsOf(l, info, place?.kind ?? null) }
   })
   // Same property (04 §5): compare only listings at the same place with the same key.
   const byKey = new Map<string, ListingFacts[]>()
@@ -308,7 +311,7 @@ export function lotFeatures(l: Pick<ListingJSON, 'corner' | 'ridgeView' | 'terra
   return [l.corner ? 'Corner lot' : '', l.ridgeView ? 'Ridge view' : '', l.terrain === 'Irregular' ? 'Irregular shape' : (l.terrain ?? '')].filter(Boolean).join(', ')
 }
 
-export type Row = { label: string; value: string }
+export type Row = { label: string; value: string; tip?: TipKey }
 
 /** Overview rows in order, the empty ones left out (06a §7.3, LST-065). */
 export function overviewRows(r: LRow, today: string): Row[] {
@@ -317,7 +320,7 @@ export function overviewRows(r: LRow, today: string): Row[] {
   const closed = l.status === 'Closed'
   const rent = l.mode === 'Rent'
   const lot = r.info.form === 'lot'
-  const out: [string, string | null | undefined][] = [
+  const out: [string, string | null | undefined, TipKey?][] = [
     ['Listing code', l.code],
     ['Property type', r.type?.name],
     [draft ? 'Created' : 'Date listed', draft ? (l.createdOn ? fmtDate(l.createdOn) : null) : l.dateListed ? fmtDate(l.dateListed) : null],
@@ -331,6 +334,8 @@ export function overviewRows(r: LRow, today: string): Row[] {
   out.push(['Subdivision or area', r.place?.name], ['Phase or tower', r.phase])
   const detailLabel = r.place?.kind === 'Zone' ? 'Street address' : r.info.form === 'condo' ? 'Unit number' : 'Block and lot'
   out.push([detailLabel, l.propertyDetails], ['Barangay', r.barangay], ['City', r.city?.name])
+  // Only what is on the website, or will be, says how it shows there (issue #120 A1).
+  if (l.lat !== null && !closed && l.status !== 'Off') out.push(['Website location', webWord(l.webExact), l.webExact ? 'webspot' : 'webarea'])
   out.push(['Lot area', lot ? (l.area ? `${n0(l.area)} sqm` : null) : r.info.form === 'house' && l.lotArea ? `${n0(l.lotArea)} sqm` : null])
   out.push(['Floor area', !lot && l.area ? `${n0(l.area)} sqm` : null])
   out.push(['Frontage', lot && l.frontage ? `${n0(l.frontage)} m` : null])
@@ -355,7 +360,17 @@ export function overviewRows(r: LRow, today: string): Row[] {
     out.push(['Reason', l.offReason ? (OFF_REASONS[l.offReason as OffReason]?.dialog ?? l.offReason) : null])
     out.push(['Note', l.offNote])
   }
-  return out.filter((x): x is [string, string] => !!x[1]).map(([label, value]) => ({ label, value }))
+  return out.flatMap(([label, value, tip]) => (value ? [{ label, value, ...(tip ? { tip } : {}) }] : []))
+}
+
+/** What a draft still needs before it can be published (issue #120 A4); nothing for any other listing. */
+export function draftNeeds(r: Pick<LRow, 'l' | 'type' | 'place'>): Need[] {
+  const l = r.l
+  if (l.status !== 'Draft') return []
+  return publishNeeds({
+    mode: l.mode, form: r.type?.form ?? null, kind: r.place?.kind ?? null, hasPlace: !!r.place, hasPin: l.lat !== null && l.lng !== null, hasBarangay: !!l.barangayId,
+    details: l.propertyDetails, area: l.area, lotArea: l.lotArea, frontage: l.frontage, title: l.title, price: l.price, agreementType: l.agreementType, imported: l.imported,
+  })
 }
 
 /** The panel's price block numbers (06a §7.2 item 3). */

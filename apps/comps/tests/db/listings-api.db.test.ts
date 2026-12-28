@@ -54,7 +54,7 @@ afterAll(async () => {
 /** A complete lot listing at Xavier Estates that passes every publish check. */
 const full = (o: ListingBody = {}): ListingBody => ({
   mode: 'Sale', typeId: id['Residential lot'], placeId: id['Xavier Estates'], propertyDetails: `B${Math.floor(Math.random() * 9000) + 100} L1`,
-  pin: '8.48930, 124.66200', area: '300', price: '9,000,000', title: 'Ridge-view lot in Xavier Estates', ...o,
+  pin: '8.48930, 124.66200', area: '300', price: '9,000,000', title: 'Ridge-view lot in Xavier Estates', agreementType: 'Non-exclusive', ...o,
 })
 const ok = <T,>(out: T): Exclude<T, { error: unknown }> => {
   if (isFail(out)) throw new Error(JSON.stringify(out))

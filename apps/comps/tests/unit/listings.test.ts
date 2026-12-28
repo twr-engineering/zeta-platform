@@ -53,10 +53,10 @@ const TODAY = '2026-11-28'
 const LOT = { form: 'lot', category: 'Residential' } as const
 
 const facts = (o: Partial<ListingFacts> = {}): ListingFacts => ({
-  id: 1, code: 'ZTP1001', status: 'Active', mode: 'Sale', placeId: 10, phaseId: null, propertyKey: 'b5l6', type: LOT,
-  area: 300, lotArea: null, lat: 8.48, lng: 124.66, title: 'Ridge-view lot', price: 9_000_000, prevPrice: null, priceChangedOn: null,
+  id: 1, code: 'ZTP1001', status: 'Active', mode: 'Sale', placeId: 10, phaseId: null, propertyKey: 'b5l6', type: LOT, kind: 'Subdivision', details: 'B5 L6',
+  area: 300, lotArea: null, frontage: null, lat: 8.48, lng: 124.66, title: 'Ridge-view lot', description: null, price: 9_000_000, prevPrice: null, priceChangedOn: null,
   dateListed: '2026-11-01', createdOn: '2026-11-01', reservedOn: null, closedPrice: null, closedOn: null, offOn: null,
-  agreementType: null, agreementEndsOn: null, compsDealRemoved: false, photoCount: 3, hasAgreement: true,
+  agreementType: 'Non-exclusive', agreementEndsOn: null, compsDealRemoved: false, photoCount: 3, hasAgreement: true, imported: false, webExact: false,
   periods: [{ startedOn: '2026-11-01', endedOn: null }], ...o,
 })
 
@@ -175,7 +175,7 @@ describe('card label and Comps line (T-F-SASH-01..04, 04 §7.4)', () => {
 
 describe('listing form checks, in order (T-F-CHECK-L*, BR-024)', () => {
   const ok: ListingInput = {
-    soft: false, mode: 'Sale', form: 'lot', pin: '8.48930, 124.66200', placeId: 10, kind: 'Subdivision', barangayId: null, details: 'B5 L6',
+    soft: false, imported: false, past: false, agreementType: 'Non-exclusive', mode: 'Sale', form: 'lot', pin: '8.48930, 124.66200', placeId: 10, kind: 'Subdivision', barangayId: null, details: 'B5 L6',
     area: '300', lotArea: '', frontage: '', price: '9,000,000', dateListedByHand: false, dateListed: '', title: 'Ridge-view lot',
     yearBuilt: '', floorLevel: '', agreementSignedOn: '', agreementEndsOn: '', commissionType: null, commissionValue: '',
     phoneCountry: 'PH', phone: '', email: '', socialPlatform: 'Facebook', social: '', videoUrl: '', tourUrl: '', today: TODAY,

@@ -20,7 +20,7 @@ export const CompsListingHistory: CollectionConfig = {
       name: 'kind',
       type: 'select',
       required: true,
-      options: ['created', 'status', 'price', 'price_hidden', 'date_listed', 'files', 'deal'].map((v) => ({ label: v, value: v })),
+      options: ['created', 'status', 'price', 'price_hidden', 'web_location', 'date_listed', 'files', 'deal'].map((v) => ({ label: v, value: v })),
     },
     { name: 'text', type: 'text', required: true, maxLength: 300 },
     { name: 'txid', type: 'number' },

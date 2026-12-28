@@ -336,7 +336,7 @@ test.describe.serial('a deal made by Mark sold', { tag: '@write' }, () => {
     const type = boot.types.find((t: { name: string }) => t.name === 'Residential lot')
     const made = await request.post('/api/listings', {
       headers,
-      data: { mode: 'Sale', typeId: type.id, placeId: place.id, propertyDetails: 'B77 L78', pin: '8.48930, 124.66200', area: '100', price: '3000000', title: 'QA sold lot', publish: true },
+      data: { mode: 'Sale', typeId: type.id, placeId: place.id, propertyDetails: 'B77 L78', pin: '8.48930, 124.66200', area: '100', price: '3000000', title: 'QA sold lot', agreementType: 'Non-exclusive', publish: true },
     })
     expect(made.ok(), await made.text()).toBe(true)
     const l = (await made.json()).listing

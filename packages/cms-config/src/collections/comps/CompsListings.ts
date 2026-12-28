@@ -19,6 +19,8 @@ const select = (name: string, values: string[], extra: Record<string, unknown> =
   ({ name, type: 'select', options: values.map((v) => ({ label: v, value: v })), ...extra }) as const
 const day = (name: string) => ({ name, type: 'text' }) as const
 
+const serverOnly = { create: () => false, update: () => false }
+
 export const CompsListings: CollectionConfig = {
   slug: 'comps-listings',
   labels: { singular: 'Listing', plural: 'Listings' },
@@ -41,6 +43,12 @@ export const CompsListings: CollectionConfig = {
     { name: 'propertyType', type: 'relationship', relationTo: 'comps-property-types', required: true, index: true },
     { name: 'lat', type: 'number', min: 4.4, max: 21.3 },
     { name: 'lng', type: 'number', min: 116.0, max: 127.0 },
+    // The website shows a circle around the pin, moved off center, unless this is on (issue #120 A1).
+    { name: 'webExact', type: 'checkbox', required: true, defaultValue: false },
+    // The circle's move in metres. A trigger picks it once and keeps it, whatever a write sends; it
+    // never leaves the server except to the team's own form. Not part of any public output.
+    { name: 'webMoveEast', type: 'number', access: serverOnly },
+    { name: 'webMoveNorth', type: 'number', access: serverOnly },
 
     { name: 'area', type: 'number', min: 10, max: 1_000_000 },
     { name: 'lotArea', type: 'number', min: 10, max: 1_000_000 },
@@ -97,6 +105,9 @@ export const CompsListings: CollectionConfig = {
     { name: 'sellerSocialUser', type: 'text', maxLength: 200 },
     { name: 'teamNotes', type: 'text', maxLength: 300 },
 
+    // From Respacio: may be published without block and lot, unit number, frontage and agreement type
+    // (issue #120 A3). Only the import passes the context that sets it; a request cannot.
+    { name: 'imported', type: 'checkbox', required: true, defaultValue: false, access: { create: ({ req }) => req.context?.compsImport === true, update: () => false } },
     // Lower-case search text, rebuilt by the app on every save (04 §6).
     { name: 'searchText', type: 'text', defaultValue: '' },
     versionField,

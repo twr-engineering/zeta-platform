@@ -31,7 +31,14 @@ test.describe('public feed', () => {
     expect([...statuses].every((s) => s === 'Active' || s === 'Reserved')).toBe(true)
     expect(body.items.length).toBe(4) // the sample's 3 Active and 1 Reserved
     const text = JSON.stringify(body)
-    for (const banned of ['sellerName', 'teamNotes', 'agreementType', 'propertyDetails', 'Blk 12 Lot 3', 'commission']) expect(text).not.toContain(banned)
+    for (const banned of ['sellerName', 'teamNotes', 'agreementType', 'propertyDetails', 'Blk 12 Lot 3', 'commission', 'webMove', 'webExact']) expect(text).not.toContain(banned)
+    // Saved listings show the area only: a circle, never the pin (issue #120 A1).
+    const boot = await (await request.get('/api/bootstrap')).json()
+    for (const i of body.items) {
+      expect([i.locationExact, i.locationRadiusM]).toEqual([false, 300])
+      const l = boot.listings.find((x: { code: string }) => x.code === i.code)
+      expect([i.lat, i.lng]).not.toEqual([l.lat, l.lng])
+    }
     const again = await request.get('/api/public/listings?limit=50', { headers: { ...auth, 'if-none-match': etag } })
     expect(again.status()).toBe(304)
     const one = body.items[0]

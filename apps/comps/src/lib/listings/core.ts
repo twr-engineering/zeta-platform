@@ -3,7 +3,7 @@
  * days on market (§3) and the stored-value labels (§9). Pure: no Payload, no React.
  */
 import type { TypeInfo } from '../deals'
-import type { Form } from '../settings'
+import type { Form, Kind } from '../settings'
 
 export type Status = 'Draft' | 'Active' | 'Reserved' | 'Closed' | 'Off'
 export type Mode = 'Sale' | 'Rent'
@@ -19,11 +19,16 @@ export type ListingFacts = {
   phaseId: number | null
   propertyKey: string | null
   type: TypeInfo
+  /** Subdivision, or Zone for an area outside subdivisions. */
+  kind: Kind | null
+  details: string | null
   area: number | null
   lotArea: number | null
+  frontage: number | null
   lat: number | null
   lng: number | null
   title: string | null
+  description: string | null
   price: number | null
   prevPrice: number | null
   priceChangedOn: string | null
@@ -38,6 +43,10 @@ export type ListingFacts = {
   compsDealRemoved: boolean
   photoCount: number
   hasAgreement: boolean
+  /** Brought in from Respacio (issue #120 A3). */
+  imported: boolean
+  /** The website shows the exact pin, not a circle. */
+  webExact: boolean
   periods: Period[]
 }
 

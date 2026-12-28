@@ -10,6 +10,7 @@ import { parsePin, pinOk, type Form } from '../settings'
 import { phoneRead, phoneSpaced, type Country, type Platform } from './contact'
 import { checkListing, type ListingCheck, type ListingInput } from './check'
 import type { Mode, Status } from './core'
+import { publishNeeds, stepNeedText, stepNoteItems, type Need, type Step } from './needs'
 
 export type LForm = {
   mode: Mode
@@ -39,7 +40,11 @@ export type LForm = {
   yearBuilt: string
   condition: string
   furnishing: string
+  /** The website shows the exact pin; else a circle (issue #120 A1). */
+  webExact: boolean
   title: string
+  /** The suggested title last used, so a later suggestion may replace it (issue #120 A2). Not saved. */
+  usedIdea: string
   description: string
   videoUrl: string
   tourUrl: string
@@ -65,7 +70,7 @@ export function blankForm(typeId: number | null): LForm {
   return {
     mode: 'Sale', typeId, pin: '', placeId: null, placeManual: false, hint: '', hintWarn: false, barangayId: null, phaseId: null, details: '', area: '', lotArea: '', frontage: '',
     corner: false, ridgeView: false, terrain: '', beds: null, baths: null, parking: null, storeys: null, parkingIncluded: '', floorLevel: '', yearBuilt: '',
-    condition: '', furnishing: '', title: '', description: '', videoUrl: '', tourUrl: '', price: '', priceHidden: false, dateListedByHand: false,
+    condition: '', furnishing: '', webExact: false, title: '', usedIdea: '', description: '', videoUrl: '', tourUrl: '', price: '', priceHidden: false, dateListedByHand: false,
     dateListed: '', agreementType: '', agreementSignedOn: '', agreementEndsOn: '', commissionType: 'Rate', commissionValue: '', sellerName: '',
     sellerEmail: '', phoneCountry: 'PH', phone: '', socialPlatform: 'Facebook', social: '', teamNotes: '',
   }
@@ -82,7 +87,7 @@ export function formFromListing(l: ListingJSON): LForm {
     placeManual: true, hint: '', hintWarn: false, barangayId: l.barangayId, phaseId: l.phaseId, details: l.propertyDetails ?? '', area: str(l.area), lotArea: str(l.lotArea),
     frontage: str(l.frontage), corner: l.corner, ridgeView: l.ridgeView, terrain: l.terrain ?? '', beds: l.beds, baths: l.baths, parking: l.parking,
     storeys: l.storeys, parkingIncluded: l.parkingIncluded ?? '', floorLevel: str(l.floorLevel), yearBuilt: str(l.yearBuilt), condition: l.condition ?? '',
-    furnishing: l.furnishing ?? '', title: l.title ?? '', description: l.description ?? '', videoUrl: l.videoUrl ?? '', tourUrl: l.tourUrl ?? '',
+    furnishing: l.furnishing ?? '', webExact: l.webExact, title: l.title ?? '', usedIdea: '', description: l.description ?? '', videoUrl: l.videoUrl ?? '', tourUrl: l.tourUrl ?? '',
     price: commas(l.price), priceHidden: l.priceHidden, dateListedByHand: l.dateListedByHand, dateListed: l.dateListed ?? '',
     agreementType: (l.agreementType as LForm['agreementType']) ?? '', agreementSignedOn: l.agreementSignedOn ?? '', agreementEndsOn: l.agreementEndsOn ?? '',
     commissionType: l.mode === 'Rent' ? 'Fixed' : ((l.commissionType as 'Rate' | 'Fixed' | null) ?? 'Rate'),
@@ -101,7 +106,7 @@ export function formBody(f: LForm): ListingBody {
     pin: f.pin.trim() || null, area: f.area.trim() || null, lotArea: f.lotArea.trim() || null, frontage: f.frontage.trim() || null, corner: f.corner,
     ridgeView: f.ridgeView, terrain: f.terrain || null, beds: f.beds, baths: f.baths, parking: f.parking, storeys: f.storeys,
     parkingIncluded: f.parkingIncluded || null, floorLevel: f.floorLevel.trim() || null, yearBuilt: f.yearBuilt.trim() || null,
-    condition: f.condition || null, furnishing: f.furnishing || null, title: f.title || null, description: f.description || null,
+    condition: f.condition || null, furnishing: f.furnishing || null, webExact: f.webExact, title: f.title || null, description: f.description || null,
     videoUrl: f.videoUrl.trim() || null, tourUrl: f.tourUrl.trim() || null, price: f.price.trim() || null, priceHidden: f.priceHidden,
     dateListed: f.dateListedByHand || f.dateListed ? f.dateListed || null : null, agreementType: f.agreementType || null,
     agreementSignedOn: f.agreementSignedOn || null, agreementEndsOn: f.agreementEndsOn || null,
@@ -136,13 +141,13 @@ export const fits = (t: TypeInfo) => ({
 
 // ---------- what publishing needs (06b §10.1) ----------
 
-export type Step = 1 | 2 | 3 | 4 | 5 | 6 | 7
-export type Need = { label: string; field: string; step: Step }
+export type { Need, Step }
+export { stepNeedText, stepNoteItems }
 
 /** The field each check message and Fix link points to, and its step. */
 export const FIELD_STEP: Record<string, Step> = {
   mode: 1, typeId: 1,
-  pin: 2, placeId: 2, barangayId: 2, phaseId: 2, details: 2, propertyDetails: 2,
+  pin: 2, webExact: 2, placeId: 2, barangayId: 2, phaseId: 2, details: 2, propertyDetails: 2,
   area: 3, lotArea: 3, frontage: 3, yearBuilt: 3, floorLevel: 3,
   photos: 4, title: 4, description: 4, videoUrl: 4, tourUrl: 4,
   price: 5,
@@ -151,40 +156,24 @@ export const FIELD_STEP: Record<string, Step> = {
   dateListed: 7, review: 7,
 }
 
-export type FormCtx = { info: TypeInfo; kind: 'Subdivision' | 'Zone' | null; soft: boolean }
+/**
+ * `soft`: the save skips the publish must-haves. `imported`: from Respacio. `past`: sold, leased or
+ * off the market.
+ */
+export type FormCtx = { info: TypeInfo; kind: 'Subdivision' | 'Zone' | null; soft: boolean; imported: boolean; past: boolean }
 
-/** `lfNeedList`: the publish must-haves still missing, in step order; none for a soft save. */
+const typed = (s: string) => Number(s.replace(/[,\s]/g, '')) || null
+
+/** The publish must-haves still missing, in step order; none for a soft save. */
 export function needList(f: LForm, c: FormCtx): Need[] {
   if (c.soft) return []
-  const out: Need[] = []
   const pin = parsePin(f.pin)
-  if (!pin || !pinOk(pin)) out.push({ label: 'Map pin', field: 'pin', step: 2 })
-  if (!f.placeId) out.push({ label: 'Subdivision or area', field: 'placeId', step: 2 })
-  if (c.kind === 'Zone' && !f.barangayId) out.push({ label: 'Barangay', field: 'barangayId', step: 2 })
-  if (!f.details.trim() && (c.info.form === 'condo' || c.kind === 'Subdivision')) out.push({ label: c.info.form === 'condo' ? 'Unit number' : 'Block and lot', field: 'details', step: 2 })
-  const num = (s: string) => Number(s.replace(/[,\s]/g, ''))
-  if (!(num(f.area) > 0)) out.push({ label: c.info.form === 'lot' ? 'Lot area' : 'Floor area', field: 'area', step: 3 })
-  if (c.info.form === 'house' && !(num(f.lotArea) > 0)) out.push({ label: 'Lot area', field: 'lotArea', step: 3 })
-  if (c.info.form === 'lot' && c.kind === 'Zone' && !(num(f.frontage) > 0)) out.push({ label: 'Frontage', field: 'frontage', step: 3 })
-  if (f.title.trim().length < 5) out.push({ label: 'Title', field: 'title', step: 4 })
-  if (!(num(f.price) > 0)) out.push({ label: f.mode === 'Rent' ? 'Monthly rent' : 'Asking price', field: 'price', step: 5 })
-  return out
-}
-
-const lc = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)
-
-/** Under a step's name: "Add {a}", "Add {a} and {b}", "Add {a}, {b} and {n} more" (06b §2). */
-export function stepNeedText(needs: readonly Need[]): string {
-  const w = needs.map((n) => lc(n.label))
-  if (!w.length) return ''
-  if (w.length === 1) return `Add ${w[0]}`
-  if (w.length === 2) return `Add ${w[0]} and ${w[1]}`
-  return `Add ${w[0]}, ${w[1]} and ${w.length - 2} more`
-}
-
-/** "To publish, add {item}, {item} and {item}." at the top of a step (06b §10.1). */
-export function stepNoteItems(needs: readonly Need[]): string[] {
-  return needs.map((n) => lc(n.label))
+  const all = publishNeeds({
+    mode: f.mode, form: f.typeId === null ? null : c.info.form, kind: c.kind, hasPlace: !!f.placeId, hasPin: !!pin && pinOk(pin), hasBarangay: !!f.barangayId,
+    details: f.details, area: typed(f.area), lotArea: typed(f.lotArea), frontage: typed(f.frontage), title: f.title, price: typed(f.price),
+    agreementType: f.agreementType || null, imported: c.imported,
+  })
+  return c.past ? all.filter((n) => n.field !== 'agreementType') : all
 }
 
 /** When each step is ticked (06b §2): `photos`, `agreement` are counts the form knows. */
@@ -192,7 +181,7 @@ export function stepDone(f: LForm, c: FormCtx, o: { photos: number; agreementFil
   const num = (s: string) => Number(s.replace(/[,\s]/g, ''))
   return {
     1: f.typeId !== null,
-    2: !!f.pin.trim() && !!f.placeId && (c.kind === 'Zone' ? !!f.barangayId : c.kind === 'Subdivision' ? !!f.details.trim() : true),
+    2: !!f.pin.trim() && !!f.placeId && (c.kind === 'Zone' ? !!f.barangayId : c.kind === 'Subdivision' ? c.imported || !!f.details.trim() : true),
     3: num(f.area) > 0 && (c.info.form !== 'house' || num(f.lotArea) > 0),
     4: o.photos > 0 && f.title.trim().length >= 5,
     5: num(f.price) > 0,
@@ -204,7 +193,7 @@ export function stepDone(f: LForm, c: FormCtx, o: { photos: number; agreementFil
 /** The shared validation's input from the form (04 §8.1). */
 export function checkInput(f: LForm, c: FormCtx, today: string, saved?: ListingInput['saved']): ListingInput {
   return {
-    soft: c.soft, mode: f.mode, form: c.info.form, pin: f.pin, placeId: f.placeId, kind: c.kind, barangayId: c.kind === 'Zone' ? f.barangayId : null,
+    soft: c.soft, imported: c.imported, past: c.past, agreementType: f.agreementType || null, mode: f.mode, form: c.info.form, pin: f.pin, placeId: f.placeId, kind: c.kind, barangayId: c.kind === 'Zone' ? f.barangayId : null,
     details: f.details, area: f.area, lotArea: f.lotArea, frontage: f.frontage, price: f.price, dateListedByHand: f.dateListedByHand,
     dateListed: f.dateListed, title: f.title, yearBuilt: f.yearBuilt, floorLevel: f.floorLevel, agreementSignedOn: f.agreementSignedOn,
     agreementEndsOn: f.agreementEndsOn, commissionType: f.commissionValue.trim() ? (f.mode === 'Rent' ? 'Fixed' : f.commissionType) : null,
@@ -332,10 +321,11 @@ export function typeTiles(types: readonly TypeJSON[], current: number | null): {
 
 // ---------- labels (06b §5, §6, §8) ----------
 
-export function detailsLabel(kind: 'Subdivision' | 'Zone' | null, form: Form): { label: string; placeholder: string } {
+export function detailsLabel(kind: 'Subdivision' | 'Zone' | null, form: Form, imported = false): { label: string; placeholder: string } {
   if (kind === 'Zone') return { label: 'Street address, optional', placeholder: 'Such as Purok 3, Tiano Street' }
-  if (form === 'condo') return { label: 'Unit number', placeholder: 'Such as 12F Unit 1203' }
-  return { label: 'Block and lot', placeholder: 'Such as B22 L27' }
+  const optional = imported ? ', optional' : ''
+  if (form === 'condo') return { label: `Unit number${optional}`, placeholder: 'Such as 12F Unit 1203' }
+  return { label: `Block and lot${optional}`, placeholder: 'Such as B22 L27' }
 }
 
 /** The step names (06b §2); step 6 reads "Owner" for rentals. */

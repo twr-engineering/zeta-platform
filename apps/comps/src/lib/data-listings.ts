@@ -30,6 +30,7 @@ import {
   type Mode,
   type Platform,
   type Status,
+  type WebMove,
 } from './listings'
 import { parsePin, pinOk, round6 } from './settings'
 import { presignPhoto, storageConfigured } from './storage'
@@ -61,6 +62,8 @@ export function serializeListing(l: CompsListing, x: ListingExtras = NO_EXTRAS) 
     propertyKey: l.propertyKey ?? null,
     lat: num(l.lat),
     lng: num(l.lng),
+    webExact: !!l.webExact,
+    imported: !!l.imported,
     area: num(l.area),
     lotArea: num(l.lotArea),
     frontage: num(l.frontage),
@@ -118,6 +121,12 @@ export function serializeListing(l: CompsListing, x: ListingExtras = NO_EXTRAS) 
     updatedAt: l.editedAt ?? l.updatedAt,
     updatedBy: relId(l.editedBy),
   }
+}
+
+/** The saved move of the website's circle (issue #120 A1). Only the feed and the team's own form read it; it is not in ListingJSON. */
+export function webMoveOf(l: Pick<CompsListing, 'webMoveEast' | 'webMoveNorth'>): WebMove | null {
+  const [east, north] = [num(l.webMoveEast), num(l.webMoveNorth)]
+  return east === null || north === null ? null : [east, north]
 }
 
 /** The extras of many listings at once: periods, live deal, photo and document counts. */
@@ -191,18 +200,23 @@ export async function historyOf(ctx: Ctx, req: Req | undefined, id: number): Pro
   return res.docs.map((h) => ({ id: h.id, enteredOn: h.enteredOn ?? '', kind: h.kind, text: h.text }))
 }
 
-/** GET /api/listings/{id} (part 03 §5): the listing, History oldest first, photos, documents. */
+/** GET /api/listings/{id} (part 03 §5): the listing, History oldest first, photos, documents, and the circle's move for the form's preview. */
 export async function getListing(ctx: Ctx, id: number) {
   const listing = await oneListing(ctx, {}, id)
   if (!listing) return { error: 'not_found' } as Fail
-  const [history, photos, documents] = await Promise.all([historyOf(ctx, undefined, id), photosOf(ctx, undefined, id), documentsOf(ctx, undefined, id)])
-  return { listing, history, photos, documents }
+  const [history, photos, documents, row] = await Promise.all([
+    historyOf(ctx, undefined, id),
+    photosOf(ctx, undefined, id),
+    documentsOf(ctx, undefined, id),
+    ctx.payload.find({ collection: 'comps-listings', where: { id: { equals: id } }, select: { webMoveEast: true, webMoveNorth: true }, depth: 0, limit: 1, ...as(ctx) }),
+  ])
+  return { listing, history, photos, documents, webMove: row.docs[0] ? webMoveOf(row.docs[0]) : null }
 }
 
 // ---------- listing input (part 03 §5) ----------
 
 export const LISTING_INPUT_KEYS = [
-  'mode', 'typeId', 'placeId', 'barangayId', 'phaseId', 'propertyDetails', 'pin', 'area', 'lotArea', 'frontage', 'corner', 'ridgeView', 'terrain',
+  'mode', 'typeId', 'placeId', 'barangayId', 'phaseId', 'propertyDetails', 'pin', 'webExact', 'area', 'lotArea', 'frontage', 'corner', 'ridgeView', 'terrain',
   'beds', 'baths', 'parking', 'storeys', 'floorLevel', 'yearBuilt', 'parkingIncluded', 'condition', 'furnishing', 'title', 'description',
   'videoUrl', 'tourUrl', 'price', 'priceHidden', 'dateListed', 'agreementType', 'agreementSignedOn', 'agreementEndsOn', 'commissionType',
   'commissionValue', 'sellerName', 'sellerEmail', 'sellerPhoneCountry', 'sellerPhone', 'sellerSocialPlatform', 'sellerSocialInput', 'teamNotes',
@@ -231,6 +245,7 @@ const SHAPE: Record<ListingKey, (v: unknown) => boolean> = {
   phaseId: (v) => v === null || isId(v),
   propertyDetails: isText(200),
   pin: isText(80),
+  webExact: (v) => typeof v === 'boolean',
   area: isNumberish,
   lotArea: isNumberish,
   frontage: isNumberish,
@@ -291,7 +306,7 @@ export function listingToInput(l: ListingJSON): ListingBody {
   const phone = phoneRead(l.sellerPhone, (l.sellerPhoneCountry as Country | null) ?? null)
   return {
     mode: l.mode, typeId: l.typeId, placeId: l.placeId, barangayId: l.barangayId, phaseId: l.phaseId, propertyDetails: l.propertyDetails,
-    pin: l.lat !== null && l.lng !== null ? `${l.lat}, ${l.lng}` : null, area: l.area, lotArea: l.lotArea, frontage: l.frontage,
+    pin: l.lat !== null && l.lng !== null ? `${l.lat}, ${l.lng}` : null, webExact: l.webExact, area: l.area, lotArea: l.lotArea, frontage: l.frontage,
     corner: l.corner, ridgeView: l.ridgeView, terrain: l.terrain, beds: l.beds, baths: l.baths, parking: l.parking, storeys: l.storeys,
     floorLevel: l.floorLevel, yearBuilt: l.yearBuilt, parkingIncluded: l.parkingIncluded, condition: l.condition, furnishing: l.furnishing,
     title: l.title, description: l.description, videoUrl: l.videoUrl, tourUrl: l.tourUrl, price: l.price, priceHidden: l.priceHidden,
@@ -326,7 +341,7 @@ type Built = { data: Record<string, unknown>; check: ListingInput }
  * type are never saved; the pin parsed; money whole; the phone with its code; the social account
  * parsed; links with https:// added; the property key and the search text built here.
  */
-async function buildListing(ctx: Ctx, req: Req, b: ListingBody, o: { soft: boolean; current: ListingJSON | null; byHand: boolean; saved?: ListingInput['saved']; status?: Status }): Promise<Built | Fail> {
+async function buildListing(ctx: Ctx, req: Req, b: ListingBody, o: { soft: boolean; current: ListingJSON | null; byHand: boolean; saved?: ListingInput['saved']; status?: Status; imported?: boolean }): Promise<Built | Fail> {
   const refs = await resolveRefs(ctx, req, b, o.current)
   if (refs && isFail(refs)) return refs
   const mode = (b.mode as Mode) ?? 'Sale'
@@ -335,7 +350,8 @@ async function buildListing(ctx: Ctx, req: Req, b: ListingBody, o: { soft: boole
   const platform = (b.sellerSocialPlatform as Platform) ?? 'Facebook'
   const country = (b.sellerPhoneCountry as Country) ?? 'PH'
   const check: ListingInput = {
-    soft: o.soft, mode, form, pin: s(b.pin), placeId: refs ? refs.place.id : null, kind, barangayId: kind === 'Zone' ? ((b.barangayId as number | null) ?? null) : null,
+    soft: o.soft, imported: o.imported ?? o.current?.imported ?? false, past: o.current?.status === 'Closed' || o.current?.status === 'Off',
+    agreementType: (b.agreementType as string | null | undefined) ?? null, mode, form, pin: s(b.pin), placeId: refs ? refs.place.id : null, kind, barangayId: kind === 'Zone' ? ((b.barangayId as number | null) ?? null) : null,
     details: s(b.propertyDetails), area: s(b.area), lotArea: s(b.lotArea), frontage: s(b.frontage), price: s(b.price), dateListedByHand: o.byHand,
     dateListed: s(b.dateListed), title: s(b.title), yearBuilt: s(b.yearBuilt), floorLevel: s(b.floorLevel), agreementSignedOn: s(b.agreementSignedOn),
     agreementEndsOn: s(b.agreementEndsOn), commissionType: (b.commissionType as 'Rate' | 'Fixed' | null) ?? null, commissionValue: s(b.commissionValue),
@@ -391,6 +407,7 @@ async function buildListing(ctx: Ctx, req: Req, b: ListingBody, o: { soft: boole
     propertyKey: details ? propertyKey(details) || null : null,
     lat: pinGood ? round6(pinGood.lat) : null,
     lng: pinGood ? round6(pinGood.lng) : null,
+    webExact: !!b.webExact,
     area: amount(b.area),
     lotArea: house ? amount(b.lotArea) : null,
     frontage: lot ? amount(b.frontage) : null,
@@ -478,7 +495,7 @@ async function nextCode(ctx: Ctx, req: Req): Promise<string> {
 
 export type ListingOut = { listing: ListingJSON; history: HistoryJSON[] }
 
-/** What only the Respacio import may set: the CRM's own code, the first History line, and work in the same transaction. */
+/** What only the Respacio import may set: the mark that it was imported, the CRM's own code, the first History line, and work in the same transaction. */
 export type ImportOptions = { code: string; createdText: string; after: (req: Req, listing: ListingJSON) => Promise<void> }
 
 /** POST /api/listings: `publish` false saves a draft (S1), true publishes (S2) after the duplicate check. */
@@ -489,7 +506,7 @@ export async function createListing(ctx: Ctx, body: ListingBody & FileBody & { p
   if (input.mode === undefined || !listingShapeOk(input)) return { error: 'bad_request' }
   return inTx(ctx.payload, async (req) => {
     const byHand = input.dateListed !== undefined && input.dateListed !== null
-    const built = await buildListing(ctx, req, input, { soft: !publish, current: null, byHand, status: publish ? 'Active' : 'Draft' })
+    const built = await buildListing(ctx, req, input, { soft: !publish, current: null, byHand, status: publish ? 'Active' : 'Draft', imported: !!imported })
     if (isFail(built)) return built
     const today = manilaISO()
     if (publish && !confirmDuplicate) {
@@ -502,8 +519,10 @@ export async function createListing(ctx: Ctx, body: ListingBody & FileBody & { p
     const code = imported?.code ?? (await nextCode(ctx, req))
     const doc = await ctx.payload.create({
       collection: 'comps-listings',
-      data: { ...built.data, code, searchText: `${code.toLowerCase()} | ${built.data.searchText}`, status: publish ? 'Active' : 'Draft', dateListed, dateListedByHand: byHand, createdOn: today, version: 1 } as never,
+      data: { ...built.data, code, searchText: `${code.toLowerCase()} | ${built.data.searchText}`, status: publish ? 'Active' : 'Draft', dateListed, dateListedByHand: byHand, createdOn: today, version: 1, imported: !!imported } as never,
       depth: 0,
+      // The mark is refused from anyone else (CompsListings field access).
+      ...(imported ? { context: { compsImport: true } } : {}),
       ...as(ctx, req),
     })
     const history: HistoryJSON[] = []
@@ -598,6 +617,9 @@ export async function patchListing(ctx: Ctx, id: number, body: Partial<Record<(t
       data.dateListed = byHand ? input.dateListed : null
       data.dateListedByHand = byHand
     }
+    // A draft's too: its circle or pin is what the website shows from the day it is published.
+    if (built.data.webExact !== cur.webExact)
+      history.push({ kind: 'web_location', text: built.data.webExact ? 'Exact spot shown on the website' : 'Exact spot hidden on the website (area only)' } as HistoryJSON)
     await ctx.payload.update({ collection: 'comps-listings', id, data: data as never, depth: 0, ...as(ctx, req) })
     if (published && dateChanged && first) {
       const p = (await ctx.payload.find({ collection: 'comps-listing-periods', where: { and: [{ listing: { equals: id } }, { startedOn: { equals: first.startedOn } }] }, depth: 0, limit: 1, ...as(ctx, req) })).docs[0]
@@ -687,14 +709,14 @@ export async function loadFullBootstrap(ctx: Ctx): Promise<BootstrapJSON> {
 /** The listing as the deal builder reads it. */
 export function listingForDeal(l: ListingJSON, type: TypeInfo): ListingForDeal {
   return {
-    id: l.id, code: l.code, status: l.status, mode: l.mode, placeId: l.placeId, phaseId: l.phaseId, propertyKey: l.propertyKey, type,
-    area: l.area, lotArea: l.lotArea, lat: l.lat, lng: l.lng, title: l.title, price: l.price, prevPrice: l.prevPrice, priceChangedOn: l.priceChangedOn,
+    id: l.id, code: l.code, status: l.status, mode: l.mode, placeId: l.placeId, phaseId: l.phaseId, propertyKey: l.propertyKey, type, kind: null,
+    area: l.area, lotArea: l.lotArea, lat: l.lat, lng: l.lng, title: l.title, description: l.description, price: l.price, prevPrice: l.prevPrice, priceChangedOn: l.priceChangedOn,
     dateListed: l.dateListed, createdOn: l.createdOn, reservedOn: l.reservedOn, closedPrice: l.closedPrice, closedOn: l.closedOn, offOn: l.offOn,
     agreementType: l.agreementType, agreementEndsOn: l.agreementEndsOn, compsDealRemoved: l.compsDealRemoved, photoCount: l.photoCount,
     hasAgreement: l.documentSlots.agreement > 0, periods: l.marketPeriods, typeId: l.typeId, details: l.propertyDetails, frontage: l.frontage,
     corner: l.corner, ridgeView: l.ridgeView, terrain: l.terrain, condition: l.condition, yearBuilt: l.yearBuilt, floorLevel: l.floorLevel,
     furnishing: l.furnishing, beds: l.beds, baths: l.baths, parking: l.parking, parkingIncluded: l.parkingIncluded, storeys: l.storeys,
-    paymentMode: l.paymentMode,
+    paymentMode: l.paymentMode, imported: l.imported, webExact: l.webExact,
   }
 }
 
