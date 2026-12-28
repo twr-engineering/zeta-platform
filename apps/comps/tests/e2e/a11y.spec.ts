@@ -13,10 +13,10 @@ const WIDE = { width: 1440, height: 900 }
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 
 async function axe(page: Page, what: string) {
-  // The sticky save bars cover whatever happens to scroll under them, and axe reads an "i" button
+  // The sticky top and save bars cover whatever happens to scroll under them, and axe reads an "i" button
   // half under one as too small. Scanned in their own place, every control is measured whole.
   await page.evaluate(() => {
-    for (const el of document.querySelectorAll<HTMLElement>('.savebar, .lfbar')) el.style.position = 'static'
+    for (const el of document.querySelectorAll<HTMLElement>('.top, .savebar, .lfbar')) el.style.position = 'static'
   })
   // Map tiles and Leaflet's own controls are third-party imagery; the maps are visual aids (§9.6).
   // Listings map pins (P37): every listing is also a card, and a pin can sit partly under the

@@ -82,12 +82,12 @@ for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) 
 
 test('the main screens have a visible title and share one left line and one width (#120, B1)', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 })
-  const at = async (url: string, sel: string) => {
+  const at = async (url: string, sel: string, frame = 'main') => {
     await page.goto(url)
     await expect(page.locator(sel).first()).toBeVisible()
     const h1 = (await page.locator('h1').boundingBox())!
     const box = (await page.locator(sel).first().boundingBox())!
-    const main = (await page.locator('main').boundingBox())!
+    const main = (await page.locator(frame).boundingBox())!
     expect(h1.height, url).toBeGreaterThan(20)
     expect(Math.abs(h1.x - box.x), `${url}: ${sel} on the title's left line`).toBeLessThanOrEqual(1)
     return Math.round(main.width)
@@ -98,5 +98,5 @@ test('the main screens have a visible title and share one left line and one widt
   expect(await at('/cma', '.card')).toBeLessThanOrEqual(1400)
   expect(await at('/settings', '.card')).toBeLessThanOrEqual(1080)
   expect(await at('/deals/new', '.card')).toBeLessThanOrEqual(1080)
-  expect(await at('/listings/new', '.lfsteps')).toBeLessThanOrEqual(1080)
+  expect(await at('/listings/new', '.lfsteps', '.lfwrap')).toBeLessThanOrEqual(1080)
 })

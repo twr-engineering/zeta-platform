@@ -101,8 +101,8 @@ a { color: inherit; }
   /* No icons on phones (v2 05 §5, Jong 27 Nov 2026): the four tabs fit at 390 px. */
   .tabicon { display: none; }
 }
-.notice { margin-top: 16px; font-size: 14px; font-weight: 500; color: var(--ink); background: var(--surface); border: 1px solid var(--line-soft); border-left: 4px solid var(--brand); border-radius: 8px; padding: 8px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; }
-.notice.ok { color: var(--muted); border-left-color: var(--line); }
+.notice { margin-top: 16px; font-size: 14px; font-weight: 500; color: var(--ink); background: var(--surface); border: 1px solid var(--line-soft); border-radius: 8px; padding: 8px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; }
+.notice.ok { color: var(--muted); }
 /* page titles: one large title and one plain line under it, the same on every page */
 .pagehead { display: flex; flex-direction: column; gap: 4px; padding-top: 24px; }
 .pagehead h1, .addhead h1, .addhead h2, .pagehead h2 { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; }
@@ -129,6 +129,12 @@ textarea { resize: vertical; line-height: 1.45; }
 /* Dropdowns: one line with "…" when a name is long; the full name shows when the list opens. */
 .pillbar label { min-width: 0; max-width: 100%; }
 .pillbar label > select { width: 100%; }
+/* Tablets: the filters share one row. */
+@media (min-width: 761px) and (max-width: 980px) {
+  .pillbar, .mapcol > .pillbar { flex-wrap: nowrap; }
+  .pillbar label, .mapcol > .pillbar label { flex: 1 1 0; }
+  .pillbar :is(.filterbtn, .textbtn) { flex: none; }
+}
 .pillbar select:hover { border-color: var(--ink); }
 .pillbar select.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 .filterbtn { font: inherit; font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 999px; padding: 0 14px; min-height: 40px; cursor: pointer; }
@@ -205,7 +211,8 @@ main.addwrap:has(> .pagehead:first-child) { padding-top: 0; }
 .mapcol > .pillbar select { width: 100%; text-overflow: ellipsis; }
 .mapcol > .pillbar .filterbtn, .mapcol > .pillbar .textbtn { flex: none; }
 #dealMap svg { max-height: calc(100vh - 240px); }
-@media (max-width: 980px) { .mapcol > .pillbar { flex-wrap: wrap; } .mapcol > .pillbar label { flex: 0 1 auto; } #dealMap svg { max-height: none; } }
+@media (max-width: 760px) { .mapcol > .pillbar { flex-wrap: wrap; } .mapcol > .pillbar label { flex: 0 1 auto; } }
+@media (max-width: 980px) { #dealMap svg { max-height: none; } }
 .mapbox { border: 0; border-radius: 12px; overflow: hidden; background: var(--surface-2); }
 .mapwrap { position: relative; }
 .mapbox.canpin svg { cursor: crosshair; }
@@ -351,9 +358,10 @@ td.num, td.r, td.n-sold { white-space: nowrap; }
   #summary tr.lowtoggle { display: block; }
   #summary .c-loc { grid-area: loc; }
   #summary .c-mid { grid-area: mid; font-size: 14px; }
-  #summary .c-type { grid-area: type; font-size: 14px; color: var(--muted); }
+  #summary .c-type { grid-area: type; font-size: 12px; color: var(--muted); }
   #summary .c-n { display: none; }
   #summary .c-conf { grid-area: conf; justify-self: end; }
+  #summary .c-conf .pill { font-size: 12px; }
   #summary .c-rng, #summary .c-note { grid-area: rng; font-size: 12px; color: var(--muted); text-align: left; }
   /* CMA comps: place and price per sqm, then distance, date and sizes */
   #near tbody tr { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto auto; column-gap: 6px; align-items: baseline; padding: 12px 4px; }
@@ -465,7 +473,7 @@ tr.lowtoggle:hover td { background: var(--surface-2); }
 .addhead { display: flex; flex-direction: column; gap: 6px; }
 .backlink { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; text-decoration: none; font-weight: 500; color: var(--muted); margin-bottom: 4px; }
 .backlink:hover { color: var(--ink); }
-.backlink svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.backlink svg { margin-left: -6px; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .pickgrid { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 24px; align-items: start; }
 @media (max-width: 760px) { .pickgrid { grid-template-columns: minmax(0, 1fr); } }
 .pickbox { border: 0; border-radius: 12px; overflow: hidden; }
@@ -730,6 +738,7 @@ tr[tabindex="0"]:focus-visible { outline: 2px solid var(--ring); outline-offset:
 }
 /* Phones: the barangay (with " · {n} phases") joins line 2; the city is in the dialog. */
 @container tbl (max-width: 560px) {
+  table.tstack.settable tbody tr { column-gap: 4px; }
   .settable .s-city { display: none; }
   .settable .s-brgy { order: 6; font-size: 14px; color: var(--muted); }
   /* The dot sits after a detail, not before it, so a wrapped line never starts with a dot. */
@@ -927,7 +936,8 @@ aside.lpanel { position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 1
 .lcard:hover, .lcard.hov { box-shadow: 0 0 0 1px var(--ink); }
 .lcard.sel { box-shadow: 0 0 0 3px var(--sunbeam); }
 .lcard:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-.lphoto { position: relative; aspect-ratio: 16 / 10; background: var(--surface-2); }
+/* A card without a photo keeps its shape on the grey page. */
+.lphoto { position: relative; aspect-ratio: 16 / 10; background: color-mix(in srgb, var(--line) 40%, var(--surface)); }
 .lphoto img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .lnophoto { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 4px; color: var(--muted); font-size: 14px; font-weight: 500; }
 .lnophoto svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; }
@@ -955,7 +965,7 @@ aside.lpanel { position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 1
 .copylink svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .copylink:hover { text-decoration-thickness: 2px; }
 .copylink.done { text-decoration: none; }
-@media (pointer: coarse) { .copylink::before { content: ""; position: absolute; inset: -9px -1px; } }
+@media (pointer: coarse) { .copylink::before { content: ""; position: absolute; inset: -11px -1px; } }
 .lpgallery { margin: 0 -20px; }
 .lpmainph { position: relative; aspect-ratio: 16 / 10; background: var(--surface-2); }
 .lpmainph img { width: 100%; height: 100%; object-fit: cover; display: block; }

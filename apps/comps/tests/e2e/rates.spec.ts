@@ -24,7 +24,7 @@ test('rows, values and order; the first ready row is selected and named in the t
   await expect(ready.locator('.c-loc strong')).toHaveText(['Centrio', 'Gran Europa', 'Pueblo de Oro', 'Xavier Estates', 'Xavier Estates', 'Uptown main road, north stretch'])
   await expect(ready.locator('.c-mid strong')).toHaveText(['₱130,500', '₱46,000', '₱25,500', '₱75,000', '₱37,252', '₱54,000'])
   await expect(ready.locator('.c-rng')).toHaveText([/₱127,250 to ₱137,000/, /₱38,000 to ₱55,000/, /₱25,393 to ₱25,600/, /₱69,000 to ₱83,000/, /₱36,872 to ₱37,646/, /₱54,000 to ₱54,750/])
-  await expect(ready.locator('.c-conf')).toHaveText(['Medium', 'Low', 'Medium', 'Medium', 'High', 'Low'])
+  await expect(ready.locator('.c-conf')).toHaveText(['Medium', 'Low', 'Medium', 'Medium', 'High', 'Low'], { useInnerText: true })
   const first = ready.first()
   await expect(first).toHaveClass(/sel/)
   const bg = await first.locator('td').first().evaluate((el) => getComputedStyle(el).backgroundColor)

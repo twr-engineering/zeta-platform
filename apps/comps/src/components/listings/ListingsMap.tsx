@@ -356,7 +356,7 @@ export function ListingsMap({ full, onFull, alone }: { full: boolean; onFull: ()
     })
     for (const lb of placeLabels(cands, [...taken, ...controlBoxes(wrap.current, map.getContainer())], size)) {
       const el = document.createElement('span')
-      el.className = 'mlab'
+      el.className = 'mlab lplab'
       el.textContent = lb.item
       el.style.transform = `translate(${Math.round(lb.x)}px, ${Math.round(lb.y)}px)`
       labels.appendChild(el)

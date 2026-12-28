@@ -106,7 +106,9 @@ function RatesTable({ groups, sel, anyDeals }: { groups: Group[]; sel: Group | n
             {peso(g.p25)} to {peso(g.p75)}
           </td>
           <td className="c-conf">
-            <span className={`pill conf-${g.conf!.lvl.toLowerCase()}`}>{g.conf!.lvl}</span>
+            <span className={`pill conf-${g.conf!.lvl.toLowerCase()}`}>{g.conf!.lvl}
+              <span className="nar"> confidence</span>
+            </span>
           </td>
         </>
       ) : (
