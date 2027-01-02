@@ -83,14 +83,36 @@ test('the trend: points, gap lines, grouping, "not enough" states (MR-005, MR-00
   await page.locator('[data-tp="y"]').click()
   await expect(svg).toHaveAttribute('aria-label', 'Middle price per sqm by year')
   await expect(page.locator('[data-tp="y"]')).toHaveAttribute('aria-checked', 'true')
+  // Centrio's 8 deals sit 2 in each of the last 4 quarters: 2 or 3 half-years, whatever the time of year.
   await row(page, 'Centrio', 'Condo unit').click()
-  await expect(page.locator('#trend .empty')).toContainText('Not enough for a trend yet')
-  await expect(page.locator('#trend .empty')).not.toContainText('Try a longer period.')
+  const deals: Deal[] = (await (await page.request.get('/api/deals')).json()).deals
+  const halves = new Map<string, number>()
+  for (const d of deals.filter((d) => d.location.name === 'Centrio' && d.type.name === 'Condo unit')) {
+    const half = `${d.date.slice(0, 4)} H${Number(d.date.slice(5, 7)) <= 6 ? 1 : 2}`
+    halves.set(half, (halves.get(half) ?? 0) + 1)
+  }
   await page.locator('[data-tp="h"]').click()
-  await expect(page.locator('#trend svg circle')).toHaveCount(2)
+  await expect(page.locator('#trend svg circle')).toHaveCount([...halves.values()].filter((n) => n >= 2).length)
   await page.locator('[data-tp="q"]').click()
   await row(page, 'Gran Europa', 'Commercial lot').click()
   await expect(page.locator('#trend .empty')).toContainText('A trend needs at least two quarters with 2 or more deals each. No quarter has that so far. Try a longer period.')
+})
+
+test('by year, with deals in only one year: "not enough", and no longer period to try (MR-005)', async ({ page }) => {
+  // The sample dates follow today, so most of the year no row has just one year. Put Centrio's in this year.
+  const newYear = `${new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 4)}-01-01`
+  await page.route('**/api/bootstrap', async (route) => {
+    const res = await route.fetch()
+    const body = (await res.json()) as { deals: Deal[] }
+    for (const d of body.deals) if (d.location.name === 'Centrio' && d.type.name === 'Condo unit') d.date = newYear
+    await route.fulfill({ response: res, json: body })
+  })
+  await open(page)
+  await row(page, 'Centrio', 'Condo unit').click()
+  await page.locator('[data-tp="y"]').click()
+  await expect(page.locator('#trend .empty')).toContainText('Not enough for a trend yet')
+  await expect(page.locator('#trend .empty')).toContainText('Only one year has that so far')
+  await expect(page.locator('#trend .empty')).not.toContainText('Try a longer period.')
 })
 
 test('the trend uses exactly the row\'s filtered deals (R1)', async ({ page }) => {
