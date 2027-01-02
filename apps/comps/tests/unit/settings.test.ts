@@ -105,4 +105,12 @@ describe('seed dates (Appendix D.3)', () => {
     expect(resolveSeedDate({ abs: '2000-01-01' }, now)).toBe('2000-01-01')
     expect(resolveSeedDate({ today: true }, new Date('2026-11-04T17:00:00Z'))).toBe('2026-11-05') // Manila is UTC+8
   })
+
+  it('never gives a date after today, early in a quarter (the app refuses a future date sold)', () => {
+    const early = new Date('2027-01-02T04:00:00Z')
+    expect(resolveSeedDate({ q: 0, day: 25 }, early)).toBe('2027-01-02')
+    expect(resolveSeedDate({ q: 0, day: 1 }, early)).toBe('2027-01-01')
+    expect(resolveSeedDate({ q: 1, day: 25 }, early)).toBe('2026-10-25')
+    expect(resolveSeedDate({ q: 0, day: 25 }, new Date('2027-01-24T17:00:00Z'))).toBe('2027-01-25') // already the 25th in Manila
+  })
 })
