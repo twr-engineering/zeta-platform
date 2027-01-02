@@ -197,9 +197,6 @@ const SITES: [RegExp, string][] = [
   [/(^|\.)tiktok\.com$/, 'TikTok'],
   [/(^|\.)vimeo\.com$/, 'Vimeo'],
   [/(^|\.)instagram\.com$/, 'Instagram'],
-  [/(^|\.)matterport\.com$/, 'Matterport'],
-  [/(^|\.)3dvista\.com$/, '3DVista'],
-  [/(^|\.)kuula\.co$/, 'Kuula'],
 ]
 /** The site a media link is on, for the button words, or ''. */
 export function mediaSite(u: string): string {
@@ -211,4 +208,5 @@ export function mediaSite(u: string): string {
   }
 }
 export const videoButton = (u: string) => (mediaSite(u) ? `${mediaSite(u)} video` : 'Watch the video')
-export const tourButton = (u: string) => (mediaSite(u) ? `${mediaSite(u)} 360 tour` : '360 tour')
+/** One name for every tour, whatever site it is on (#120, B2). */
+export const TOUR_BUTTON = '360 tour'

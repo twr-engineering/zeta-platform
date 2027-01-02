@@ -5,11 +5,11 @@ import { PAGE_HEADS } from '@/lib/copy'
 
 export const metadata: Metadata = { title: 'Settings' }
 
-/** Settings (v2 PRD part 06f): a centered 1040 px column; `?tab=types` and `?tab=cities` open those tabs. */
+/** Settings (v2 PRD part 06f): a centered 1080 px column; `?tab=types` and `?tab=cities` open those tabs. */
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab } = await searchParams
   return (
-    <main className="addwrap" style={{ maxWidth: 1040 }}>
+    <main className="addwrap">
       <PageHead title={PAGE_HEADS.settings.title} sub={PAGE_HEADS.settings.sub} />
       <SettingsScreen initialTab={tab === 'types' ? 'types' : tab === 'cities' ? 'cities' : 'locs'} />
     </main>

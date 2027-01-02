@@ -81,7 +81,7 @@ export function DealPanel() {
         <div className="lptitle">
           <h2 id="dpTitle">{dealTitle(d)}</h2>
           <div className="lpsub">
-            <span className="pill sold">Sold</span>
+            <span className="pill">Sold</span>
             <span className="muted">{d.type.name}</span>
             {from && (from.live ? <ListingLink id={from.id} text={from.code ? `From listing ${from.code}` : 'From a Zeta listing'} /> : <span className="muted">{from.code ? `From listing ${from.code}` : 'From a Zeta listing'}</span>)}
           </div>

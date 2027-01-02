@@ -6,6 +6,7 @@ import type { DealJSON } from './data'
 import { FIN_OPTS, FURN_OPTS } from './deals'
 import { fmtDate, peso } from './format'
 import { listingHref, zetaCode } from './listing'
+import type { Form } from './settings'
 
 export type AskingGap = { kind: 'at' } | { kind: 'below' | 'above'; pct: string }
 
@@ -26,8 +27,8 @@ export function parkLabel(n: number | null, incl: string | null): string | null 
   return t
 }
 
-/** `bedsLabel()`: the short form used in tables (Studio, 2BR, 5+ BR). */
-export const bedsLabel = (n: number | null) => (n === null || n === undefined ? '' : n === 0 ? 'Studio' : n >= 5 ? '5+ BR' : `${n}BR`)
+/** `bedsLabel()`: the short form used in tables (Studio, 2 BR, 5+ BR). */
+export const bedsLabel = (n: number | null) => (n === null || n === undefined ? '' : n === 0 ? 'Studio' : n >= 5 ? '5+ BR' : `${n} BR`)
 
 export type Field =
   | { label: string; kind: 'text'; value: string }
@@ -36,13 +37,17 @@ export type Field =
 
 export type PanelSection = { title: 'Sale' | 'Property' | 'Source'; fields: Field[] }
 
-/** The panel title (v2 06c §4): "{place}[ · {details}]". */
-export const dealTitle = (d: DealJSON) => d.location.name + (d.details ? ` · ${d.details}` : '')
+/** The panel title (v2 06c §4): "{place}[, {details}]". */
+export const dealTitle = (d: DealJSON) => d.location.name + (d.details ? `, ${d.details}` : '')
+
+/** What the details of a deal or listing are called: by what they are, never "Property details" (issue #120 B2). */
+export const detailsName = (kind: 'Subdivision' | 'Zone' | '' | null, form: Form) =>
+  kind === 'Zone' ? 'Street address' : form === 'condo' ? 'Unit number' : 'Block and lot'
 
 const n0 = (n: number) => Math.round(n).toLocaleString('en-US')
 
 /**
- * The facts line under the price (v2 06c §4): "3 BR · 2 BA · 1 parking · 120 sqm lot · 90 sqm
+ * The facts line under the price (v2 06c §4): "3 BR, 2 BA, 1 parking, 120 sqm lot, 90 sqm
  * floor"; lots add "{n} m frontage"; the type when nothing else is recorded.
  */
 export function factsLine(d: DealJSON): string {
@@ -57,7 +62,7 @@ export function factsLine(d: DealJSON): string {
     parts.push(`${n0(d.area)} sqm floor`)
   }
   if (f === 'lot' && d.frontage) parts.push(`${d.frontage} m frontage`)
-  return parts.length ? parts.join(' · ') : d.type.name
+  return parts.length ? parts.join(', ') : d.type.name
 }
 
 /** The asking chip (v2 06c §4, CD-030): x = |price − asking| / asking × 100, at under 0.05. */
@@ -108,7 +113,7 @@ export function panelSections(d: DealJSON, addedBy: string | null, from: DealLis
       fields: [
         ...t('Subdivision or area', d.location.name ? (d.location.kind === 'Zone' ? `${d.location.name} (area)` : d.location.name) : null),
         ...t('Phase or tower', d.phase?.name),
-        ...t('Property details', d.details),
+        ...t(detailsName(d.location.kind, f), d.details),
         ...t('Lot area', f === 'lot' ? `${n0(d.area)} sqm` : d.lotArea ? `${n0(d.lotArea)} sqm` : null),
         ...t('Floor area', f === 'lot' ? null : `${n0(d.area)} sqm`),
         ...t('Frontage', d.frontage ? `${d.frontage} m` : null),

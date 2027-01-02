@@ -7,9 +7,9 @@ import { TIPS, tipLabel, type TipKey } from '@/lib/tips'
 import { Icon } from './Icon'
 
 /** An "i" button (app PRD §6.5, §10.6.15). Inside a page title the CSS sizes it 24 px. */
-export function InfoButton({ tip }: { tip: TipKey }) {
+export function InfoButton({ tip, title }: { tip: TipKey; /** What the field is called here, when its name changes with the property. */ title?: string }) {
   return (
-    <button type="button" className="info" data-tip={tip} aria-label={tipLabel(tip)} aria-expanded="false">
+    <button type="button" className="info" data-tip={tip} data-title={title} aria-label={tipLabel(tip, title)} aria-expanded="false">
       <Icon name="info" />
     </button>
   )
@@ -53,7 +53,7 @@ export function TipLayer() {
       if (el.parentNode !== host) host.appendChild(el)
       el.replaceChildren()
       const strong = document.createElement('strong')
-      strong.textContent = t[0]
+      strong.textContent = btn.dataset.title ?? t[0]
       el.append(strong, t[1])
       el.hidden = false
       const r = btn.getBoundingClientRect()

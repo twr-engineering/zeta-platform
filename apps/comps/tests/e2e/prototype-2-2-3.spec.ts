@@ -56,18 +56,18 @@ test('Details step: sizes, then rooms, then condition, year and furnishing', asy
   expect(order).toEqual(['lfLotArea', 'rooms', 'lfCond', 'lfYear', 'lfFurn'])
 })
 
-test('Settings on a phone: no detail starts with a dot, and the last one has none', async ({ page }) => {
+test('Settings on a phone: commas between the details, none before the first or after the last', async ({ page }) => {
   await page.setViewportSize(phone)
   await page.goto('/settings')
   const row = page.locator('.settable tbody tr').first()
   await expect(row).toBeVisible()
-  const dots = await row.locator('td').evaluateAll((els) =>
+  const marks = await row.locator('td').evaluateAll((els) =>
     els.filter((e) => getComputedStyle(e).display !== 'none' && /s-(kind|brgy|form|n)\b/.test(e.className))
       .map((e) => [getComputedStyle(e, '::before').content, getComputedStyle(e, '::after').content]))
-  expect(dots.length).toBeGreaterThan(1)
-  expect(dots.every(([before]) => before === 'none')).toBe(true)
-  expect(dots.at(-1)![1]).toBe('none')
-  expect(dots[0]![1]).toBe('"·"')
+  expect(marks.length).toBeGreaterThan(1)
+  expect(marks.every(([before]) => before === 'none')).toBe(true)
+  expect(marks.at(-1)![1]).toBe('none')
+  expect(marks[0]![1]).toBe('","')
 })
 
 test('listing panel on a phone: facts in two columns', async ({ page }) => {

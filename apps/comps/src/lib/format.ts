@@ -13,16 +13,16 @@ const WHOLE = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
 export const peso = (n: number): string => '₱' + WHOLE.format(Math.round(n))
 
 /**
- * v2 04 §4: ≥ 1B → "₱1.2B" (billions to 2 decimals, trailing zeros removed, commas kept: "₱3,850B");
- * ≥ 1M → "₱21.5M"; otherwise peso().
+ * Short amounts (#120, B2): billions to 2 decimals without trailing zeros ("₱1.2B", "₱3,850B");
+ * millions always with two decimals ("₱8.30M"); anything below a million in full ("₱950,000").
  */
 const SHORT = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
-export const pesoShort = (n: number): string =>
-  n >= 1_000_000_000
-    ? '₱' + SHORT.format(Math.round(n / 1e7) / 100) + 'B'
-    : n >= 1_000_000
-      ? '₱' + (n / 1_000_000).toFixed(2).replace(/\.?0+$/, '') + 'M'
-      : peso(n)
+/** From here an amount rounds up to a thousand million, so it reads as a billion. */
+const ALMOST_1B = 999_995_000
+export const pesoShort = (n: number): string => {
+  if (n >= ALMOST_1B) return `₱${SHORT.format(n / 1e9)}B`
+  return n >= 1e6 ? `₱${(n / 1e6).toFixed(2)}M` : peso(n)
+}
 
 /** Rounded area with commas and " sqm"; missing → en dash. */
 export const sqm = (n: number | null | undefined): string =>

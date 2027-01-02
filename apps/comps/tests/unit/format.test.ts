@@ -6,11 +6,17 @@ import { distanceLabel, fmtDate, fmtMonth, manilaISO, MON, peso, pesoShort, pinT
 describe('money', () => {
   it('peso', () => expect(peso(26450.5)).toBe('₱26,451'))
   it.each([
-    [21_500_000, '₱21.5M'],
-    [20_000_000, '₱20M'],
+    // Millions always have two decimals; below a million the amount is in full (#120, B2).
+    [8_300_000, '₱8.30M'],
+    [21_500_000, '₱21.50M'],
+    [20_000_000, '₱20.00M'],
     [1_234_567, '₱1.23M'],
-    [1_000_000, '₱1M'],
+    [1_000_000, '₱1.00M'],
     [999_999, '₱999,999'],
+    [950_000, '₱950,000'],
+    [999_994_000, '₱999.99M'],
+    [999_996_000, '₱1B'],
+    [1_200_000_000, '₱1.2B'],
   ])('pesoShort(%d) = %s', (n, s) => expect(pesoShort(n)).toBe(s))
 })
 

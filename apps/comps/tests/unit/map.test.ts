@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { refKey } from '@/lib/deals'
-import { kPerSqm, shadeOf, typeColors } from '@/lib/mapColors'
+import { perSqm, shadeOf, typeColors } from '@/lib/mapColors'
 
 import { FIXTURE_TYPES, fixtureDeals } from './fixture-deals'
 
@@ -24,5 +24,5 @@ describe('map colors (§9.2.3, §17.4)', () => {
     expect(v.map((x) => shadeOf(x, v))).toEqual(['--s1', '--s2', '--s3', '--s4', '--s5'])
     expect(shadeOf(7, [7])).toBe('--s1')
   })
-  it('selected tooltip text (MAP-003)', () => expect(kPerSqm(26_451)).toBe('₱26k / sqm'))
+  it('selected tooltip text (MAP-003)', () => expect(perSqm(26_451)).toBe('₱26,451 / sqm'))
 })

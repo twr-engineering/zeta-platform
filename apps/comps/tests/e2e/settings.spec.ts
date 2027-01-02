@@ -184,7 +184,7 @@ test('phone layout: stacked rows with the deal word, no sideways scroll', async 
   await page.goto('/settings')
   await expect(row(page, 'Centrio').locator('.s-n').first()).toHaveText('11 deals')
   await expect(row(page, 'Centrio').locator('.s-n').nth(1)).toHaveText('0 listings')
-  await expect(row(page, 'Xavier Estates').locator('.s-brgy')).toHaveText('Balulang · 5 phases')
+  await expect(row(page, 'Xavier Estates').locator('.s-brgy')).toHaveText('Balulang, 5 phases')
   await expect(page.locator('thead')).toBeHidden()
   await expectNoSidewaysScroll(page)
   await page.goto('/settings?tab=types')

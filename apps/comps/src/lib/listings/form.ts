@@ -6,6 +6,7 @@
 import type { LocationJSON, TypeJSON } from '../data'
 import type { ListingBody, ListingJSON } from '../data-listings'
 import { hasFurnish, hasParking, hasRooms, type TypeInfo } from '../deals'
+import { detailsName } from '../details'
 import { parsePin, pinOk, type Form } from '../settings'
 import { phoneRead, phoneSpaced, type Country, type Platform } from './contact'
 import { checkListing, type ListingCheck, type ListingInput } from './check'
@@ -322,10 +323,11 @@ export function typeTiles(types: readonly TypeJSON[], current: number | null): {
 // ---------- labels (06b §5, §6, §8) ----------
 
 export function detailsLabel(kind: 'Subdivision' | 'Zone' | null, form: Form, imported = false): { label: string; placeholder: string } {
-  if (kind === 'Zone') return { label: 'Street address, optional', placeholder: 'Such as Purok 3, Tiano Street' }
+  const name = detailsName(kind, form)
+  if (kind === 'Zone') return { label: `${name}, optional`, placeholder: 'Such as Purok 3, Tiano Street' }
   const optional = imported ? ', optional' : ''
-  if (form === 'condo') return { label: `Unit number${optional}`, placeholder: 'Such as 12F Unit 1203' }
-  return { label: `Block and lot${optional}`, placeholder: 'Such as B22 L27' }
+  if (form === 'condo') return { label: `${name}${optional}`, placeholder: 'Such as 12F Unit 1203' }
+  return { label: `${name}${optional}`, placeholder: 'Such as B22 L27' }
 }
 
 /** The step names (06b §2); step 6 reads "Owner" for rentals. */

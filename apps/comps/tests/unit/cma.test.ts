@@ -54,7 +54,7 @@ const known = (m: number, n: number) => `the ${m} comps that have this recorded 
 describe('CMA scenarios (D.5, CMA-004, CMA-005)', () => {
   it('A1: residential lot, 1 km, 24 months, similar on', () =>
     expect(run(A1)).toEqual({
-      comps: A1_COMPS, tooFar: 'L15, L16', estimate: '₱18.47M to ₱18.87M', mid: '₱18.7M', med: '₱37,402',
+      comps: A1_COMPS, tooFar: 'L15, L16', estimate: '₱18.47M to ₱18.87M', mid: '₱18.70M', med: '₱37,402',
       conf: 'High confidence, "10 comps within 1 km, prices close together"', asking: null, notes: ['5 of the 10 comps are corner lots, which may push this estimate up.'],
     }))
   it('A2: similar off', () =>
@@ -64,7 +64,7 @@ describe('CMA scenarios (D.5, CMA-004, CMA-005)', () => {
     }))
   it('A3: 1.25 km', () =>
     expect(run(A1, { radius: 1250 })).toEqual({
-      comps: `${A1_COMPS}, L15 1206 m`, tooFar: 'L16, X01', estimate: '₱18.49M to ₱18.85M', mid: '₱18.7M', med: '₱37,400',
+      comps: `${A1_COMPS}, L15 1206 m`, tooFar: 'L16, X01', estimate: '₱18.49M to ₱18.85M', mid: '₱18.70M', med: '₱37,400',
       conf: 'High confidence, "11 comps within 1.25 km, prices close together"', asking: null, notes: ['5 of the 11 comps are corner lots, which may push this estimate up.'],
     }))
   it('A4: last 36 months', () =>
@@ -80,7 +80,7 @@ describe('CMA scenarios (D.5, CMA-004, CMA-005)', () => {
     }))
   it('A6: asking price', () => expect(run({ ...A1, asking: 21_000_000 })).toMatchObject({ asking: '12% above the middle estimate' }))
   it('B1: house and lot', () =>
-    expect(run(B1)).toEqual({ comps: B_COMPS, tooFar: 'none', estimate: '₱13.8M to ₱16.3M', mid: '₱14.6M', med: '₱73,000', conf: 'Low confidence, "only 6 comps within 1 km, prices fairly spread"', asking: null, notes: [LOW_NOTE] }))
+    expect(run(B1)).toEqual({ comps: B_COMPS, tooFar: 'none', estimate: '₱13.80M to ₱16.30M', mid: '₱14.60M', med: '₱73,000', conf: 'Low confidence, "only 6 comps within 1 km, prices fairly spread"', asking: null, notes: [LOW_NOTE] }))
   it('B2: better than most', () =>
     expect(run({ ...B1, cond: 'Brand new', year: 2024, furn: 'Furnished', baths: 4, parking: 3 })).toMatchObject({
       comps: B_COMPS,
@@ -105,7 +105,7 @@ describe('CMA scenarios (D.5, CMA-004, CMA-005)', () => {
       ],
     }))
   it('C1: condo unit', () =>
-    expect(run(C1)).toEqual({ comps: C_COMPS, tooFar: 'none', estimate: '₱5.12M to ₱5.44M', mid: '₱5.2M', med: '₱130,000', conf: 'Low confidence, "only 5 comps within 1 km, prices close together"', asking: null, notes: [LOW_NOTE] }))
+    expect(run(C1)).toEqual({ comps: C_COMPS, tooFar: 'none', estimate: '₱5.12M to ₱5.44M', mid: '₱5.20M', med: '₱130,000', conf: 'Low confidence, "only 5 comps within 1 km, prices close together"', asking: null, notes: [LOW_NOTE] }))
   it('C2: higher floor, parking included', () =>
     expect(run({ ...C1, parking: 1, parkIncl: 'Included', floor: 40 })).toMatchObject({
       notes: [
@@ -125,7 +125,7 @@ describe('CMA scenarios (D.5, CMA-004, CMA-005)', () => {
   it('D1: 500 m, not enough comps', () => expect(run(D1, { radius: 500 })).toEqual({ comps: 'S01 151 m, S02 250 m, S03 352 m, S04 449 m', tooFar: 'G01, G02', kind: 'few 4' }))
   it('D2: 1 km', () =>
     expect(run(D1)).toEqual({
-      comps: 'S01 151 m, S02 250 m, S03 352 m, S04 449 m, G01 687 m, G02 797 m', tooFar: 'none', estimate: '₱23.7M to ₱26.4M', mid: '₱26.4M', med: '₱44,000',
+      comps: 'S01 151 m, S02 250 m, S03 352 m, S04 449 m, G01 687 m, G02 797 m', tooFar: 'none', estimate: '₱23.70M to ₱26.40M', mid: '₱26.40M', med: '₱44,000',
       conf: 'Low confidence, "only 6 comps within 1 km, prices close together"', asking: null, notes: [LOW_NOTE],
     }))
   it('no area: no estimate', () => expect(run({ ...A1, area: 0 }).kind).toBe('noarea'))
@@ -134,8 +134,8 @@ describe('CMA scenarios (D.5, CMA-004, CMA-005)', () => {
 describe('criteria, similar edges, description, summary (§8.11, §17.4)', () => {
   it('criteria texts for A1, B1, C1', () => {
     expect(criteria(A1)).toEqual(['similar lot size, frontage within 30% of 20 m'])
-    expect(criteria(B1)).toEqual(['floor area within 30% of 200 sqm', 'lot area within 30% of 300 sqm', 'same bedrooms (3BR)'])
-    expect(criteria(C1)).toEqual(['floor area within 30% of 40 sqm', 'same bedrooms (1BR)'])
+    expect(criteria(B1)).toEqual(['floor area within 30% of 200 sqm', 'lot area within 30% of 300 sqm', 'same bedrooms (3 BR)'])
+    expect(criteria(C1)).toEqual(['floor area within 30% of 40 sqm', 'same bedrooms (1 BR)'])
     expect(criteria(subject('House and lot', PIN.XE, { area: 1200 }))).toEqual(['floor area within 30% of 1,200 sqm'])
   })
   it('similar (lot): subject 500 sqm, 20 m; comp 450 sqm 26 m / 26.1 m / 290 sqm 20 m', () => {
@@ -149,14 +149,14 @@ describe('criteria, similar edges, description, summary (§8.11, §17.4)', () =>
   })
   it('description', () => {
     expect(description(subject('Commercial lot', PIN.US, { area: 720, frontage: 24, corner: true }))).toBe('Commercial lot, 720 sqm, 24 m frontage, corner lot')
-    expect(description({ ...B1, area: 1200 })).toBe('House and lot, 1,200 sqm floor on a 300 sqm lot, 3BR')
+    expect(description({ ...B1, area: 1200 })).toBe('House and lot, 1,200 sqm floor on a 300 sqm lot, 3 BR')
   })
   it('search summary (CMA-008)', () => expect(searchSummary({ radius: 1250, months: 12, similar: true }, true)).toBe('1.25 km, last 12 months, similar only'))
-  it('CMA-006: 10k…50k per sqm, area 100 → ₱2M to ₱4M, ₱3M, ₱30,000, Low', () => {
+  it('CMA-006: 10k…50k per sqm, area 100 → ₱2.00M to ₱4.00M, ₱3.00M, ₱30,000, Low', () => {
     const base = DEALS.find((x) => x.type.name === 'Residential lot')!
     const comps = [10_000, 20_000, 30_000, 40_000, 50_000].map((pp, i) => ({ ...base, id: 900 + i, pp, lat: PIN.XE.lat, lng: PIN.XE.lng, date: '2026-10-01' }))
     const c = runCma(subject('Residential lot', PIN.XE, { area: 100 }), comps, DEFAULT_CMA_SETTINGS, TODAY)
     if (c.result.kind !== 'ok') throw new Error(c.result.kind)
-    expect([`${pesoShort(c.result.low)} to ${pesoShort(c.result.high)}`, pesoShort(c.result.mid), peso(c.result.med), c.result.conf.lvl]).toEqual(['₱2M to ₱4M', '₱3M', '₱30,000', 'Low'])
+    expect([`${pesoShort(c.result.low)} to ${pesoShort(c.result.high)}`, pesoShort(c.result.mid), peso(c.result.med), c.result.conf.lvl]).toEqual(['₱2.00M to ₱4.00M', '₱3.00M', '₱30,000', 'Low'])
   })
 })

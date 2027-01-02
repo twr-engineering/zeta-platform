@@ -9,8 +9,8 @@ import { useToast } from '@/components/Toast'
 import type { HistoryJSON, ListingJSON } from '@/lib/data-listings'
 import type { DocumentJSON, PhotoJSON } from '@/lib/data-files'
 import { listingUrl } from '@/lib/listing'
-import { pcChip, priceCheck } from '@/lib/listings'
-import { draftNeeds, lFacts, lName, mediaLink, panelPrice, statusPill, type LRow } from '@/lib/listings/view'
+import { pcChip, priceCheck, statusWord } from '@/lib/listings'
+import { draftNeeds, lFacts, lName, mediaLink, panelPrice, type LRow } from '@/lib/listings/view'
 import { api, keepTrying, passing, useCompsDeals, useData } from '@/lib/store'
 
 import { CloseDialog, TakeOffDialog } from './ListingDialogs'
@@ -115,17 +115,16 @@ export function ListingPanel() {
   if (!r) return null
   const l = r.l
   const d = detail && detail.id === l.id ? detail : null
-  const pill = statusPill(l)
   return (
     <aside className="lpanel" id="listingPanel" aria-labelledby="lpTitle" data-id={l.id}>
       <div className="lphead">
         <div className="lptitle">
           <h2 id="lpTitle">
-            {l.code || 'Listing'} · {r.place?.name ?? ''}
+            {[l.code || 'Listing', r.place?.name].filter(Boolean).join(', ')}
           </h2>
           <div className="lpsub">
-            <span className={`pill ${pill.cls}`}>{pill.text}</span>
-            {l.mode === 'Rent' && <span className="pill forrent">For rent</span>}
+            <span className="pill">{statusWord(l.status, l.mode)}</span>
+            {l.mode === 'Rent' && <span className="pill">For rent</span>}
             {(l.status === 'Active' || l.status === 'Reserved') && l.code && <CopyLink code={l.code} />}
           </div>
         </div>

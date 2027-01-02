@@ -41,7 +41,7 @@ import {
   socParse,
   socShown,
   statusWord,
-  tourButton,
+  TOUR_BUTTON,
   type CloseInput,
   type ListingFacts,
   type ListingForDeal,
@@ -302,16 +302,16 @@ describe('price check, guide and commission (T-F-PC-*, T-F-GUIDE-01, T-F-COMM-01
 
 describe('price words and the price picker (T-F-FMT-*, T-F-PRICE-*)', () => {
   it('pesoShort and priceTag', () => {
-    expect([1.2e9, 3.85e12, 21.5e6, 20e6, 1_234_567, 999_999].map(pesoShort)).toEqual(['₱1.2B', '₱3,850B', '₱21.5M', '₱20M', '₱1.23M', '₱999,999'])
-    expect([priceTag('Sale', 21_500_000), priceTag('Sale', 950_000), priceTag('Sale', 500), priceTag('Rent', 35_000), priceTag('Sale', null)]).toEqual(['₱21.5M', '₱950k', '₱500', '₱35k/mo', 'No price'])
+    expect([1.2e9, 3.85e12, 21.5e6, 20e6, 1_234_567, 999_999].map(pesoShort)).toEqual(['₱1.2B', '₱3,850B', '₱21.50M', '₱20.00M', '₱1.23M', '₱999,999'])
+    expect([priceTag(21_500_000), priceTag(950_000), priceTag(500), priceTag(35_000), priceTag(null)]).toEqual(['₱21.50M', '₱950,000', '₱500', '₱35,000', 'No price'])
   })
   it('steps, short labels, button text, typed amounts', () => {
     expect(prSteps('Sale', 3_200_000).at(-1)).toBe(5e6)
     expect(prSteps('Sale', 21_500_000).at(-1)).toBe(25e6)
     expect(prSteps('Sale', 1.2e9).at(-1)).toBe(1e9)
     expect(prSteps('Rent', 12_000).at(-1)).toBe(20_000)
-    expect([prShort('Sale', 10e6), prShort('Sale', 20e6), prShort('Sale', 1.5e6), prShort('Rent', 25_000)]).toEqual(['₱10M', '₱20M', '₱1.5M', '₱25k'])
-    expect([lPriceLabel('Sale', null, null), lPriceLabel('Sale', 2e6, 8e6), lPriceLabel('Sale', 8e6, null), lPriceLabel('Rent', null, 25_000)]).toEqual(['Any price', '₱2M to ₱8M', '₱8M and up', 'Up to ₱25k/mo'])
+    expect([prShort(10e6), prShort(20e6), prShort(1.5e6), prShort(25_000), prShort(950_000)]).toEqual(['₱10M', '₱20M', '₱1.5M', '₱25,000', '₱950,000'])
+    expect([lPriceLabel('Sale', null, null), lPriceLabel('Sale', 2e6, 8e6), lPriceLabel('Sale', 8e6, null), lPriceLabel('Rent', null, 25_000)]).toEqual(['Any price', '₱2M to ₱8M', '₱8M and up', 'Up to ₱25,000 / month'])
     expect(['8M', '8.5m', '25k', '8,000,000', '8'].map((t) => parsePeso(t, 'Sale'))).toEqual([8e6, 8.5e6, 25_000, 8e6, 8e6])
     expect(parsePeso('8', 'Rent')).toBe(8000)
     expect(parsePeso('abc', 'Sale')).toBeNaN()
@@ -377,8 +377,9 @@ describe('links and labels (T-U-LINK-01..05, T-U-LABEL-01..06)', () => {
     expect(fixUrl('youtu.be/abc?t=1:20')).toBe('https://youtu.be/abc?t=1:20')
     expect(fixUrl('example.com:8080/tour')).toBe('https://example.com:8080/tour')
     expect(fixUrl('http://example.com/a')).toBe('http://example.com/a')
-    expect(mediaSite('https://my.matterport.com/show/?m=abc')).toBe('Matterport')
-    expect(tourButton('https://my.matterport.com/show/?m=abc')).toBe('Matterport 360 tour')
+    // A tour is a "360 tour" whoever hosts it (issue #120 B2).
+    expect(mediaSite('https://my.matterport.com/show/?m=abc')).toBe('')
+    expect(TOUR_BUTTON).toBe('360 tour')
   })
   it('labels', () => {
     expect([statusWord('Closed', 'Sale'), statusWord('Closed', 'Rent'), statusWord('Off', 'Sale'), finWord('Bank loan'), furnWord('Furnished'), kindWord('Zone')]).toEqual([

@@ -42,7 +42,7 @@ test('map and list side by side over 980 px, stacked at 980 and under (CD-001)',
 test('defaults: 72 deals, 20 rows, "Show all 72 deals" toggles to "Show fewer" (D.5, CD-004)', async ({ page }) => {
   await open(page)
   await expect(count(page)).toHaveText('72 closed deals')
-  await expect(sub(page)).toHaveText('Choose a property type to see the middle price per sqm.')
+  await expect(sub(page)).toHaveText('')
   await expect(rows(page)).toHaveCount(20)
   await page.getByRole('button', { name: 'Show all 72 deals' }).click()
   await expect(rows(page)).toHaveCount(72)
@@ -70,7 +70,7 @@ test('a middle price only with one type and 5 or more deals (R3, CD-003)', async
   await pick(page, 'fLoc', 'Xavier Estates')
   await pick(page, 'fType', 'Residential lot')
   await expect(sub(page)).toContainText('Middle price ₱37,252 per sqm')
-  await expect(sub(page).locator('.pill')).toHaveText('High confidence')
+  await expect(sub(page).locator('.pill')).toHaveText('high confidence')
   // One type left by a location filter alone also gets a middle price.
   await pick(page, 'fType', 'Any type')
   await pick(page, 'fLoc', 'Uptown main road, south stretch')
@@ -157,7 +157,7 @@ test('the Filters sheet: sections per type, at least and exact match, × and Res
   await expect(sheet.locator('.fsec > .k')).toHaveText([/^Floor area \(sqm\)/, 'Bedrooms', 'Bathrooms', 'Parking slots', 'Floor level', 'Furnishing', 'Mode of payment'])
   // With a type there is no note (K8).
   await expect(sheet.locator('.fnote')).toHaveCount(0)
-  await expect(sheet.locator('[data-fk="cbeds"]')).toHaveText(['Studio', '1BR+', '2BR+', '3BR+'])
+  await expect(sheet.locator('[data-fk="cbeds"]')).toHaveText(['Studio', '1 BR+', '2 BR+', '3 BR+'])
   const one = sheet.locator('[data-fk="cbeds"][data-v="1"]')
   await one.click()
   await expect(one).toHaveAttribute('aria-checked', 'true')
@@ -166,7 +166,7 @@ test('the Filters sheet: sections per type, at least and exact match, × and Res
   const atLeast = await sheet.locator('#fDone').textContent()
   // "Use exact match" relabels the choices and narrows to exactly 1 bedroom.
   await sheet.locator('[data-fx="cbedsx"]').check()
-  await expect(sheet.locator('[data-fk="cbeds"]')).toHaveText(['Studio', '1BR', '2BR', '3BR+'])
+  await expect(sheet.locator('[data-fk="cbeds"]')).toHaveText(['Studio', '1 BR', '2 BR', '3 BR+'])
   const exact = await sheet.locator('#fDone').textContent()
   expect(Number(exact!.replace(/\D/g, ''))).toBeLessThanOrEqual(Number(atLeast!.replace(/\D/g, '')))
   await sheet.locator('[data-fx="cbedsx"]').uncheck()
@@ -221,7 +221,7 @@ test('the deal panel: title, Sold pill, price, chip, sections, mini map; Escape 
   await expect(rows(page).first()).toHaveAttribute('aria-expanded', 'true')
   const p = page.locator('#dealPanel')
   await expect(p.getByRole('button', { name: 'Close the deal' })).toBeFocused()
-  await expect(p.locator('#dpTitle')).toHaveText('Xavier Estates · B22 L27')
+  await expect(p.locator('#dpTitle')).toHaveText('Xavier Estates, B22 L27')
   await expect(p.locator('.lpsub .pill')).toHaveText('Sold')
   await expect(p.locator('.dpprice .num')).toHaveText('₱21,500,000')
   await expect(p.locator('.dpprice small')).toHaveText('₱37,069 / sqm')
@@ -280,14 +280,14 @@ test('/deals?open={id} clears filters and search and opens the panel', async ({ 
   await open(page)
   await pick(page, 'fType', 'Condo unit')
   await page.goto(`/deals?open=${deal.id}`)
-  await expect(page.locator('#dealPanel #dpTitle')).toHaveText('Xavier Estates · B22 L27')
+  await expect(page.locator('#dealPanel #dpTitle')).toHaveText('Xavier Estates, B22 L27')
   await expect(page).toHaveURL(/\/deals$/)
   await expect(page.locator('#fType')).toHaveValue('')
   await expect(page.locator(`.drow[data-id="${deal.id}"]`)).toHaveAttribute('aria-expanded', 'true')
 })
 
 test('panel Property rows follow one order for each of the 11 default types', async ({ page }) => {
-  const ORDER = ['Subdivision or area', 'Phase or tower', 'Property details', 'Lot area', 'Floor area', 'Frontage', 'Lot features', 'Bedrooms', 'Bathrooms', 'Parking', 'Storeys', 'Floor level', 'Condition', 'Furnishing', 'Year built']
+  const ORDER = ['Subdivision or area', 'Phase or tower', 'Block and lot', 'Unit number', 'Street address', 'Lot area', 'Floor area', 'Frontage', 'Lot features', 'Bedrooms', 'Bathrooms', 'Parking', 'Storeys', 'Floor level', 'Condition', 'Furnishing', 'Year built']
   await open(page)
   await pick(page, 'fPeriod', 'Any time')
   for (const t of ['Residential lot', 'House and lot', 'Commercial lot', 'Condo unit', 'Beach lot', 'Townhouse', 'Commercial building', 'Condotel unit', 'Warehouse', 'Industrial lot', 'Agricultural lot']) {
@@ -353,7 +353,7 @@ test.describe.serial('writes', { tag: '@write' }, () => {
     await page.locator('#dpMore').click()
     await page.locator('#dpDelete').click()
     const dlg = page.getByRole('dialog', { name: 'Delete this deal?' })
-    await expect(dlg).toContainText('Xavier Estates, B22 L27, sold ₱21.5M on')
+    await expect(dlg).toContainText('Xavier Estates, B22 L27, sold ₱21.50M on')
     await dlg.getByRole('button', { name: 'Delete deal' }).click()
     await expect(toast(page)).toContainText('Deal deleted')
     await expect(count(page)).toHaveText('0 closed deals found')
@@ -361,7 +361,7 @@ test.describe.serial('writes', { tag: '@write' }, () => {
     await expect(toast(page)).toHaveText('Deal restored')
     // Undo opens the restored deal's panel (CD-033).
     await expect(rows(page).first()).toHaveAttribute('aria-expanded', 'true')
-    await expect(page.locator('#dealPanel #dpTitle')).toHaveText('Xavier Estates · B22 L27')
+    await expect(page.locator('#dealPanel #dpTitle')).toHaveText('Xavier Estates, B22 L27')
     const after = (await (await request.get('/api/deals')).json()).deals.find((d: { id: number }) => d.id === before.id)
     // The same row with the same values; delete and restore each raise its version (v2 03 §9).
     expect({ ...after, version: 0 }).toEqual({ ...before, version: 0 })
@@ -382,7 +382,7 @@ test.describe.serial('writes', { tag: '@write' }, () => {
     await open(page, { width: 390, height: 844 })
     await search(page, 'drainage')
     const p1 = rows(page).first().locator('.p1')
-    await expect(p1).toHaveAttribute('title', `Uptown main road, north stretch · ${details}`)
+    await expect(p1).toHaveAttribute('title', `Uptown main road, north stretch, ${details}`)
     const lines = () => p1.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)))
     expect(await lines()).toBeLessThanOrEqual(2)
     expect(await p1.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)

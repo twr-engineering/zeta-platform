@@ -30,14 +30,14 @@ test('opens on Active with counts; arrows move between tabs (LST-001, LST-003, L
   await expect(page.locator('#ltab-active')).toHaveAttribute('aria-selected', 'true')
   await expect(page.locator('#ltab-active .n')).toHaveText('3')
   await expect(page.locator('#ltab-all .n')).toHaveText('8')
-  await expect(page.locator('#ltab-attention .n')).toHaveClass(/red/)
+  await expect(page.locator('#ltab-attention .n')).toHaveClass(/check/)
   await expect(page.locator('#lCount')).toHaveText('3 listings')
-  await expect(page.locator('#lSub')).toHaveText('Showing active.')
+  // The tab already says which ones: no line repeats it (issue #120 B1).
+  await expect(page.locator('#lSub')).toHaveCount(0)
   await page.locator('#ltab-active').focus()
   await page.keyboard.press('ArrowLeft')
   await expect(page.locator('#ltab-all')).toBeFocused()
   await expect(page.locator('#ltab-all')).toHaveAttribute('aria-selected', 'true')
-  await expect(page.locator('#lSub')).toHaveText('Every status.')
   await page.keyboard.press('ArrowRight')
   await expect(page.locator('#ltab-active')).toBeFocused()
   await expectNoSidewaysScroll(page)
@@ -151,7 +151,7 @@ test('Copy link copies the public link (LST-062)', async ({ page, context, brows
   if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await open(page)
   await openPanel(page, 'active', 'Blk 12 Lot 3')
-  const code = (await page.locator('#lpTitle').textContent())!.split(' · ')[0]
+  const code = (await page.locator('#lpTitle').textContent())!.split(', ')[0]
   await page.locator('#lpCopy').click()
   await expect(toast(page)).toContainText(`https://zetagroup.ph/r/${code}/`)
   if (browserName === 'chromium') {
@@ -172,7 +172,7 @@ test('/listings?open={id} opens the panel (06a §7)', async ({ page }) => {
 test('Open in the CMA carries the listing (LST-068)', async ({ page }) => {
   await open(page)
   await openPanel(page, 'active', 'Blk 12 Lot 3')
-  const code = (await page.locator('#lpTitle').textContent())!.split(' · ')[0]
+  const code = (await page.locator('#lpTitle').textContent())!.split(', ')[0]
   await page.locator('#lpt-price').click()
   await page.locator('#lpCma').click()
   await expect(page).toHaveURL(/\/cma$/)
@@ -197,7 +197,7 @@ test.describe.serial('status actions', { tag: '@write' }, () => {
   test('reserve, then back to active, each with one History line (LST-091)', async ({ page }) => {
     await open(page)
     await openPanel(page, 'active', 'Blk 12 Lot 3')
-    const code = (await page.locator('#lpTitle').textContent())!.split(' · ')[0]
+    const code = (await page.locator('#lpTitle').textContent())!.split(', ')[0]
     await page.locator('#lpMore').click()
     await page.locator('#lpReserve').click()
     await expect(toast(page)).toHaveText(`${code} marked reserved`)
@@ -214,7 +214,7 @@ test.describe.serial('status actions', { tag: '@write' }, () => {
   test('mark sold makes one closed deal; reopen removes it (LST-080, LST-084, LST-086)', async ({ page }) => {
     await open(page)
     await openPanel(page, 'active', 'Blk 12 Lot 3')
-    const code = (await page.locator('#lpTitle').textContent())!.split(' · ')[0]
+    const code = (await page.locator('#lpTitle').textContent())!.split(', ')[0]
     await page.locator('#lpMain').click()
     const dlg = page.locator('#closeDlg')
     await expect(dlg.locator('#closeT')).toHaveText(`Mark ${code} as sold`)
@@ -240,7 +240,7 @@ test.describe.serial('status actions', { tag: '@write' }, () => {
   test('a rental is marked leased with no closed deal (LST-083)', async ({ page }) => {
     await open(page)
     await openPanel(page, 'active', 'Blk 30 Lot 1')
-    const code = (await page.locator('#lpTitle').textContent())!.split(' · ')[0]
+    const code = (await page.locator('#lpTitle').textContent())!.split(', ')[0]
     await page.locator('#lpMain').click()
     await expect(page.locator('#closeT')).toHaveText(`Mark ${code} as leased`)
     await page.locator('#cdSave').click()
@@ -259,7 +259,7 @@ test.describe.serial('status actions', { tag: '@write' }, () => {
   test('take off the market, then put back (LST-088)', async ({ page }) => {
     await open(page)
     await openPanel(page, 'active', 'Blk 3 Lot 21')
-    const code = (await page.locator('#lpTitle').textContent())!.split(' · ')[0]
+    const code = (await page.locator('#lpTitle').textContent())!.split(', ')[0]
     await page.locator('#lpMore').click()
     await page.locator('#lpOff').click()
     const dlg = page.locator('#offDlg')
@@ -276,7 +276,7 @@ test.describe.serial('status actions', { tag: '@write' }, () => {
   test('delete with Undo (LST-089)', async ({ page }) => {
     await open(page)
     await openPanel(page, 'off', 'Blk 20 Lot 5')
-    const code = (await page.locator('#lpTitle').textContent())!.split(' · ')[0]
+    const code = (await page.locator('#lpTitle').textContent())!.split(', ')[0]
     await page.locator('#lpMore').click()
     await page.locator('#lpDelete').click()
     await expect(page.locator('#confirmT')).toHaveText(`Delete ${code}?`)

@@ -6,11 +6,12 @@
 import type { CityJSON, LocationJSON, TypeJSON } from '../data'
 import type { ListingJSON } from '../data-listings'
 import { refKey, type TypeInfo } from '../deals'
+import { detailsName } from '../details'
 import { activeDefs, passes, typeInfoOf, type ExactKey, type FRow, type Fx } from '../filters'
 import { fmtDate, peso, pesoShort } from '../format'
 import { needsAttention, listingDuplicates, lSash, type Attention, type Sash } from './attention'
 import { daysOffNotCounted, daysOnMarket, finWord, furnWord, isoDays, OFF_REASONS, statusWord, type ListingFacts, type Mode, type OffReason } from './core'
-import { safeHref, tourButton, videoButton } from './contact'
+import { safeHref, TOUR_BUTTON, videoButton } from './contact'
 import { publishNeeds, type Need } from './needs'
 import type { TipKey } from '../tips'
 import { listingMatches, listingSearchText } from './search'
@@ -204,29 +205,29 @@ export function priceBins(prices: readonly number[], steps: readonly number[]): 
 
 const cardCount = (n: number, top: number, unit: string) => (n >= top ? `${top}+ ${unit}` : `${n} ${unit}`)
 
-/** "3 BR · 2 BA · 1 parking"; '' when none is set. */
+/** "3 BR, 2 BA, 1 parking"; '' when none is set. */
 export function roomFacts(l: Pick<ListingJSON, 'beds' | 'baths' | 'parking'>): string {
   const out: string[] = []
   if (l.beds !== null) out.push(l.beds === 0 ? 'Studio' : cardCount(l.beds, 5, 'BR'))
   if (l.baths !== null && l.baths > 0) out.push(cardCount(l.baths, 5, 'BA'))
   if (l.parking !== null && l.parking >= 1) out.push(cardCount(l.parking, 3, 'parking'))
-  return out.join(' · ')
+  return out.join(', ')
 }
 
 const n0 = (n: number) => Math.round(n).toLocaleString('en-US')
 
-/** "580 sqm lot", "120 sqm lot · 90 sqm floor"; '' when no size. */
+/** "580 sqm lot", "120 sqm lot, 90 sqm floor"; '' when no size. */
 export function sizeFacts(l: Pick<ListingJSON, 'area' | 'lotArea'>, info: TypeInfo): string {
   if (info.form === 'lot') return l.area ? `${n0(l.area)} sqm lot` : ''
   const out: string[] = []
   if (info.form === 'house' && l.lotArea) out.push(`${n0(l.lotArea)} sqm lot`)
   if (l.area) out.push(`${n0(l.area)} sqm floor`)
-  return out.join(' · ')
+  return out.join(', ')
 }
 
-/** "{place}{ phase, not for condos}{ · details}". */
+/** "{place}{ phase, not for condos}{, details}". */
 export const placeLine = (r: Pick<LRow, 'l' | 'place' | 'phase' | 'info'>) =>
-  `${r.place?.name ?? ''}${r.phase && r.info.form !== 'condo' ? ` ${r.phase}` : ''}${r.l.propertyDetails ? ` · ${r.l.propertyDetails}` : ''}`
+  `${r.place?.name ?? ''}${r.phase && r.info.form !== 'condo' ? ` ${r.phase}` : ''}${r.l.propertyDetails ? `, ${r.l.propertyDetails}` : ''}`
 
 /** The card's screen reader name (06a §5). */
 export function cardName(r: LRow, priceText: string): string {
@@ -237,27 +238,15 @@ export function cardName(r: LRow, priceText: string): string {
 
 /** The panel facts line (`lFacts`): rooms, sizes, and the frontage for lots. */
 export function lFacts(r: Pick<LRow, 'l' | 'info'>): string {
-  return [roomFacts(r.l), sizeFacts(r.l, r.info), r.info.form === 'lot' && r.l.frontage ? `${n0(r.l.frontage)} m frontage` : ''].filter(Boolean).join(' · ')
+  return [roomFacts(r.l), sizeFacts(r.l, r.info), r.info.form === 'lot' && r.l.frontage ? `${n0(r.l.frontage)} m frontage` : ''].filter(Boolean).join(', ')
 }
 
 /** `lName(l)`: the code, or "This listing". */
 export const lName = (l: Pick<ListingJSON, 'code'>) => l.code || 'This listing'
 
-/** The status pill: the word and its class (05 §6.7). */
-export function statusPill(l: Pick<ListingJSON, 'status' | 'mode'>): { text: string; cls: string } {
-  const cls = { Active: 'st-active', Reserved: 'st-reserved', Draft: 'st-draft', Closed: 'sold', Off: 'st-off' }[l.status]
-  return { text: statusWord(l.status, l.mode), cls }
-}
-
 // ---------- the list head and empty states (06a §5.1, §5.2) ----------
 
 const TAB_WORD: Record<LTab, string> = { active: 'active', reserved: 'reserved', drafts: 'draft', attention: 'needs attention', closed: 'sold or leased', off: 'off-market', all: '' }
-
-export function listSub(tab: LTab): string {
-  if (tab === 'attention') return 'Listings with something to fix or follow up.'
-  if (tab === 'all') return 'Every status.'
-  return `Showing ${L_TABS.find((t) => t.k === tab)!.label.toLowerCase()}.`
-}
 
 export const countWords = (n: number, found: boolean) => `${n} listing${n === 1 ? '' : 's'}${found ? ' found' : ''}`
 
@@ -332,8 +321,7 @@ export function overviewRows(r: LRow, today: string): Row[] {
     out.push(['Days off the market, not counted', off > 0 ? String(off) : null])
   }
   out.push(['Subdivision or area', r.place?.name], ['Phase or tower', r.phase])
-  const detailLabel = r.place?.kind === 'Zone' ? 'Street address' : r.info.form === 'condo' ? 'Unit number' : 'Block and lot'
-  out.push([detailLabel, l.propertyDetails], ['Barangay', r.barangay], ['City', r.city?.name])
+  out.push([detailsName(r.place?.kind ?? null, r.info.form), l.propertyDetails], ['Barangay', r.barangay], ['City', r.city?.name])
   // Only what is on the website, or will be, says how it shows there (issue #120 A1).
   if (l.lat !== null && !closed && l.status !== 'Off') out.push(['Website location', webWord(l.webExact), l.webExact ? 'webspot' : 'webarea'])
   out.push(['Lot area', lot ? (l.area ? `${n0(l.area)} sqm` : null) : r.info.form === 'house' && l.lotArea ? `${n0(l.lotArea)} sqm` : null])
@@ -376,19 +364,19 @@ export function draftNeeds(r: Pick<LRow, 'l' | 'type' | 'place'>): Need[] {
 /** The panel's price block numbers (06a §7.2 item 3). */
 export function panelPrice(l: Pick<ListingJSON, 'mode' | 'price' | 'area'>): { main: string; small: string; empty: boolean } {
   if (!l.price) return { main: l.mode === 'Rent' ? 'No rent yet' : 'No price yet', small: '', empty: true }
-  if (l.mode === 'Rent') return { main: peso(l.price), small: 'a month', empty: false }
+  if (l.mode === 'Rent') return { main: peso(l.price), small: '/ month', empty: false }
   const pp = l.area ? l.price / l.area : 0
   return { main: peso(l.price), small: pp >= 0.5 ? `${peso(pp)} / sqm` : '', empty: false }
 }
 
-/** The card price: `pesoShort` for sales, `peso` + "/mo" for rentals (06a §5). */
+/** The card price: `pesoShort` for sales, `peso` + "/ month" for rentals (06a §5). */
 export const cardPrice = (l: Pick<ListingJSON, 'mode' | 'price'>) => (!l.price ? null : l.mode === 'Rent' ? peso(l.price) : pesoShort(l.price))
 
 /** A media link only becomes a button when it is http(s) (06a §7.2 item 2). */
 export function mediaLink(url: string | null, what: 'video' | 'tour'): { href: string; text: string } | null {
   const href = safeHref(url)
   if (!href) return null
-  return { href, text: what === 'video' ? videoButton(href) : tourButton(href) }
+  return { href, text: what === 'video' ? videoButton(href) : TOUR_BUTTON }
 }
 
 /** History, newest first; an imported listing with none gets "Listed[ at …]" (06a §7.3). */

@@ -48,7 +48,7 @@ import {
   type Need,
   type Step,
 } from '@/lib/listings/form'
-import { roomFacts, sizeFacts } from '@/lib/listings/view'
+import { cardPrice, roomFacts, sizeFacts } from '@/lib/listings/view'
 import { parsePin, pinOk, defaultIcon } from '@/lib/settings'
 import { metres } from '@/lib/stats'
 import { api, useCompsDeals, useData } from '@/lib/store'
@@ -851,7 +851,7 @@ function Step4(p: Props) {
           <Lab htmlFor="lfTour">
             <Icon name="tour" className="lficon" /> 360 tour link, optional
           </Lab>
-          <input id="lfTour" inputMode="url" placeholder="Matterport or 3DVista link" value={f.tourUrl} onChange={(e) => set({ tourUrl: e.target.value })} onKeyDown={onEnterNext(p)} {...errAttrs('tourUrl', p)} />
+          <input id="lfTour" inputMode="url" placeholder="Paste the 360 tour link" value={f.tourUrl} onChange={(e) => set({ tourUrl: e.target.value })} onKeyDown={onEnterNext(p)} {...errAttrs('tourUrl', p)} />
           <Err field="tourUrl" p={p} />
         </div>
       </div>
@@ -1101,8 +1101,8 @@ function Step7(p: Props) {
   const price = Number(f.price.replace(/[,\s]/g, '')) || null
   const rooms = roomFacts({ beds: f.beds, baths: f.baths, parking: f.parking })
   const sizes = sizeFacts({ area: Number(f.area.replace(/[,\s]/g, '')) || null, lotArea: Number(f.lotArea.replace(/[,\s]/g, '')) || null }, p.info)
-  const where = `${p.place?.name ?? ''}${f.details ? ` · ${f.details}` : ''}`
-  const priceText = price ? (f.mode === 'Rent' ? `₱${price.toLocaleString('en-US')}` : price >= 1e6 ? `₱${(price / 1e6).toFixed(2).replace(/\.?0+$/, '')}M` : `₱${price.toLocaleString('en-US')}`) : null
+  const where = `${p.place?.name ?? ''}${f.details ? `, ${f.details}` : ''}`
+  const priceText = cardPrice({ mode: f.mode, price })
 
   const showCal = editDate || (draftish && f.dateListedByHand) || p.err?.field === 'dateListed'
   return (
@@ -1135,7 +1135,7 @@ function Step7(p: Props) {
                 {priceText ? (
                   <span className="num">
                     {priceText}
-                    {f.mode === 'Rent' && <small>/mo</small>}
+                    {f.mode === 'Rent' && <small> / month</small>}
                   </span>
                 ) : (
                   <span className="none">{f.mode === 'Rent' ? 'No rent yet' : 'No price yet'}</span>
@@ -1202,7 +1202,7 @@ function Step7(p: Props) {
       <div className="lfdate" id="lfDateBox">
         {draftish && !f.dateListedByHand && (
           <p>
-            <strong>Date listed</strong> · Today, the day you publish ·{' '}
+            <strong>Date listed</strong> Today, the day you publish.{' '}
             <button type="button" className="link" id="lfDateChange" onClick={() => set({ dateListedByHand: true, dateListed: today })}>
               Already on the market before today? Change it
             </button>
@@ -1218,7 +1218,7 @@ function Step7(p: Props) {
         )}
         {p.published && !editDate && (
           <p>
-            <strong>Date listed</strong> · {f.dateListed ? fmtDate(f.dateListed) : ''} ·{' '}
+            <strong>Date listed</strong> {f.dateListed ? fmtDate(f.dateListed) : ''}{' '}
             <button type="button" className="link" id="lfDateChange" onClick={() => setEditDate(true)}>
               Change
             </button>

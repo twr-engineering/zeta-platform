@@ -32,7 +32,7 @@ test('map and list by default; pins by status, drafts never drawn (LST-001, MAP-
   await expect(page.locator('.lkey')).toHaveText(['Active', 'Reserved', 'Off market', 'Sold or leased'])
   await page.locator('#ltab-drafts').click()
   await expect(map(page)).toHaveAttribute('data-pins', '0')
-  await expect(map(page).locator('.mapnorth')).toHaveText('Cagayan de Oro City · N ↑')
+  await expect(map(page).locator('.mapnorth')).toHaveText('Cagayan de Oro City, N ↑')
 })
 
 test('Hide map is remembered on reload (LST-050)', async ({ page }) => {
@@ -78,7 +78,7 @@ test('a group narrows the list; Show the whole city clears it (LST-053, MAP-021)
   await expect(page.locator('#mapWhole')).toBeVisible()
   await page.locator('#mapWhole').click()
   await expect(page.locator('.lcard')).toHaveCount(8)
-  await expect(page.locator('#lSub')).toHaveText('Every status.')
+  await expect(page.locator('#lSub')).toHaveCount(0)
 })
 
 test('hovering a card raises its pin (06a §5)', async ({ page }) => {
@@ -144,12 +144,12 @@ test.describe.serial('all cities', { tag: '@write' }, () => {
       await expect(page.locator('#mapAllCities')).toBeVisible()
       await page.locator('#mapAllCities').click()
       await expect(map(page)).toHaveAttribute('data-bubbles', '2')
-      await expect(map(page).locator('.mapnorth')).toHaveText('All cities · N ↑')
+      await expect(map(page).locator('.mapnorth')).toHaveText('All cities, N ↑')
       await expect(page.getByRole('button', { name: 'Zoom out' })).toBeDisabled()
       await expect(page.locator('#lMapLegend')).toContainText('Each bubble is a city and its number of listings.')
       await page.getByRole('button', { name: 'Cebu City, 1 listing. Zoom in.' }).click()
       await expect(map(page)).toHaveAttribute('data-bubbles', '0')
-      await expect(map(page).locator('.mapnorth')).toHaveText('Cebu City · N ↑')
+      await expect(map(page).locator('.mapnorth')).toHaveText('Cebu City, N ↑')
       await expect(page.locator('#mapWhole')).toBeFocused()
       await expect(page.locator('#lMapLegend')).toContainText('3 more in other cities. Zoom out to see them.')
     } finally {

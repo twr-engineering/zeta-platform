@@ -249,10 +249,10 @@ export function SettingsScreen({ initialTab }: { initialTab: Tab }) {
       {tab === 'locs' ? (
         <section className="card" id="setLocCard" role="tabpanel" aria-labelledby="stLocs">
           <div className="panelhead">
-            <p className="muted" style={{ fontSize: 13 }}>
+            <p className="muted">
               Hide one to take it off the add form. Its closed deals stay.
             </p>
-            <button type="button" className="btn primary" disabled={!ready} onClick={() => openDlg({ kind: 'loc', editing: null })}>
+            <button type="button" className="btn" disabled={!ready} onClick={() => openDlg({ kind: 'loc', editing: null })}>
               + Add subdivision or area
             </button>
           </div>
@@ -289,7 +289,7 @@ export function SettingsScreen({ initialTab }: { initialTab: Tab }) {
                       <td className="s-city">{cityName.get(l.cityId) ?? ''}</td>
                       <td className="s-brgy">
                         {l.kind === 'Zone' ? <span className="muted">Picked on each listing</span> : l.barangayId === null ? 'Not set' : (brgyName.get(l.barangayId) ?? 'Not set')}
-                        {livePhaseCount(l) > 0 && <span className="nar"> · {livePhaseCount(l)} phases</span>}
+                        {livePhaseCount(l) > 0 && <span className="nar">, {livePhaseCount(l)} phases</span>}
                       </td>
                       <td className="r num s-n">{countCell(l.dealCount, 'deal')}</td>
                       <td className="r num s-n">{countCell(l.listingCount, 'listing')}</td>
@@ -317,10 +317,10 @@ export function SettingsScreen({ initialTab }: { initialTab: Tab }) {
       ) : (
         <section className="card" id="setTypeCard" role="tabpanel" aria-labelledby="stTypes">
           <div className="panelhead">
-            <p className="muted" style={{ fontSize: 13 }}>
+            <p className="muted">
               Each type is priced like a lot, a house or a condo unit.
             </p>
-            <button type="button" className="btn primary" disabled={!ready} onClick={() => openDlg({ kind: 'type', editing: null })}>
+            <button type="button" className="btn" disabled={!ready} onClick={() => openDlg({ kind: 'type', editing: null })}>
               + Add property type
             </button>
           </div>

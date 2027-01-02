@@ -88,13 +88,11 @@ export function DealList() {
             {q ? ' found' : ''}
           </h2>
           <p id="listSub">
-            {!list.length ? null : !oneType ? (
-              'Choose a property type to see the middle price per sqm.'
-            ) : conf ? (
+            {!list.length || !oneType ? null : conf ? (
               <>
                 Middle price <strong className="num">{peso(med)}</strong> per sqm <InfoButton tip="middle" />
-                {'  '}
-                <span className={`pill conf-${conf.lvl.toLowerCase()}`}>{conf.lvl} confidence</span>
+                {', '}
+                <span className={`pill conf-${conf.lvl.toLowerCase()}`}>{conf.lvl.toLowerCase()} confidence</span>
               </>
             ) : (
               `A middle price needs at least 5 deals. These filters have ${list.length}.`
@@ -301,34 +299,24 @@ function Row({ d, open, onToggle }: { d: DealJSON; open: boolean; onToggle: () =
             would not contain the visible text (WCAG 2.5.3); the visual cells are hidden from it. */}
         <span className="srl">{`${d.location.name}${d.details ? ' ' + d.details : ''}, ${d.listingId !== null ? 'Zeta listing, ' : ''}${d.type.name}, sold ${fmtDate(d.date)}, ${peso(d.pp)} per sqm`}</span>
         <div className="c-prop" aria-hidden="true">
-          <span className="p1" title={d.location.name + (blt ? ` · ${blt}` : '')}>
+          <span className="p1" title={d.location.name + (blt ? `, ${blt}` : '')}>
             {d.location.name}
+            {blt && ', '}
             {blt && (
               <span className="bl">
                 {blt.length <= 14 ? (
-                  <span className="nw">
-                    <span className="dot">{'·'}</span>
-                    {blt}
-                  </span>
+                  <span className="nw">{blt}</span>
                 ) : (
                   <>
-                    <span className="nw">
-                      <span className="dot">{'·'}</span>
-                      {words[0]}
-                    </span>{' '}
-                    {words.slice(1).join(' ')}
+                    <span className="nw">{words[0]}</span> {words.slice(1).join(' ')}
                   </>
                 )}
               </span>
             )}
           </span>
           <span className="p2">
-            {d.listingId !== null && <span className="ztag">Zeta listing</span>}
-            <span className="nw">{d.type.name}</span>
-            <span className="nw">
-              <span className="dot">{'·'}</span>
-              {fmtMonth(d.date)}
-            </span>
+            <span className="nw">{d.type.name},</span> <span className="nw">{fmtMonth(d.date)}{d.listingId !== null && ','}</span>
+            {d.listingId !== null && <span className="ztag"> Zeta listing</span>}
           </span>
         </div>
         <div className="c-size" aria-hidden="true">
@@ -354,7 +342,7 @@ function Row({ d, open, onToggle }: { d: DealJSON; open: boolean; onToggle: () =
 /** Empty states, first match wins (§7.1.7). Curly quotes around the query. */
 function Empty({ q, anyDeals, anywhere, onClear }: { q: string; anyDeals: boolean; anywhere: boolean; onClear: () => void }) {
   const add = (
-    <Link className="btn primary" href="/deals/new" style={{ marginTop: 8 }}>
+    <Link className="btn" href="/deals/new" style={{ marginTop: 8 }}>
       + Add a deal
     </Link>
   )

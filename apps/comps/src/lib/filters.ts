@@ -124,7 +124,7 @@ export const FDEFS: readonly FDef[] = [
   { k: 'larea', label: 'Lot area (sqm)', when: 'lotOrHouse', kind: 'range', range: (d) => (d.type.form === 'lot' ? d.area : d.lotArea) },
   { k: 'farea', label: 'Floor area (sqm)', when: 'built', kind: 'range', range: (d) => (d.type.form === 'lot' ? null : d.area) },
   { k: 'beds', label: 'Bedrooms', when: 'houseRooms', kind: 'choice', opts: [['1', '1+'], ['2', '2+'], ['3', '3+'], ['4', '4+'], ['5', '5+']], exact: ['1', '2', '3', '4', '5+'], test: count((d) => d.beds, 5) },
-  { k: 'cbeds', label: 'Bedrooms', when: 'condo', kind: 'choice', opts: [['0', 'Studio'], ['1', '1BR+'], ['2', '2BR+'], ['3', '3BR+']], exact: ['Studio', '1BR', '2BR', '3BR+'], test: count((d) => d.beds, 3) },
+  { k: 'cbeds', label: 'Bedrooms', when: 'condo', kind: 'choice', opts: [['0', 'Studio'], ['1', '1 BR+'], ['2', '2 BR+'], ['3', '3 BR+']], exact: ['Studio', '1 BR', '2 BR', '3 BR+'], test: count((d) => d.beds, 3) },
   { k: 'baths', label: 'Bathrooms', when: 'rooms', kind: 'choice', opts: [['1', '1+'], ['2', '2+'], ['3', '3+'], ['4', '4+']], exact: ['1', '2', '3', '4+'], test: count((d) => d.baths, 4) },
   { k: 'park', label: 'Parking slots', when: 'parkHouse', kind: 'choice', opts: [['0', 'None'], ['1', '1+'], ['2', '2+'], ['3', '3+']], exact: ['None', '1', '2', '3+'], test: count((d) => d.parking, 3) },
   { k: 'cpark', label: 'Parking slots', when: 'condo', kind: 'choice', opts: [['0', 'None'], ['1', '1+'], ['2', '2+']], exact: ['None', '1', '2+'], test: count((d) => d.parking, 2) },

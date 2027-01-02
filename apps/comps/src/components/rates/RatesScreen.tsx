@@ -84,19 +84,13 @@ function RatesTable({ groups, sel, anyDeals }: { groups: Group[]; sel: Group | n
     >
       <td className="c-loc" title={g.loc}>
         <strong>{g.loc}</strong>
-        {g.kind === 'Zone' && (
-          <>
-            {' '}
-            <span className="pill">Area</span>
-          </>
-        )}
         <span className="m2 sub">
-          {g.type} · {plural(g.n, 'deal')}
+          {g.type}, {plural(g.n, 'deal')}
         </span>
       </td>
       <td className="c-type">
         {g.type}
-        <span className="nar"> · {plural(g.n, 'deal')}</span>
+        <span className="nar">, {plural(g.n, 'deal')}</span>
       </td>
       <td className="r num c-n">{g.n}</td>
       {g.ok ? (
@@ -112,7 +106,9 @@ function RatesTable({ groups, sel, anyDeals }: { groups: Group[]; sel: Group | n
             {peso(g.p25)} to {peso(g.p75)}
           </td>
           <td className="c-conf">
-            <span className={`pill conf-${g.conf!.lvl.toLowerCase()}`}>{g.conf!.lvl} confidence</span>
+            <span className={`pill conf-${g.conf!.lvl.toLowerCase()}`}>{g.conf!.lvl}
+              <span className="nar"> confidence</span>
+            </span>
           </td>
         </>
       ) : (
@@ -289,7 +285,7 @@ function TrendChart({ g, by }: { g: Group; by: TrendBy }) {
   const W = Math.max(340, Math.min(1400, width || 1000))
   const small = W < 600
   const H = small ? 220 : 260
-  const L = 52
+  const L = 64
   const R = 16
   const T = 28
   const B = 34
@@ -333,7 +329,7 @@ function TrendChart({ g, by }: { g: Group; by: TrendBy }) {
               <g key={t}>
                 <line x1={L} x2={W - R} y1={y} y2={y} stroke="var(--line)" />
                 <text className="svgtext" x={L - 8} y={y + 4} textAnchor="end">
-                  ₱{Math.round(v / 1000)}k
+                  {peso(v)}
                 </text>
               </g>
             )
@@ -357,7 +353,7 @@ function TrendChart({ g, by }: { g: Group; by: TrendBy }) {
                   </circle>
                   {(!small || i === lastPoint || p.med === vMax || p.med === vMin) && (
                     <text className="svgtext" x={X(i)} y={Y(p.med) - 12} textAnchor={anchor(i)} style={{ fill: 'var(--ink)', fontWeight: 600 }}>
-                      ₱{(p.med / 1000).toFixed(1)}k
+                      {peso(p.med)}
                     </text>
                   )}
                 </>

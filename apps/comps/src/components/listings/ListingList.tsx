@@ -12,7 +12,6 @@ import {
   countWords,
   emptyState,
   lBarOn,
-  listSub,
   placeLine,
   roomFacts,
   sizeFacts,
@@ -49,18 +48,14 @@ export function ListingList() {
       <div className="lhead">
         <div>
           <h2 id="lCount">{countWords(list.length, found)}</h2>
-          <p className="muted" id="lSub">
-            {lst.mapGroup ? (
-              <>
-                In this part of the map.{' '}
-                <button type="button" className="link" id="lShowAllMap" onClick={() => setLst({ mapGroup: null })}>
-                  Show all {all.length}
-                </button>
-              </>
-            ) : (
-              listSub(lst.tab)
-            )}
-          </p>
+          {lst.mapGroup && (
+            <p className="muted" id="lSub">
+              In this part of the map.{' '}
+              <button type="button" className="link" id="lShowAllMap" onClick={() => setLst({ mapGroup: null })}>
+                Show all {all.length}
+              </button>
+            </p>
+          )}
         </div>
         <label className="lsort">
           <span className="srl">Sort</span>
@@ -104,7 +99,7 @@ function Empty({ e, onTab, onClear }: { e: ReturnType<typeof emptyState>; onTab:
       <span>{e.line}</span>
       {e.button &&
         (e.button.add ? (
-          <Link className="btn primary" href="/listings/new">
+          <Link className="btn" href="/listings/new">
             {e.button.text}
           </Link>
         ) : (
@@ -116,7 +111,6 @@ function Empty({ e, onTab, onClear }: { e: ReturnType<typeof emptyState>; onTab:
   )
 }
 
-const SASH_CLS = { bad: 'sash bad', warn: 'sash warn', ink: 'sash ink', plain: 'sash plain', good: 'sash good', brand: 'sash brand' } as const
 
 /** One listing card (06a §5, 05 §6.13): a button that opens the side panel. */
 function Card({ r, selected, onOpen }: { r: LRow; selected: boolean; onOpen: () => void }) {
@@ -126,7 +120,7 @@ function Card({ r, selected, onOpen }: { r: LRow; selected: boolean; onOpen: () 
   const today = useData((s) => s.today)
   const l = r.l
   const price = cardPrice(l)
-  const priceText = price ? `${price}${l.mode === 'Rent' ? '/mo' : ''}` : l.mode === 'Rent' ? 'No rent yet' : 'No price yet'
+  const priceText = price ? `${price}${l.mode === 'Rent' ? ' / month' : ''}` : l.mode === 'Rent' ? 'No rent yet' : 'No price yet'
   const pc = l.status === 'Closed' ? null : pcMini(priceCheck({ ...l, typeId: l.typeId }, deals, { compsCity: !!r.city?.usedForComps, today }), r.place?.name ?? '')
   const rooms = roomFacts(l)
   const sizes = sizeFacts(l, r.info)
@@ -158,7 +152,7 @@ function Card({ r, selected, onOpen }: { r: LRow; selected: boolean; onOpen: () 
             <span>Add photos</span>
           </div>
         )}
-        {r.sash && <span className={SASH_CLS[r.sash.tone]}>{r.sash.text}</span>}
+        {r.sash && <span className={'sash' + (r.sash.check ? ' bad' : '')}>{r.sash.text}</span>}
         {l.code && <span className="lcode">{l.code}</span>}
         <span className="lchips">
           {l.videoUrl && (
@@ -181,7 +175,7 @@ function Card({ r, selected, onOpen }: { r: LRow; selected: boolean; onOpen: () 
           {price ? (
             <span className="num">
               {price}
-              {l.mode === 'Rent' && <small>/mo</small>}
+              {l.mode === 'Rent' && <small> / month</small>}
             </span>
           ) : (
             <span className="none">{l.mode === 'Rent' ? 'No rent yet' : 'No price yet'}</span>
@@ -203,7 +197,7 @@ function Card({ r, selected, onOpen }: { r: LRow; selected: boolean; onOpen: () 
             {rooms}
           </p>
         )}
-        <p className="lsizes" title={sizes ? `${r.type?.name ?? ''} · ${sizes}` : (r.type?.name ?? '')}>
+        <p className="lsizes" title={sizes ? `${r.type?.name ?? ''}, ${sizes}` : (r.type?.name ?? '')}>
           {sizes || r.type?.name}
         </p>
         <p className="lplace" title={where}>
