@@ -45,8 +45,9 @@ const COLLECTIONS: Record<string, Row> = {
   'directory-categories': PUBLIC_STAFF_EDITED,
   'testimonial-categories': PUBLIC_STAFF_EDITED,
   redirects: PUBLIC_STAFF_EDITED,
+  // Staff only (issue #123): the website reads listings on the server, never through the API.
   listings: {
-    read: { anon: 'all', editor: 'all', comps: 'all', admin: 'all' },
+    read: { anon: 'none', editor: 'all', comps: 'none', admin: 'all' },
     create: { anon: 'none', editor: 'none', comps: 'none', admin: 'all' },
     update: { anon: 'none', editor: 'all', comps: 'none', admin: 'all' },
     delete: { anon: 'none', editor: 'none', comps: 'none', admin: 'all' },
